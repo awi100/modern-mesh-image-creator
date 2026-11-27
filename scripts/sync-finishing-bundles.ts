@@ -48,6 +48,10 @@
  *     npx tsx --tsconfig tsconfig.json scripts/sync-finishing-bundles.ts --check
  *     npx tsx --tsconfig tsconfig.json scripts/sync-finishing-bundles.ts --apply [--only "Ornament Bundle"]
  *
+ * An existing bundle's description and images are LEFT ALONE -- the copy in
+ * BUNDLES only seeds a new one. Add --rewrite-copy to push it over what is
+ * already on the product.
+ *
  * Needs SHOPIFY_STORE_DOMAIN + SHOPIFY_ADMIN_TOKEN (.env.local) and the
  * write_products scope. Created products are DRAFT and unpublished; publishing
  * is deliberately left to a person.
@@ -141,6 +145,7 @@ const BUNDLES: BundleSpec[] = [
 const DOMAIN = process.env.SHOPIFY_STORE_DOMAIN;
 const TOKEN = process.env.SHOPIFY_ADMIN_TOKEN;
 const APPLY = process.argv.includes("--apply");
+const REWRITE_COPY = process.argv.includes("--rewrite-copy");
 const ONLY = (() => {
   const i = process.argv.indexOf("--only");
   return i >= 0 ? process.argv[i + 1] : null;
@@ -214,12 +219,21 @@ async function firstImage(productId: string, all = false): Promise<string[]> {
  * product starts with an empty gallery, so without this the listing is blank.
  * Media is only added when the bundle has none, so re-running is safe and will
  * not pile up duplicates.
+ *
+ * THE DESCRIPTION IS THE SAME: written only when the bundle has none. The copy
+ * in BUNDLES is a placeholder to get a new bundle off the ground, not the
+ * source of truth -- the real copy is written by hand in Shopify, and this
+ * script used to overwrite it on every run. It did exactly that on 27 Nov 2026,
+ * restoring the generated text over an edit that had deliberately cut it. Pass
+ * --rewrite-copy to push the config copy over what is there, which is now an
+ * explicit choice rather than a side effect of re-running the builder.
  */
 async function applyDescriptionAndMedia(
   bundleId: string,
   spec: BundleSpec,
   blankId: string,
   saving: number,
+  rewriteCopy: boolean,
 ) {
   // {{SAVING}} is substituted from the measured component total, for the same
   // reason the compare-at is: the copy used to say "$5 less" as a literal, and
@@ -227,13 +241,22 @@ async function applyDescriptionAndMedia(
   // compare-at beside it said $13. Derived, it cannot disagree with the price.
   const html = spec.descriptionHtml.replace(/\{\{SAVING\}\}/g, `$${saving.toFixed(0)}`);
   if (html.includes("{{")) throw new Error(`unsubstituted placeholder in "${spec.title}" copy`);
-  const upd = await gql(
-    `mutation($input: ProductInput!) {
-       productUpdate(input: $input) { product { id } userErrors { field message } } }`,
-    { input: { id: bundleId, descriptionHtml: html } },
-  );
-  assertNoUserErrors("productUpdate(description)", upd.productUpdate);
-  console.log(`  description written (${html.length} chars, says "$${saving.toFixed(0)} less")`);
+
+  const cur = await gql(`query($id: ID!) { product(id: $id) { descriptionHtml } }`, { id: bundleId });
+  const existingCopy = (cur.product?.descriptionHtml ?? "").trim();
+  if (existingCopy && !rewriteCopy) {
+    console.log(`  description: ${existingCopy.length} chars already there, leaving it alone` +
+      ` (--rewrite-copy to overwrite)`);
+  } else {
+    const upd = await gql(
+      `mutation($input: ProductInput!) {
+         productUpdate(input: $input) { product { id } userErrors { field message } } }`,
+      { input: { id: bundleId, descriptionHtml: html } },
+    );
+    assertNoUserErrors("productUpdate(description)", upd.productUpdate);
+    console.log(`  description ${existingCopy ? "OVERWRITTEN" : "written"}` +
+      ` (${html.length} chars, says "$${saving.toFixed(0)} less")`);
+  }
 
   const existing = await firstImage(bundleId, true);
   if (existing.length) {
@@ -643,7 +666,7 @@ async function syncBundle(spec: BundleSpec) {
   if (Math.max(...savings) !== saving) {
     console.log(`  NOTE: savings vary ($${Math.min(...savings)}-$${Math.max(...savings)}); copy quotes the smallest`);
   }
-  await applyDescriptionAndMedia(bundle.id, spec, blank.id, saving);
+  await applyDescriptionAndMedia(bundle.id, spec, blank.id, saving, REWRITE_COPY);
   console.log(`  left as DRAFT -- publish it yourself when you're happy with it.`);
 }
 
