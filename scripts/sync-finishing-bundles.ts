@@ -65,6 +65,8 @@ interface BundleSpec {
   title: string;
   /** Price of EVERY bundle variant, in store currency. */
   price: number;
+  /** Storefront description. Written in the same component-by-component shape as the other bundles. */
+  descriptionHtml: string;
   /** The unpublished product that carries the design choice. */
   plumbing: {
     /** MUST be the common suffix of every member design name. See the note above. */
@@ -90,7 +92,7 @@ interface BundleSpec {
 const BUNDLES: BundleSpec[] = [
   {
     title: "Ornament Bundle",
-    price: 85,
+    price: 85, // 70 + 24 - 9
     plumbing: { title: "Ornament", optionName: "Design", unitPrice: 70 },
     designs: [
       { value: "Boston" },
@@ -99,20 +101,39 @@ const BUNDLES: BundleSpec[] = [
       { value: "Spiderweb" },
     ],
     blank: { productTitle: "Self-Finishing Ornament", values: ["White", "Red", "Green"] },
+    descriptionHtml: `
+<p><span>Pick your ornament design and the colour you want to finish it in &mdash; stitch it up, press it into the ornament, and hang it on the tree.</span></p>
+<p><strong>Ornament Kit</strong>: <span>Your chosen design printed on 18-mesh needlepoint canvas, with everything you need to stitch it.</span></p>
+<ul>
+<li>Includes canvas, DMC Perle Cotton threads, needles + needle threader</li>
+<li>Mesh: 18 ct</li>
+<li>Canvas size: 8" &times; 8"</li>
+<li>Finished size: 4" &times; 4"</li>
+</ul>
+<p><strong>Self-Finishing Ornament</strong>: <span>Made from faux leather, this round ornament has a 4-inch adhesive window for your canvas, making finishing quick and easy with no sewing required. Choose white, red, or green.</span></p>
+<p>&#128161; <strong>Bundled and $5 less</strong> than buying the kit and the ornament separately.</p>
+`.trim(),
   },
 
-  // Blocked until the two live bag tag designs are renamed to carry the
-  // "Bag Tag" suffix -- see the header. Today "Emotional Baggage Bag Tag" is
-  // not a design, so --check fails this entry on purpose rather than shipping a
-  // bundle whose canvas line silently matches nothing.
-  //
-  // {
-  //   title: "Bag Tag Bundle",
-  //   price: 71, // 56 + 20 - 5
-  //   plumbing: { title: "Bag Tag", optionName: "Design", unitPrice: 56 },
-  //   designs: [{ value: "Emotional Baggage" }, { value: "Jet Lagged" }],
-  //   blank: { productTitle: "Self-Finishing Luggage Tag", values: ["White", "Blue"] },
-  // },
+  {
+    title: "Bag Tag Bundle",
+    price: 71, // 56 + 20 - 5
+    plumbing: { title: "Bag Tag", optionName: "Design", unitPrice: 56 },
+    designs: [{ value: "Emotional Baggage" }, { value: "Jet Lagged" }],
+    blank: { productTitle: "Self-Finishing Luggage Tag", values: ["White", "Blue"] },
+    descriptionHtml: `
+<p><span>Pick your bag tag design and the colour you want to finish it in &mdash; stitch it up, press it into the tag, and clip it to your luggage.</span></p>
+<p><strong>Bag Tag Kit</strong>: <span>Your chosen design printed on 18-mesh needlepoint canvas, with everything you need to stitch it.</span></p>
+<ul>
+<li>Includes canvas, DMC Perle Cotton threads, needles + needle threader</li>
+<li>Mesh: 18 ct</li>
+<li>Canvas size: 7" &times; 6"</li>
+<li>Finished size: 3" &times; 2"</li>
+</ul>
+<p><strong>Self-Finishing Luggage Tag</strong>: <span>Made from faux leather, this luggage tag has a 3" &times; 2" adhesive window for your canvas, making finishing quick and easy with no sewing required. Choose white or navy blue.</span></p>
+<p>&#128161; <strong>Bundled and $5 less</strong> than buying the kit and the tag separately.</p>
+`.trim(),
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -169,6 +190,95 @@ async function findProduct(title: string): Promise<ProductInfo | null> {
     );
   }
   return exact[0] ?? null;
+}
+
+/** First image URL of a product, or null if it has none. */
+async function firstImage(productId: string, all = false): Promise<string[]> {
+  const d = await gql(
+    `query($id: ID!) { product(id: $id) {
+       media(first: 20) { nodes { ... on MediaImage { image { url } } } } } }`,
+    { id: productId },
+  );
+  const urls = (d.product?.media?.nodes ?? [])
+    .map((m: any) => m?.image?.url)
+    .filter((u: any): u is string => typeof u === "string" && u.length > 0);
+  return all ? urls : urls.slice(0, 1);
+}
+
+/**
+ * Write the storefront description and carry the component products' images
+ * across: one per design (in the order the options are listed), then every
+ * colourway image from the blank.
+ *
+ * Shopify does NOT inherit a component's media onto the bundle -- a bundle
+ * product starts with an empty gallery, so without this the listing is blank.
+ * Media is only added when the bundle has none, so re-running is safe and will
+ * not pile up duplicates.
+ */
+async function applyDescriptionAndMedia(
+  bundleId: string,
+  spec: BundleSpec,
+  blankId: string,
+) {
+  const upd = await gql(
+    `mutation($input: ProductInput!) {
+       productUpdate(input: $input) { product { id } userErrors { field message } } }`,
+    { input: { id: bundleId, descriptionHtml: spec.descriptionHtml } },
+  );
+  assertNoUserErrors("productUpdate(description)", upd.productUpdate);
+  console.log(`  description written (${spec.descriptionHtml.length} chars)`);
+
+  const existing = await firstImage(bundleId, true);
+  if (existing.length) {
+    console.log(`  images: ${existing.length} already on the bundle, leaving them alone`);
+    return;
+  }
+
+  const sources: { originalSource: string; alt: string }[] = [];
+  for (const d of spec.designs) {
+    const productTitle = `${d.value} ${spec.plumbing.title}`;
+    const product = await findProduct(productTitle);
+    if (!product) {
+      console.log(`  WARNING: no product "${productTitle}" to take an image from`);
+      continue;
+    }
+    for (const url of await firstImage(product.id)) {
+      sources.push({ originalSource: url, alt: productTitle });
+    }
+  }
+  for (const url of await firstImage(blankId, true)) {
+    sources.push({ originalSource: url, alt: spec.blank.productTitle });
+  }
+
+  if (!sources.length) {
+    console.log("  no component images found to carry over");
+    return;
+  }
+  const media = await gql(
+    `mutation($productId: ID!, $media: [CreateMediaInput!]!) {
+       productCreateMedia(productId: $productId, media: $media) {
+         media { ... on MediaImage { id } }
+         mediaUserErrors { field message }
+         userErrors { field message } } }`,
+    {
+      productId: bundleId,
+      media: sources.map((s) => ({
+        originalSource: s.originalSource,
+        alt: s.alt,
+        mediaContentType: "IMAGE",
+      })),
+    },
+  );
+  const mediaErrs = media.productCreateMedia?.mediaUserErrors ?? [];
+  if (mediaErrs.length) {
+    // One unusable source (a .heic, say) should not discard the rest.
+    console.log(`  WARNING: ${mediaErrs.length} image(s) rejected: ${JSON.stringify(mediaErrs).slice(0, 300)}`);
+  }
+  assertNoUserErrors("productCreateMedia", media.productCreateMedia);
+  console.log(
+    `  images carried over: ${media.productCreateMedia.media.length} of ${sources.length}` +
+      ` (${spec.designs.length} design + blank colourways)`,
+  );
 }
 
 /** Check every design name the bundle will depend on actually exists. */
@@ -479,7 +589,9 @@ async function syncBundle(spec: BundleSpec) {
   );
   assertNoUserErrors("productVariantsBulkUpdate(bundle)", priced.productVariantsBulkUpdate);
   console.log(`  all ${variants.length} variants priced at $${spec.price.toFixed(2)}`);
-  console.log(`  left as DRAFT -- publish it yourself once the photos and copy are in.`);
+
+  await applyDescriptionAndMedia(bundle.id, spec, blank.id);
+  console.log(`  left as DRAFT -- publish it yourself when you're happy with it.`);
 }
 
 async function main() {
