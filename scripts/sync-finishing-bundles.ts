@@ -115,7 +115,6 @@ const BUNDLES: BundleSpec[] = [
 <li>Finished size: 4" &times; 4"</li>
 </ul>
 <p><strong>Self-Finishing Ornament</strong>: <span>Made from faux leather, this round ornament has a 4-inch adhesive window for your canvas, making finishing quick and easy with no sewing required. Choose white, red, or green.</span></p>
-<p>&#128161; <strong>Bundled and {{SAVING}} less</strong> than buying the kit and the ornament separately.</p>
 `.trim(),
   },
 
@@ -135,7 +134,6 @@ const BUNDLES: BundleSpec[] = [
 <li>Finished size: 3" &times; 2"</li>
 </ul>
 <p><strong>Self-Finishing Luggage Tag</strong>: <span>Made from faux leather, this luggage tag has a 3" &times; 2" adhesive window for your canvas, making finishing quick and easy with no sewing required. Choose white or navy blue.</span></p>
-<p>&#128161; <strong>Bundled and {{SAVING}} less</strong> than buying the kit and the tag separately.</p>
 `.trim(),
   },
 ];
@@ -235,10 +233,13 @@ async function applyDescriptionAndMedia(
   saving: number,
   rewriteCopy: boolean,
 ) {
-  // {{SAVING}} is substituted from the measured component total, for the same
-  // reason the compare-at is: the copy used to say "$5 less" as a literal, and
-  // on the day the blanks went up it was telling customers $5 while the
-  // compare-at beside it said $13. Derived, it cannot disagree with the price.
+  // No copy quotes the saving today -- the line that did was cut as marketing
+  // filler. The substitution stays for the next person who wants a figure in
+  // the copy: {{SAVING}} comes from the measured component total, the same
+  // source as the compare-at, so the two cannot disagree. Writing the number in
+  // by hand is what went wrong before -- the copy said "$5 less" while the
+  // compare-at beside it said $13.
+  const quotesSaving = spec.descriptionHtml.includes("{{SAVING}}");
   const html = spec.descriptionHtml.replace(/\{\{SAVING\}\}/g, `$${saving.toFixed(0)}`);
   if (html.includes("{{")) throw new Error(`unsubstituted placeholder in "${spec.title}" copy`);
 
@@ -254,8 +255,8 @@ async function applyDescriptionAndMedia(
       { input: { id: bundleId, descriptionHtml: html } },
     );
     assertNoUserErrors("productUpdate(description)", upd.productUpdate);
-    console.log(`  description ${existingCopy ? "OVERWRITTEN" : "written"}` +
-      ` (${html.length} chars, says "$${saving.toFixed(0)} less")`);
+    console.log(`  description ${existingCopy ? "OVERWRITTEN" : "written"} (${html.length} chars` +
+      `${quotesSaving ? `, says "$${saving.toFixed(0)} less"` : ""})`);
   }
 
   const existing = await firstImage(bundleId, true);
