@@ -92,7 +92,7 @@ interface BundleSpec {
 const BUNDLES: BundleSpec[] = [
   {
     title: "Ornament Bundle",
-    price: 85, // 70 + 24 - 9
+    price: 85, // components are $98 as of 27 Nov 2026 -> saves $13
     plumbing: { title: "Ornament", optionName: "Design", unitPrice: 70 },
     designs: [
       { value: "Boston" },
@@ -111,13 +111,13 @@ const BUNDLES: BundleSpec[] = [
 <li>Finished size: 4" &times; 4"</li>
 </ul>
 <p><strong>Self-Finishing Ornament</strong>: <span>Made from faux leather, this round ornament has a 4-inch adhesive window for your canvas, making finishing quick and easy with no sewing required. Choose white, red, or green.</span></p>
-<p>&#128161; <strong>Bundled and $5 less</strong> than buying the kit and the ornament separately.</p>
+<p>&#128161; <strong>Bundled and {{SAVING}} less</strong> than buying the kit and the ornament separately.</p>
 `.trim(),
   },
 
   {
     title: "Bag Tag Bundle",
-    price: 70, // 56 + 20, less 6
+    price: 70, // components are $80 as of 27 Nov 2026 -> saves $10
     plumbing: { title: "Bag Tag", optionName: "Design", unitPrice: 56 },
     designs: [{ value: "Emotional Baggage" }, { value: "Jet Lagged" }],
     blank: { productTitle: "Self-Finishing Luggage Tag", values: ["White", "Blue"] },
@@ -131,7 +131,7 @@ const BUNDLES: BundleSpec[] = [
 <li>Finished size: 3" &times; 2"</li>
 </ul>
 <p><strong>Self-Finishing Luggage Tag</strong>: <span>Made from faux leather, this luggage tag has a 3" &times; 2" adhesive window for your canvas, making finishing quick and easy with no sewing required. Choose white or navy blue.</span></p>
-<p>&#128161; <strong>Bundled and $5 less</strong> than buying the kit and the tag separately.</p>
+<p>&#128161; <strong>Bundled and {{SAVING}} less</strong> than buying the kit and the tag separately.</p>
 `.trim(),
   },
 ];
@@ -219,14 +219,21 @@ async function applyDescriptionAndMedia(
   bundleId: string,
   spec: BundleSpec,
   blankId: string,
+  saving: number,
 ) {
+  // {{SAVING}} is substituted from the measured component total, for the same
+  // reason the compare-at is: the copy used to say "$5 less" as a literal, and
+  // on the day the blanks went up it was telling customers $5 while the
+  // compare-at beside it said $13. Derived, it cannot disagree with the price.
+  const html = spec.descriptionHtml.replace(/\{\{SAVING\}\}/g, `$${saving.toFixed(0)}`);
+  if (html.includes("{{")) throw new Error(`unsubstituted placeholder in "${spec.title}" copy`);
   const upd = await gql(
     `mutation($input: ProductInput!) {
        productUpdate(input: $input) { product { id } userErrors { field message } } }`,
-    { input: { id: bundleId, descriptionHtml: spec.descriptionHtml } },
+    { input: { id: bundleId, descriptionHtml: html } },
   );
   assertNoUserErrors("productUpdate(description)", upd.productUpdate);
-  console.log(`  description written (${spec.descriptionHtml.length} chars)`);
+  console.log(`  description written (${html.length} chars, says "$${saving.toFixed(0)} less")`);
 
   const existing = await firstImage(bundleId, true);
   if (existing.length) {
@@ -628,7 +635,15 @@ async function syncBundle(spec: BundleSpec) {
     console.log(`  WARNING: no compare-at on ${noCompare.length} variant(s): ${noCompare.join(", ")}`);
   }
 
-  await applyDescriptionAndMedia(bundle.id, spec, blank.id);
+  // The copy quotes one figure, so it needs one saving. Every variant of a
+  // bundle has had the same component total so far; if a design is ever priced
+  // differently the smallest saving is the only honest one to advertise.
+  const savings = variants.map((v) => (sumFor.get(v.id) ?? 0) - spec.price);
+  const saving = Math.min(...savings);
+  if (Math.max(...savings) !== saving) {
+    console.log(`  NOTE: savings vary ($${Math.min(...savings)}-$${Math.max(...savings)}); copy quotes the smallest`);
+  }
+  await applyDescriptionAndMedia(bundle.id, spec, blank.id, saving);
   console.log(`  left as DRAFT -- publish it yourself when you're happy with it.`);
 }
 
