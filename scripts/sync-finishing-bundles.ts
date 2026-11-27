@@ -117,7 +117,7 @@ const BUNDLES: BundleSpec[] = [
 
   {
     title: "Bag Tag Bundle",
-    price: 71, // 56 + 20 - 5
+    price: 70, // 56 + 20, less 6
     plumbing: { title: "Bag Tag", optionName: "Design", unitPrice: 56 },
     designs: [{ value: "Emotional Baggage" }, { value: "Jet Lagged" }],
     blank: { productTitle: "Self-Finishing Luggage Tag", values: ["White", "Blue"] },
@@ -578,17 +578,55 @@ async function syncBundle(spec: BundleSpec) {
     console.log(`  WARNING: expected ${variantCount}; pricing what exists and leaving the rest`);
   }
 
+  // "Compare at" is the honest separate-purchase total, so it is READ BACK from
+  // the components rather than configured: sum of that variant's own component
+  // prices. Derived per variant, so a design priced differently from its
+  // siblings still shows the right saving, and a later price change on a
+  // component is picked up by a re-run instead of going stale.
+  const withComponents = await gql(
+    `query($id: ID!) { product(id: $id) { variants(first: 250) { nodes { id title
+       productVariantComponents(first: 10) { nodes { quantity
+         productVariant { price } } } } } } }`,
+    { id: bundle.id },
+  );
+  const sumFor = new Map<string, number>();
+  for (const v of withComponents.product.variants.nodes) {
+    const sum = (v.productVariantComponents?.nodes ?? []).reduce(
+      (a: number, c: any) => a + parseFloat(c.productVariant.price) * (c.quantity ?? 1),
+      0,
+    );
+    sumFor.set(v.id, sum);
+  }
+
+  const noCompare: string[] = [];
   const priced = await gql(
     `mutation($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
        productVariantsBulkUpdate(productId: $productId, variants: $variants) {
          userErrors { field message } } }`,
     {
       productId: bundle.id,
-      variants: variants.map((v) => ({ id: v.id, price: spec.price.toFixed(2) })),
+      variants: variants.map((v) => {
+        const sum = sumFor.get(v.id) ?? 0;
+        // A compare-at at or below the price renders as a nonsense strikethrough,
+        // so leave it off rather than show "was $70, now $70".
+        if (sum <= spec.price) {
+          noCompare.push(`${v.title} (components $${sum.toFixed(2)})`);
+          return { id: v.id, price: spec.price.toFixed(2), compareAtPrice: null };
+        }
+        return { id: v.id, price: spec.price.toFixed(2), compareAtPrice: sum.toFixed(2) };
+      }),
     },
   );
   assertNoUserErrors("productVariantsBulkUpdate(bundle)", priced.productVariantsBulkUpdate);
-  console.log(`  all ${variants.length} variants priced at $${spec.price.toFixed(2)}`);
+  const sums = [...new Set(variants.map((v) => (sumFor.get(v.id) ?? 0).toFixed(2)))];
+  console.log(
+    `  all ${variants.length} variants priced at $${spec.price.toFixed(2)}` +
+      `, compare-at $${sums.join(" / $")}` +
+      ` (saving $${sums.map((s) => (parseFloat(s) - spec.price).toFixed(2)).join(" / $")})`,
+  );
+  if (noCompare.length) {
+    console.log(`  WARNING: no compare-at on ${noCompare.length} variant(s): ${noCompare.join(", ")}`);
+  }
 
   await applyDescriptionAndMedia(bundle.id, spec, blank.id);
   console.log(`  left as DRAFT -- publish it yourself when you're happy with it.`);
