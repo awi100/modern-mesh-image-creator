@@ -1663,17 +1663,31 @@ export default function InventoryPage() {
     [marketVisibleDesigns]
   );
 
+  // Supplies matching the search box. Name, SKU and description, because a
+  // supply is often remembered by none of them in particular -- "gingham",
+  // "snip", a SKU off an invoice. Matched on every whitespace-separated term so
+  // "green bag" finds "Green Gingham NEW! Project Bag" without needing the
+  // words adjacent; 33 supplies is past the point of scanning the list.
+  const filteredSupplies = useMemo(() => {
+    const terms = searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return supplies;
+    return supplies.filter((s) => {
+      const haystack = `${s.name} ${s.sku ?? ""} ${s.description ?? ""}`.toLowerCase();
+      return terms.every((t) => haystack.includes(t));
+    });
+  }, [supplies, searchQuery]);
+
   // Supplies sorted by total inventory (online + market) when a count sort is
   // on. Frozen order while editing (same reason as designs/market).
   const frozenSupplies = useFrozenSort(
-    supplies,
-    sortMode === "default" ? "default" : `supplies-${sortMode}`,
+    filteredSupplies,
+    sortMode === "default" ? "default" : `supplies-${sortMode}|${searchQuery}`,
     (a, b) => {
       const totalFor = (s: Supply) => s.quantity + s.marketQuantity;
       return sortMode === "high" ? totalFor(b) - totalFor(a) : totalFor(a) - totalFor(b);
     }
   );
-  const sortedSupplies = sortMode === "default" ? supplies : frozenSupplies;
+  const sortedSupplies = sortMode === "default" ? filteredSupplies : frozenSupplies;
 
   return (
     <div className="min-h-screen bg-slate-900 overflow-x-hidden">
@@ -3045,6 +3059,17 @@ export default function InventoryPage() {
               <SortControls value={sortMode} onChange={setSortMode} />
             </div>
 
+            {/* Search */}
+            <div className="mb-6">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search supplies by name, SKU or description..."
+                className="w-full max-w-md px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              />
+            </div>
+
             {suppliesLoading ? (
               <div className="flex items-center justify-center py-12">
                 <div className="text-slate-400 flex items-center gap-3">
@@ -3054,6 +3079,19 @@ export default function InventoryPage() {
                   </svg>
                   Loading supplies...
                 </div>
+              </div>
+            ) : supplies.length > 0 && sortedSupplies.length === 0 ? (
+              /* Distinct from the empty-inventory state below: telling someone
+                 who searched that they have no supplies, next to an Add button,
+                 invites creating a duplicate of a row that is already there. */
+              <div className="bg-slate-800 rounded-xl border border-slate-700 p-8 text-center">
+                <p className="text-slate-400">No supplies match &ldquo;{searchQuery}&rdquo;</p>
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="mt-3 text-sm text-emerald-400 hover:text-emerald-300 underline"
+                >
+                  Clear search
+                </button>
               </div>
             ) : supplies.length === 0 ? (
               <div className="bg-slate-800 rounded-xl border border-slate-700 p-8 text-center">
