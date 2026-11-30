@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isSkipped, isOnPickList, onPickList } from "./order-pick-list";
+import { hasNothingToPack, isSkipped, isOnPickList, onPickList, packableOrders } from "./order-pick-list";
 
 const order = (over: Partial<{ id: string; locallyFulfilled: boolean; excludedAt: string | Date | null; canvases: number }> = {}) => ({
   id: "x",
@@ -105,5 +105,40 @@ describe("isOnPickList", () => {
         expect(isOnPickList(o)).toBe(onPickList([o]).length === 1);
       }
     }
+  });
+});
+
+describe("hasNothingToPack / packableOrders", () => {
+  const svc = { itemType: "other" };
+  const canvas = { itemType: "canvas" };
+  const supply = { itemType: "supply" };
+
+  it("is true when every line is a service or credit", () => {
+    // A Redgate event sign-up: one custom line, nothing on a shelf.
+    expect(hasNothingToPack({ items: [svc] })).toBe(true);
+    expect(hasNothingToPack({ items: [svc, svc] })).toBe(true);
+  });
+
+  it("is false as soon as one line is a real thing", () => {
+    expect(hasNothingToPack({ items: [svc, canvas] })).toBe(false);
+    expect(hasNothingToPack({ items: [svc, supply] })).toBe(false);
+    expect(hasNothingToPack({ items: [canvas] })).toBe(false);
+  });
+
+  it("is false for an order with no lines at all", () => {
+    // Not "nothing to pack" — a row we could not read. The nine hand-built
+    // draft orders carry no line items on purpose; dropping them silently is
+    // the wrong direction to fail in.
+    expect(hasNothingToPack({ items: [] })).toBe(false);
+  });
+
+  it("keeps the packing jobs and drops the service-only ones", () => {
+    const orders = [
+      { id: "a", items: [canvas] },
+      { id: "b", items: [svc] },
+      { id: "c", items: [svc, supply] },
+      { id: "d", items: [] },
+    ];
+    expect(packableOrders(orders).map((o) => o.id)).toEqual(["a", "c", "d"]);
   });
 });

@@ -11,7 +11,7 @@ import { useMeshFilter } from "@/lib/use-mesh-filter";
 import CountStepper from "@/components/inventory/CountStepper";
 import { getDmcColorByNumber, searchDmcColors, DMC_PEARL_COTTON } from "@/lib/dmc-pearl-cotton";
 import { ORDER_KINDS, ORDER_KIND_LABEL, ORDER_KIND_HELP, type OrderKind } from "@/lib/order-kind";
-import { onPickList, isSkipped } from "@/lib/order-pick-list";
+import { onPickList, isSkipped, packableOrders } from "@/lib/order-pick-list";
 import {
   canvasPullList,
   kitPullList,
@@ -154,17 +154,23 @@ export default function OrdersPage() {
     }
   }, []);
 
+  /**
+   * The orders that are actually a packing job.
+   *
+   * A service-only order — an event ticket, a private class — is a real sale
+   * and stays in `data.orders` so the Other tab can list it, but it has no
+   * canvas, kit or bag to pull, so it is not an order being packed. Both
+   * figures below and the card list all read this, never `data.orders`.
+   */
+  const packing = useMemo(() => (data ? packableOrders(data.orders) : []), [data]);
+
   // Calculate how many orders can be fully filled with current inventory
   const fulfillableOrderCount = useMemo(() => {
-    if (!data) return 0;
-    const fulfillable = calculateFulfillableOrders(data.orders);
+    const fulfillable = calculateFulfillableOrders(packing);
     return fulfillable.size;
-  }, [data]);
+  }, [packing]);
 
-  const totalUnfulfilledOrders = useMemo(() => {
-    if (!data) return 0;
-    return onPickList(data.orders).length;
-  }, [data]);
+  const totalUnfulfilledOrders = useMemo(() => onPickList(packing).length, [packing]);
 
   // Search results for backup color picker
   const backupColorSuggestions = useMemo(() => {
@@ -1914,18 +1920,25 @@ export default function OrdersPage() {
             {filter === "all" && (
               <div className="space-y-4">
                 <h2 className="text-lg font-semibold text-white">Unfulfilled Orders</h2>
-                {data.orders.length === 0 ? (
+                {packing.length === 0 ? (
                   <div className="bg-slate-800 rounded-xl border border-slate-700 p-8 text-center">
                     <p className="text-slate-400">No unfulfilled orders</p>
+                    {data.orders.length > 0 && (
+                      <p className="text-sm text-slate-500 mt-2">
+                        {data.orders.length === 1
+                          ? "One order has nothing on it to pull — see the Other tab."
+                          : `${data.orders.length} orders have nothing on them to pull — see the Other tab.`}
+                      </p>
+                    )}
                   </div>
                 ) : (
                   (() => {
-                    const demandByDesign = calculateDemandByDesign(data.orders);
-                    const fulfillableOrders = calculateFulfillableOrders(data.orders);
+                    const demandByDesign = calculateDemandByDesign(packing);
+                    const fulfillableOrders = calculateFulfillableOrders(packing);
                     // Show express orders first to mirror the fulfillability
                     // priority. Unfulfilled before locally-fulfilled; within
                     // each group, express ahead of standard, then by date.
-                    const sortedOrders = [...data.orders].sort((a, b) => {
+                    const sortedOrders = [...packing].sort((a, b) => {
                       if (a.locallyFulfilled !== b.locallyFulfilled) {
                         return a.locallyFulfilled ? 1 : -1;
                       }

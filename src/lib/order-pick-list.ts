@@ -60,3 +60,44 @@ export function isOnPickList(order: PickListOrder): boolean {
 export function onPickList<T extends PickListOrder>(orders: readonly T[]): T[] {
   return orders.filter(isOnPickList);
 }
+
+/** The parts of an order that decide whether there is anything to pack. */
+export interface PackableOrder {
+  items: readonly { itemType: string }[];
+}
+
+/**
+ * Is there nothing on this order to pull off a shelf?
+ *
+ * An order whose every line is a service or credit — an event ticket, a class,
+ * a gift card — is a real sale and real money, but it is not a packing job.
+ * It has no canvas, no kit, no bag; the Fulfill button on it deducts nothing.
+ *
+ * It used to render a card anyway, which is how the Orders page came to show
+ * ten "Redgate x Modern Mesh Event" sign-ups on 30 Nov 2026 among the orders
+ * being packed that day. They belong on the **Other** tab, which lists exactly
+ * these lines with their order numbers, and that is where they still are: this
+ * keeps them off the picking list, it does not hide them from the page.
+ *
+ * `items.length > 0` guards the empty case deliberately. An order with no
+ * lines at all is not "nothing to pack", it is a row we failed to read — the
+ * bare `ShopifyOrder` rows written for the nine hand-built draft orders have
+ * no line items on purpose — and dropping those silently is the wrong
+ * direction to fail in.
+ */
+export function hasNothingToPack(order: PackableOrder): boolean {
+  return order.items.length > 0 && order.items.every((i) => i.itemType === "other");
+}
+
+/**
+ * The orders that are actually a packing job.
+ *
+ * Use this for the order cards and the headline order count. The Canvases,
+ * Kits and Supplies tabs need no filter of their own — they aggregate items by
+ * type and a service line is never one of theirs — but the card list and the
+ * "N/M orders fillable" figure both count whole orders, and an order with
+ * nothing in it to pull is not one of the M.
+ */
+export function packableOrders<T extends PackableOrder>(orders: readonly T[]): T[] {
+  return orders.filter((o) => !hasNothingToPack(o));
+}

@@ -86,3 +86,53 @@ export function isBuiltInOtherTitle(title: string | null | undefined): boolean {
   if (!title) return false;
   return NORMALIZED.includes(normalizeTitle(title));
 }
+
+/** What a caller needs to know about one line item to classify it. */
+export interface LineItemFacts {
+  productTitle: string;
+  /** Does Shopify have a product behind this line, or was it typed by hand? */
+  hasShopifyProduct: boolean;
+  matchedDesign: boolean;
+  matchedSupply: boolean;
+  /** Titles from `OtherItemTitle`, loaded once per request by the caller. */
+  storedTitles?: readonly string[];
+}
+
+/**
+ * Is this line a service or credit rather than an object on a shelf?
+ *
+ * Two ways in, and the order between them is the whole point:
+ *
+ * 1. **The curated title list** (`isOtherItemTitle`), checked FIRST so a
+ *    coincidental name match can never second-guess something somebody marked
+ *    by hand.
+ * 2. **No Shopify product behind the line**, checked LAST — after the design
+ *    and supply lookups, so a custom line whose title does match something we
+ *    stock is still counted as that thing.
+ *
+ * Rule 2 exists because `classifyItemType` defaults an *unmatched* line to
+ * "canvas", on the theory that it is a design nobody has added to the app yet.
+ * That theory only holds for a line sold from the catalogue: a design we sell
+ * IS a Shopify product, so an unmatched line that HAS a product really might be
+ * a new one and should keep shouting in the unmatched-products warning. A line
+ * with **no product at all** cannot be a design — nobody sells a canvas without
+ * listing it. It was typed onto a draft order by hand, which is how every
+ * event ticket, class and deposit gets here.
+ *
+ * Live example: ten "Redgate x Modern Mesh Event" sign-ups on 30 Nov 2026 —
+ * six open drafts and four completed orders — each a custom line, every one of
+ * them counted as a canvas to go and pull and listed on the picking list.
+ * Across all 3,483 orders of 2026 only four custom lines existed before them,
+ * and not one was a canvas.
+ *
+ * Note this is deliberately NOT Shopify's `requiresShipping` flag, which was
+ * considered and rejected for exactly this case: a hand-built line is the one
+ * most likely to have it set wrong, and it is set wrong here — the event line
+ * carries `requiresShipping: true` because that is what makes Massachusetts
+ * sales tax apply to it.
+ */
+export function isNonPhysicalLine(facts: LineItemFacts): boolean {
+  if (isOtherItemTitle(facts.productTitle, facts.storedTitles ?? [])) return true;
+  if (facts.matchedDesign || facts.matchedSupply) return false;
+  return !facts.hasShopifyProduct;
+}

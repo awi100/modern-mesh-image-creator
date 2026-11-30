@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAuthenticated } from "@/lib/session";
-import { isOnPickList } from "@/lib/order-pick-list";
+import { isOnPickList, packableOrders } from "@/lib/order-pick-list";
 import {
   fetchUnfulfilledOrders,
   fetchOpenDraftOrders,
@@ -14,7 +14,7 @@ import {
 import { classifyOrderKind, toOrderKind, type OrderKind } from "@/lib/order-kind";
 import { KIT_GROUP_INCLUDE, kitStockOf } from "@/lib/kit-group";
 import { isMysteryBagTitle } from "@/lib/mystery-bag";
-import { isOtherItemTitle } from "@/lib/other-items";
+import { isNonPhysicalLine } from "@/lib/other-items";
 import { buildBundleMap, expandBundle, type BundleData } from "@/lib/bundles";
 import { resolveSupply, supplyNameMap } from "@/lib/supply-match";
 import { designNameIndex, resolveDesign } from "@/lib/design-match";
@@ -122,20 +122,30 @@ function classifyItemType(
   productTitle: string,
   matchedDesign: boolean,
   matchedSupply: boolean,
-  otherTitles: readonly string[]
+  otherTitles: readonly string[],
+  hasShopifyProduct: boolean
 ): ItemType {
   // Mystery Misprint Bag wins over everything else (special multi-design bundle)
   if (isMysteryBagTitle(productTitle)) {
     return "mystery_bag";
   }
 
-  // A service or credit — a private class, a gift card, a shipping top-up.
-  // Checked before the design/supply lookups because the list is explicit and
-  // curated: nothing lands here by accident, so nothing here should be second-
-  // guessed by a coincidental name match. Crucially it is also checked before
-  // the "unmatched defaults to canvas" rule at the bottom, which is what put a
-  // private class on the picking list as a canvas to go and fetch.
-  if (isOtherItemTitle(productTitle, otherTitles)) {
+  // A service or credit — a private class, a gift card, a shipping top-up, an
+  // event ticket typed onto a draft. `isNonPhysicalLine` owns the ordering
+  // between the curated title list and the no-Shopify-product rule, and why
+  // one is checked before the design/supply lookups and the other after. Both
+  // are checked before the "unmatched defaults to canvas" rule at the bottom,
+  // which is what put a private class on the picking list as a canvas to go
+  // and fetch.
+  if (
+    isNonPhysicalLine({
+      productTitle,
+      hasShopifyProduct,
+      matchedDesign,
+      matchedSupply,
+      storedTitles: otherTitles,
+    })
+  ) {
     return "other";
   }
 
@@ -342,7 +352,13 @@ export async function GET() {
         // Classify item type based on matches
         const itemType: ItemType = matchedBundle
           ? "bundle"
-          : classifyItemType(productTitle, !!matchedDesign, !!matchedSupply, otherTitles);
+          : classifyItemType(
+              productTitle,
+              !!matchedDesign,
+              !!matchedSupply,
+              otherTitles,
+              !!lineItem.product?.id
+            );
 
         if (!matchedDesign && !matchedSupply && !matchedBundle && itemType === "canvas") {
           unmatchedProducts.add(productTitle);
@@ -487,7 +503,11 @@ export async function GET() {
     const response: OrdersResponse = {
       orders,
       summary: {
-        totalOrders: orders.length,
+        // Orders that are a packing job. A service-only order (an event
+        // ticket, a class) stays in `orders` so the Other tab can list it,
+        // but it is not one of the orders being packed — the page counts the
+        // same way, through `packableOrders`, so the two halves agree.
+        totalOrders: packableOrders(orders).length,
         totalKitsNeeded,
         totalKitsReady,
         totalCanvasesNeeded,
