@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAuthenticated } from "@/lib/session";
-import { lockSupplies } from "@/lib/order-lock";
+import { lockSupplies, lockInventoryItems } from "@/lib/order-lock";
+import { planThreadTransfer } from "@/lib/thread-transfer";
+
+/** A transfer asked for on a row that is not thread, or whose colour has no
+ *  inventory row. A 400, not a 500 — the request is wrong, not the server. */
+class ThreadTransferError extends Error {}
 
 // GET - Fetch a single supply
 export async function GET(
@@ -47,7 +52,7 @@ export async function PATCH(
     const body = await request.json();
 
     // Validate numeric fields up front (a string/NaN would corrupt the count).
-    for (const field of ["quantity", "quantityDelta", "marketQuantity", "marketTransferDelta", "andoverQuantity", "andoverQuantityDelta", "andoverTransferDelta"] as const) {
+    for (const field of ["quantity", "quantityDelta", "marketQuantity", "marketTransferDelta", "andoverQuantity", "andoverQuantityDelta", "andoverTransferDelta", "threadTransferDelta"] as const) {
       if (body[field] !== undefined && !Number.isFinite(Number(body[field]))) {
         return NextResponse.json({ error: `${field} must be a number` }, { status: 400 });
       }
@@ -83,7 +88,13 @@ export async function PATCH(
     // Delta / transfer operations depend on the current row, so read and write
     // them inside a transaction to avoid lost updates under concurrency.
     const hasDelta = body.quantityDelta !== undefined || body.marketTransferDelta !== undefined ||
-                     body.andoverQuantityDelta !== undefined || body.andoverTransferDelta !== undefined;
+                     body.andoverQuantityDelta !== undefined || body.andoverTransferDelta !== undefined ||
+                     body.threadTransferDelta !== undefined;
+
+    // Filled in by the thread-transfer branch so the response can say how much
+    // actually moved — a request clamped by an empty pile must not read as a
+    // success, or she restocks the bin from thread that was never there.
+    let threadTransfer: { moved: number; short: number; skeinsLeft: number } | null = null;
 
     const supply = await prisma.$transaction(async (tx) => {
       // Lock before reading: every branch below is read-modify-write and
@@ -134,11 +145,58 @@ export async function PATCH(
           }
         }
       }
+      // Thread transfer: move skeins between the kit pile (InventoryItem) and
+      // this retail row, conserving the total. Only valid on a row that IS
+      // thread — i.e. one carrying the dmcNumber/threadSize link.
+      if (body.threadTransferDelta !== undefined) {
+        const supply = await tx.supply.findUnique({
+          where: { id },
+          select: { dmcNumber: true, threadSize: true, quantity: true },
+        });
+        if (!supply) throw new Error("Record to update not found");
+        if (!supply.dmcNumber || supply.threadSize === null) {
+          throw new ThreadTransferError("This supply is not linked to a thread colour");
+        }
+
+        const item = await tx.inventoryItem.findUnique({
+          where: { dmcNumber_size: { dmcNumber: supply.dmcNumber, size: supply.threadSize } },
+          select: { id: true, skeins: true },
+        });
+        if (!item) {
+          throw new ThreadTransferError(
+            `No size ${supply.threadSize} inventory row for DMC ${supply.dmcNumber}`,
+          );
+        }
+        // Lock the inventory side too: the clamp below is a read-modify-write
+        // across two tables and lockSupplies only covers one of them.
+        await lockInventoryItems(tx, [item.id]);
+        const fresh = await tx.inventoryItem.findUnique({
+          where: { id: item.id },
+          select: { skeins: true },
+        });
+
+        const base = updateData.quantity !== undefined ? (updateData.quantity as number) : supply.quantity;
+        const plan = planThreadTransfer({
+          requested: Number(body.threadTransferDelta),
+          skeins: fresh?.skeins ?? item.skeins,
+          retail: base,
+        });
+
+        if (plan.moved !== 0) {
+          await tx.inventoryItem.update({ where: { id: item.id }, data: { skeins: plan.skeins } });
+          updateData.quantity = plan.retail;
+        }
+        threadTransfer = { moved: plan.moved, short: plan.short, skeinsLeft: plan.skeins };
+      }
+
       return tx.supply.update({ where: { id }, data: updateData });
     });
 
-    return NextResponse.json(supply);
+    return NextResponse.json(threadTransfer ? { ...supply, threadTransfer } : supply);
   } catch (error) {
+    if (error instanceof ThreadTransferError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error("Error updating supply:", error);
 
     if (error instanceof Error && error.message.includes("Record to update not found")) {

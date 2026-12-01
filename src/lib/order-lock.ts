@@ -77,3 +77,23 @@ export async function lockSupplies(
   if (supplyIds.length === 0) return;
   await tx.$executeRaw`SELECT id FROM supplies WHERE id IN (${Prisma.join(supplyIds)}) ORDER BY id FOR UPDATE`;
 }
+
+/**
+ * Same, for thread inventory rows.
+ *
+ * Needed because moving skeins between the kit pile (`InventoryItem.skeins`)
+ * and the retail pile (`Supply.quantity`) is a read-modify-write across TWO
+ * tables that has to conserve the total. Locking only the supply row leaves
+ * the inventory side racing: two concurrent transfers both read the same
+ * `skeins`, both clamp against it, and the second write is applied to an
+ * already-decremented row — inventing skeins that were never on the shelf.
+ *
+ * ORDER BY id for the same deadlock reason as `lockDesigns`.
+ */
+export async function lockInventoryItems(
+  tx: Prisma.TransactionClient,
+  inventoryItemIds: string[],
+): Promise<void> {
+  if (inventoryItemIds.length === 0) return;
+  await tx.$executeRaw`SELECT id FROM inventory_items WHERE id IN (${Prisma.join(inventoryItemIds)}) ORDER BY id FOR UPDATE`;
+}

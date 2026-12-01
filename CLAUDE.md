@@ -446,8 +446,11 @@ clears `fulfilledAt` and, with no items left to guard it, lets the next sync
 deduct it for real — the escape hatch if one of them turns out not to have been
 handled after all.
 
-**Draft orders need the `read_draft_orders` scope**, which the live token does
-not have. Without it `fetchOpenDraftOrders` and `fetchCompletedDraftLinks` both
+**Draft orders need the `read_draft_orders` scope**, and the live token now HAS
+it — verified against the live store on 1 Dec 2026, `draftOrders` returns rows.
+Neither draft path has been exercised since the scope appeared, so if open
+drafts still aren't listed that is a bug now, not a missing permission. Without
+the scope `fetchOpenDraftOrders` and `fetchCompletedDraftLinks` both
 fail, so open drafts aren't listed and the draft→order reconciliation doesn't
 run — they fail together, which is why there's no half-working state. They used
 to fail into a `console.error` nobody reads; both paths now report a warning to
@@ -621,6 +624,61 @@ Unaudited orders — everything before 18 Nov 2026 — still fall back to line-i
 quantities and today's bucket, which is the old behaviour unchanged. Nothing was
 backfilled: the lost units are not recoverable from any record, so a physical
 count is the only way to true up a supply that looks short.
+
+### Selling loose thread
+
+Thread sits in **two piles on purpose**, and they are physically separate:
+
+| Pile | Column | Read by |
+|------|--------|---------|
+| kit thread | `InventoryItem.skeins` | stock alerts, bobbin analysis, reorder, kit requirements |
+| retail bin | `Supply.quantity` (+ tote/Andover) | Shopify orders, the picking list |
+
+A `Supply` row carrying `dmcNumber` + `threadSize` **is** loose thread; every
+other supply has both null. Selling thread as a Supply rather than teaching the
+deduction paths about `InventoryItem` means it inherits the whole existing
+stack — `resolveSupply` matching, `deductSupplies` with the Andover fallback,
+`SupplyDeduction` audit rows, `planSupplyRestore` undo, and the tote/Andover
+chips on the Orders page — with no fourth deduction path.
+
+Two numbers for one colour is the point, not a bug: it is the arrangement the
+market tote already has. Stock moves between them **only** through
+`planThreadTransfer` (`src/lib/thread-transfer.ts`, pure and tested), reached by
+`PATCH /api/supplies/[id]` with `threadTransferDelta` — positive moves kit
+thread into the retail bin, negative puts it back. It conserves the total and
+clamps to the source pile. If it could ever increment one side without
+decrementing the other it would invent skeins, and the inventing direction is
+the dangerous one: kit planning would then size a thread order against skeins
+that have already been sold and posted.
+
+**Naming is load-bearing.** DMC codes nest inside one another — `33` is a
+substring of 3325, 3348, 336 and 3033; `03` of 503 and 3033 — and
+`matchSupplyByVariant` falls back to a substring test. A bare numeric variant
+can therefore deduct the wrong colour silently: the Project Bag failure of
+18 Nov, with 44 rows to hide in. So:
+
+- Shopify variant `909 — Very Dark Emerald Green`, **never** a bare `909`.
+- Supply row named `<variant> <product title>`, so the EXACT
+  `<variant><product>` branch wins and the fallback is never reached.
+- SKU `DMC-5-909`, keeping the `(dmcNumber, size)` dimension addressable.
+
+`scripts/seed-thread-supplies.ts` runs the real matcher over every colour
+against every live supply and **refuses to write** unless all of them resolve to
+themselves. Do the same for any colour added later.
+
+The schema has **no** `@@unique([dmcNumber, threadSize])`: adding one makes
+`prisma db push` raise a data-loss warning, which this database does not take.
+One row per colour+size is enforced in the seed script and the PATCH route
+instead. A second row would split the retail count in half with neither half
+looking wrong.
+
+**The Shopify token cannot write inventory.** Its six scopes are `read_orders`,
+`read_all_orders`, `read_products`, `write_products`, `read_draft_orders` and
+`read_customers` — no `write_inventory`, and not even `read_locations`, so a
+quantity write has no location id to target. Thread variants are created
+tracked with a DENY policy and 0 on hand, and the opening numbers are set by
+hand in the admin. That is the safe failure: on publish they read "sold out"
+rather than overselling thread that is sitting in kit inventory.
 
 ### Shared kit pools
 
@@ -810,6 +868,11 @@ CLOUDINARY_API_SECRET=
 # repeat-customer metric keys on the real per-person id instead of billing name.
 # Leave unset/false otherwise — requesting the field without the scope errors the
 # whole Shopify query and breaks the analytics dashboard.
+#
+# The scope IS granted as of 1 Dec 2026 (`customer { id }` returns an id on a
+# live order), so this can be flipped to true whenever someone wants the
+# repeat-customer metric keyed properly. It is still false only because nobody
+# has checked what the number does once it stops keying on billing name.
 SHOPIFY_READ_CUSTOMERS=false
 ```
 
