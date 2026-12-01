@@ -28,7 +28,19 @@ import { lockSupplies, lockInventoryItems } from "../src/lib/order-lock";
 const WRITE = process.argv.includes("--write");
 const PRODUCT_TITLE = "DMC Pearl Cotton Size 5";
 const THREAD_SIZE = 5;
+/** Opening quantity, and also the floor to be listed at all. A colour we hold
+ *  fewer of than this is not listed — see MIN_TO_LIST. */
 const OPENING_QTY = 12;
+/**
+ * Don't list a colour we cannot stock properly.
+ *
+ * The first run capped the opening quantity at whatever was on hand, so DMC
+ * 841 went up with 11 and emptied the kit pile to zero to do it. A listing
+ * that cannot hold its own opening quantity is a product that sells out
+ * immediately, disappoints the buyer and leaves nothing behind for kits — all
+ * to move eleven skeins. Skip it instead, and say so.
+ */
+const MIN_TO_LIST = OPENING_QTY;
 
 /** The 44 colours cleared for listing. See the thread-listing analysis. */
 const COLOURS = [
@@ -49,6 +61,7 @@ export interface ThreadRow {
   sku: string;
   onHand: number;
   opening: number;
+  listable: boolean;
 }
 
 function buildRows(stock: Map<string, number>): ThreadRow[] {
@@ -67,8 +80,10 @@ function buildRows(stock: Map<string, number>): ThreadRow[] {
       supplyName: `${variantTitle} ${PRODUCT_TITLE}`,
       sku: `DMC-${THREAD_SIZE}-${dmcNumber}`,
       onHand,
-      // Never promise a skein that is not on the shelf.
-      opening: Math.min(OPENING_QTY, onHand),
+      opening: OPENING_QTY,
+      // Never promise a skein that is not on the shelf, and never list a
+      // colour that cannot cover a full opening quantity.
+      listable: onHand >= MIN_TO_LIST,
     };
   });
 }
@@ -102,7 +117,14 @@ function verify(rows: ThreadRow[], existing: { name: string }[]): string[] {
 async function main() {
   const inventory = await prisma.inventoryItem.findMany({ where: { size: THREAD_SIZE } });
   const stock = new Map(inventory.map((i) => [i.dmcNumber, i.skeins]));
-  const rows = buildRows(stock);
+  const all = buildRows(stock);
+  const skipped = all.filter((r) => !r.listable);
+  const rows = all.filter((r) => r.listable);
+  if (skipped.length) {
+    console.log(`Not listed — fewer than ${MIN_TO_LIST} on hand:`);
+    for (const r of skipped) console.log(`   DMC ${r.dmcNumber} ${r.colourName} — ${r.onHand} on hand`);
+    console.log("");
+  }
   const existing = await prisma.supply.findMany({ select: { name: true, dmcNumber: true } });
 
   const problems = verify(rows, existing.filter((s) => !s.dmcNumber));
@@ -113,13 +135,8 @@ async function main() {
   }
   console.log(`Match check: all ${rows.length} colours resolve to their own row, against ${existing.length} existing supplies.\n`);
 
-  const short = rows.filter((r) => r.opening < OPENING_QTY);
   console.log(`Product "${PRODUCT_TITLE}", ${rows.length} variants, opening ${OPENING_QTY} each.`);
   console.log(`Skeins moving out of kit inventory: ${rows.reduce((a, r) => a + r.opening, 0)}`);
-  if (short.length) {
-    console.log(`\nBelow ${OPENING_QTY} because that is all there is:`);
-    for (const r of short) console.log(`   DMC ${r.dmcNumber} ${r.colourName} — ${r.onHand} on hand, opening ${r.opening}`);
-  }
 
   if (!WRITE) {
     console.log("\nSKU / variant / supply name:");

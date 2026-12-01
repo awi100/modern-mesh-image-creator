@@ -26,7 +26,6 @@ import { calculateFulfillableOrders, calculateDemandByDesign, kitBudgetKey } fro
 // "0 at home" and "0 anywhere" used to render identically on every row here.
 // See lib/stock-elsewhere.ts for what it decides; this is just the rendering.
 import StockElsewhere from "@/components/orders/StockElsewhere";
-import type { ElsewhereLocation } from "@/lib/stock-elsewhere";
 
 // Kit content types
 interface BackupColorInfo {
@@ -739,90 +738,118 @@ export default function OrdersPage() {
   }, [handleUpdateCount]);
 
   /**
-   * Bring stock home from the market tote or from Andover.
+   * PATCH a stock count and refetch. Shared by the four handlers below so the
+   * busy key, the error surface and the always-refetch are written once.
    *
-   * Deliberately NOT optimistic, unlike the +/- steppers above. Those apply a
-   * delta to one number; this moves stock between two real places, and both
-   * server paths clamp to what the source actually holds inside a locked
-   * transaction — so the authoritative result can differ from what the button
-   * offered if something sold in between. Showing the server's answer is the
-   * only way the two counts stay consistent with each other.
-   *
-   * For a design in a shared kit pool the write lands on the GROUP (the design's
-   * own columns are held at 0), which /api/designs/[id] already routes for us.
+   * The refetch is in `finally` on purpose: on success to show what actually
+   * moved after the server's clamp, on failure to discard anything the row is
+   * implying.
    */
-  const handleMoveDesignStock = useCallback(async (
-    designId: string,
-    kind: "canvas" | "kit",
-    from: ElsewhereLocation,
-    qty: number,
+  const patchStock = useCallback(async (
+    url: string,
+    body: Record<string, number | undefined>,
+    busyKey: string,
   ) => {
-    if (!(qty > 0)) return;
-    setMovingStock(`${designId}-${kind}`);
+    setMovingStock(busyKey);
     try {
-      const res = await mutApi(`/api/designs/${designId}`, {
+      const res = await mutApi(url, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ canvasMove: { kind, from, to: "home", qty } }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to move stock");
+        const payload = await res.json().catch(() => ({}));
+        throw new Error(payload.error || "Failed to update stock");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to move stock");
+      setError(err instanceof Error ? err.message : "Failed to update stock");
     } finally {
       setMovingStock(null);
-      // Always refetch, success or failure: on success to show what actually
-      // moved, on failure to discard anything the row is implying.
       await fetchOrders();
     }
   }, [fetchOrders]);
 
   /**
-   * The same, for a supply.
+   * Adjust a design's market-tote count from the Orders page.
    *
-   * Supplies have their own transfer fields rather than a `move` object:
-   * `andoverTransferDelta` is signed Andover->home, and `marketTransferDelta`
-   * is signed home->tote, so coming back from the tote is a NEGATIVE market
-   * transfer. Both conserve the total and clamp to the source.
+   * Exactly the semantics the Inventory page has, because it is the same
+   * control: a POSITIVE delta takes stock from home into the tote
+   * (`marketTransfer*Delta`, which conserves the total and clamps to home),
+   * and a NEGATIVE one removes it from the tote outright (`market*Delta`) —
+   * it does NOT come back home. A tote decrease means "sold at the market,
+   * gone", and crediting it home would invent stock.
    *
-   * This is an explicit, deliberate transfer and is not the same thing as
-   * turning a market count down on the Inventory page — there, a decrease means
-   * "sold at the market, gone" and must never be credited back to home.
+   * Deliberately NOT optimistic, unlike the +/- steppers on the home counts.
+   * Those apply a delta to one number; these can move stock between two real
+   * places, and the server clamps inside a locked transaction, so the
+   * authoritative result can differ from what was asked if something sold in
+   * between. Showing the server's answer is the only way the counts stay
+   * consistent with each other.
+   *
+   * For a design in a shared kit pool the write lands on the GROUP (the
+   * design's own columns are held at 0), which /api/designs/[id] routes.
    */
-  const handleMoveSupplyStock = useCallback(async (
-    supplyId: string,
-    from: ElsewhereLocation,
-    qty: number,
+  const handleDesignMarketDelta = useCallback(async (
+    designId: string,
+    kind: "canvas" | "kit",
+    delta: number,
   ) => {
-    if (!(qty > 0)) return;
-    setMovingStock(`supply-${supplyId}`);
-    try {
-      const res = await mutApi(`/api/supplies/${supplyId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          from === "andover" ? { andoverTransferDelta: qty } : { marketTransferDelta: -qty }
-        ),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to move stock");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to move stock");
-    } finally {
-      setMovingStock(null);
-      await fetchOrders();
-    }
-  }, [fetchOrders]);
+    if (!delta) return;
+    const body = delta > 0
+      ? (kind === "kit" ? { marketTransferKitsDelta: delta } : { marketTransferCanvasDelta: delta })
+      : (kind === "kit" ? { marketKitsDelta: delta } : { marketCanvasDelta: delta });
+    await patchStock(`/api/designs/${designId}`, body, `${designId}-${kind}`);
+  }, [patchStock]);
 
-  // One object down to every order card, so the per-item rows can offer the
-  // same "bring some over" the three pull-list tabs do.
+  /** Adjust a design's Andover count. A plain adjustment, not a transfer —
+   *  picking stock up from Andover is its own flow. */
+  const handleDesignAndoverDelta = useCallback(async (
+    designId: string,
+    kind: "canvas" | "kit",
+    delta: number,
+  ) => {
+    if (!delta) return;
+    const body = kind === "kit" ? { kitsAndoverDelta: delta } : { canvasAndoverDelta: delta };
+    await patchStock(`/api/designs/${designId}`, body, `${designId}-${kind}`);
+  }, [patchStock]);
+
+  /**
+   * The same for a supply's tote count.
+   *
+   * Supplies have no market-only delta field, so a removal sends the absolute
+   * `marketQuantity` — which is what the Inventory page does, and is the
+   * reason this takes the current value rather than computing it from a stale
+   * render elsewhere.
+   */
+  const handleSupplyMarketDelta = useCallback(async (
+    supplyId: string,
+    delta: number,
+    currentMarket: number,
+  ) => {
+    if (!delta) return;
+    const body = delta > 0
+      ? { marketTransferDelta: delta }
+      : { marketQuantity: Math.max(0, currentMarket + delta) };
+    await patchStock(`/api/supplies/${supplyId}`, body, `supply-${supplyId}`);
+  }, [patchStock]);
+
+  /** Adjust a supply's Andover count. */
+  const handleSupplyAndoverDelta = useCallback(async (supplyId: string, delta: number) => {
+    if (!delta) return;
+    await patchStock(`/api/supplies/${supplyId}`, { andoverQuantityDelta: delta }, `supply-${supplyId}`);
+  }, [patchStock]);
+
+  // One object down to every order card, so the per-item rows offer the same
+  // Market/Andover steppers the three pull-list tabs do.
   const stockMove: StockMoveControls = useMemo(
-    () => ({ moveDesign: handleMoveDesignStock, moveSupply: handleMoveSupplyStock, busyKey: movingStock }),
-    [handleMoveDesignStock, handleMoveSupplyStock, movingStock]
+    () => ({
+      designMarket: handleDesignMarketDelta,
+      designAndover: handleDesignAndoverDelta,
+      supplyMarket: handleSupplyMarketDelta,
+      supplyAndover: handleSupplyAndoverDelta,
+      busyKey: movingStock,
+    }),
+    [handleDesignMarketDelta, handleDesignAndoverDelta, handleSupplyMarketDelta, handleSupplyAndoverDelta, movingStock]
   );
 
   // Update thread inventory for a kit color. Inventory is keyed by
@@ -1467,10 +1494,14 @@ export default function OrdersPage() {
                                       andover={kit.kitsAndover}
                                       needed={bagsNeeded}
                                       unit="kit bag"
+                                      label={kit.designName ?? "this design"}
                                       poolName={kit.poolName}
                                       busy={movingStock === `${kit.designId}-kit`}
-                                      onMove={kit.designId
-                                        ? (from, qty) => handleMoveDesignStock(kit.designId!, "kit", from, qty)
+                                      onMarketDelta={kit.designId
+                                        ? (d) => handleDesignMarketDelta(kit.designId!, "kit", d)
+                                        : undefined}
+                                      onAndoverDelta={kit.designId
+                                        ? (d) => handleDesignAndoverDelta(kit.designId!, "kit", d)
                                         : undefined}
                                       className="px-4 pb-3 -mt-2 pl-[4.5rem]"
                                     />
@@ -1796,9 +1827,13 @@ export default function OrdersPage() {
                                 needed={canvas.quantity}
                                 unit="canvas"
                                 unitPlural="canvases"
+                                label={canvas.designName ?? "this design"}
                                 busy={movingStock === `${canvas.designId}-canvas`}
-                                onMove={canvas.designId
-                                  ? (from, qty) => handleMoveDesignStock(canvas.designId!, "canvas", from, qty)
+                                onMarketDelta={canvas.designId
+                                  ? (d) => handleDesignMarketDelta(canvas.designId!, "canvas", d)
+                                  : undefined}
+                                onAndoverDelta={canvas.designId
+                                  ? (d) => handleDesignAndoverDelta(canvas.designId!, "canvas", d)
                                   : undefined}
                                 className="mt-2 pl-[4.5rem]"
                               />
@@ -1911,8 +1946,10 @@ export default function OrdersPage() {
                                   andover={supply.andoverStock}
                                   needed={supply.quantity}
                                   unit="unit"
+                                  label={supply.name}
                                   busy={movingStock === `supply-${supply.supplyId}`}
-                                  onMove={(from, qty) => handleMoveSupplyStock(supply.supplyId!, from, qty)}
+                                  onMarketDelta={(d) => handleSupplyMarketDelta(supply.supplyId!, d, supply.marketStock)}
+                                  onAndoverDelta={(d) => handleSupplyAndoverDelta(supply.supplyId!, d)}
                                   className="mt-2 pl-[4.5rem]"
                                 />
                               )}
@@ -2227,8 +2264,12 @@ interface DemandMap {
  * a transfer in flight, matching the keys the page's handlers set.
  */
 export interface StockMoveControls {
-  moveDesign: (designId: string, kind: "canvas" | "kit", from: ElsewhereLocation, qty: number) => void;
-  moveSupply: (supplyId: string, from: ElsewhereLocation, qty: number) => void;
+  /** Positive takes from home into the tote; negative removes from the tote. */
+  designMarket: (designId: string, kind: "canvas" | "kit", delta: number) => void;
+  designAndover: (designId: string, kind: "canvas" | "kit", delta: number) => void;
+  /** Takes the current tote count, because a removal sends an absolute. */
+  supplyMarket: (supplyId: string, delta: number, currentMarket: number) => void;
+  supplyAndover: (supplyId: string, delta: number) => void;
   busyKey: string | null;
 }
 
@@ -2716,10 +2757,14 @@ function OrderItemRow({ item, demandByDesign, stockMove, onPick }: { item: Order
           andover={item.kitsAndover}
           needed={totalKitsNeeded}
           unit="kit bag"
+          label={item.productTitle}
           poolName={item.kitPool?.name ?? null}
           busy={stockMove.busyKey === `${item.designId}-kit`}
-          onMove={item.designId
-            ? (from, qty) => stockMove.moveDesign(item.designId!, "kit", from, qty)
+          onMarketDelta={item.designId
+            ? (d) => stockMove.designMarket(item.designId!, "kit", d)
+            : undefined}
+          onAndoverDelta={item.designId
+            ? (d) => stockMove.designAndover(item.designId!, "kit", d)
             : undefined}
           className="mt-2 pl-16"
         />
@@ -2732,9 +2777,13 @@ function OrderItemRow({ item, demandByDesign, stockMove, onPick }: { item: Order
           needed={totalCanvasesNeeded}
           unit="canvas"
           unitPlural="canvases"
+          label={item.productTitle}
           busy={stockMove.busyKey === `${item.designId}-canvas`}
-          onMove={item.designId
-            ? (from, qty) => stockMove.moveDesign(item.designId!, "canvas", from, qty)
+          onMarketDelta={item.designId
+            ? (d) => stockMove.designMarket(item.designId!, "canvas", d)
+            : undefined}
+          onAndoverDelta={item.designId
+            ? (d) => stockMove.designAndover(item.designId!, "canvas", d)
             : undefined}
           className="mt-2 pl-16"
         />
@@ -2746,8 +2795,10 @@ function OrderItemRow({ item, demandByDesign, stockMove, onPick }: { item: Order
           andover={item.supplyAndoverQuantity}
           needed={item.quantity}
           unit="unit"
+          label={item.productTitle}
           busy={stockMove.busyKey === `supply-${item.supplyId}`}
-          onMove={(from, qty) => stockMove.moveSupply(item.supplyId!, from, qty)}
+          onMarketDelta={(d) => stockMove.supplyMarket(item.supplyId!, d, item.supplyMarketQuantity)}
+          onAndoverDelta={(d) => stockMove.supplyAndover(item.supplyId!, d)}
           className="mt-2 pl-16"
         />
       )}
