@@ -48,14 +48,31 @@ export interface OrderItem {
    */
   kitGroupId: string | null;
   kitPool: { name: string; members: number; contents: string | null } | null;
+  /**
+   * The same bags, in the two places that are NOT home.
+   *
+   * An online order never draws on either — the tote is reserved for craft
+   * markets, and Andover is a shelf in another building — so these are not
+   * "available". They are the answer to "it says 0, is there really none?",
+   * which a row showing home alone could not tell apart from "there are 70 at
+   * Andover". Pooled exactly like `kitsReady`: the WHOLE pool, never a share.
+   */
+  kitsMarket: number;
+  kitsAndover: number;
   canvasPrinted: number;
+  /** Canvases in the tote and at Andover. Per design — canvases never pool. */
+  canvasMarket: number;
+  canvasAndover: number;
   folderId: string | null;
   folderName: string | null;
   totalSold: number;
   // Supply info (for supply items)
   supplyId: string | null;
   supplyName: string | null;
-  supplyQuantity: number; // Stock count
+  supplyQuantity: number; // Stock count at home
+  /** The same supply in the tote and at Andover — see `kitsMarket` above. */
+  supplyMarketQuantity: number;
+  supplyAndoverQuantity: number;
   // Bundle info (for bundle items) — the component supplies it will deduct
   isBundle: boolean;
   bundleComponents: { name: string; quantity: number }[];
@@ -196,6 +213,11 @@ export async function GET() {
         kitGroupId: true,
         ...KIT_GROUP_INCLUDE,
         canvasPrinted: true,
+        // The other two canvas locations, so a row short at home can say
+        // whether the canvas is in the tote or at Andover instead of just
+        // reading red. Canvases are per design; only thread pools.
+        marketCanvasPrinted: true,
+        canvasAndover: true,
         totalSold: true,
         folderId: true,
         folder: {
@@ -213,6 +235,13 @@ export async function GET() {
         id: true,
         name: true,
         quantity: true,
+        // Same reason as the canvas locations above: 15 of 33 supplies had
+        // sold more through a bucket than that bucket could ever have held,
+        // because a bag sold from an empty tote deducted nothing while
+        // hundreds sat at Andover. A picking list that shows only `quantity`
+        // cannot distinguish that from genuinely having none.
+        marketQuantity: true,
+        andoverQuantity: true,
       },
     });
 
@@ -380,13 +409,19 @@ export async function GET() {
           kitPool: matchedKits?.shared
             ? { name: matchedKits.groupName!, members: matchedKits.memberCount, contents: matchedKits.contents }
             : null,
+          kitsMarket: matchedKits?.market ?? 0,
+          kitsAndover: matchedKits?.andover ?? 0,
           canvasPrinted: matchedDesign?.canvasPrinted || 0,
+          canvasMarket: matchedDesign?.marketCanvasPrinted || 0,
+          canvasAndover: matchedDesign?.canvasAndover || 0,
           folderId: matchedDesign?.folderId || null,
           folderName: matchedDesign?.folder?.name || null,
           totalSold: matchedDesign?.totalSold || 0,
           supplyId: matchedSupply?.id || null,
           supplyName: matchedSupply?.name || null,
           supplyQuantity: matchedSupply?.quantity || 0,
+          supplyMarketQuantity: matchedSupply?.marketQuantity || 0,
+          supplyAndoverQuantity: matchedSupply?.andoverQuantity || 0,
           isBundle: !!matchedBundle,
           bundleComponents,
           customAttributes: visibleCustomAttributes(lineItem.customAttributes),

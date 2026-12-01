@@ -37,13 +37,20 @@ export interface PullItem {
   kitsReady: number;
   kitGroupId: string | null;
   kitPool: { name: string; members: number; contents: string | null } | null;
+  /** The same bags in the tote and at Andover. Pooled the same way. */
+  kitsMarket: number;
+  kitsAndover: number;
   canvasPrinted: number;
+  canvasMarket: number;
+  canvasAndover: number;
   folderId: string | null;
   folderName: string | null;
   totalSold: number;
   supplyId: string | null;
   supplyName: string | null;
   supplyQuantity: number;
+  supplyMarketQuantity: number;
+  supplyAndoverQuantity: number;
 }
 
 export interface PullOrder extends PickListOrder {
@@ -63,6 +70,13 @@ export interface CanvasPullRow {
   quantity: number;
   /** Printed canvases at home. */
   canvasPrinted: number;
+  /**
+   * The same canvases in the tote and at Andover, so a short row can say where
+   * they are instead of only that it is short. Carried per design, like
+   * `canvasPrinted` — canvases are never interchangeable.
+   */
+  canvasMarket: number;
+  canvasAndover: number;
   /** How many of those canvases also go out with a kit. */
   kitsNeeded: number;
 }
@@ -92,6 +106,8 @@ export function canvasPullList(orders: readonly PullOrder[]): CanvasPullRow[] {
           previewImageUrl: item.previewImageUrl,
           quantity: item.quantity,
           canvasPrinted: item.canvasPrinted,
+          canvasMarket: item.canvasMarket,
+          canvasAndover: item.canvasAndover,
           kitsNeeded: item.needsKit ? item.quantity : 0,
         });
       }
@@ -112,6 +128,12 @@ export interface KitPullRow {
   quantity: number;
   /** Bags on hand: the whole pool when `poolKey` is set. */
   kitsReady: number;
+  /**
+   * The same bags in the tote and at Andover, pooled identically — so these
+   * are the WHOLE pool too, and must not be summed across members.
+   */
+  kitsMarket: number;
+  kitsAndover: number;
   folderId: string | null;
   folderName: string | null;
   totalSold: number;
@@ -167,6 +189,8 @@ export function kitPullList(orders: readonly PullOrder[]): KitPullRow[] {
           previewImageUrl: item.previewImageUrl,
           quantity: item.quantity,
           kitsReady: item.kitsReady,
+          kitsMarket: item.kitsMarket,
+          kitsAndover: item.kitsAndover,
           folderId: item.folderId,
           folderName: item.folderName,
           totalSold: item.totalSold,
@@ -215,7 +239,11 @@ export interface SupplyPullRow {
   name: string;
   productType: string | null;
   quantity: number;
+  /** On the shelf at home. */
   inStock: number;
+  /** The same supply in the tote and at Andover. */
+  marketStock: number;
+  andoverStock: number;
   /** Variant (colour/style) breakdown, e.g. Project Bag colours. */
   variants: Map<string, number>;
 }
@@ -247,6 +275,8 @@ export function supplyPullList(orders: readonly PullOrder[]): SupplyPullRow[] {
           productType: item.productType,
           quantity: 0,
           inStock: item.supplyQuantity,
+          marketStock: item.supplyMarketQuantity,
+          andoverStock: item.supplyAndoverQuantity,
           variants: new Map<string, number>(),
         };
         byKey.set(key, row);

@@ -33,13 +33,19 @@ function item(over: Partial<PullItem> = {}): PullItem {
     kitsReady: 0,
     kitGroupId: null,
     kitPool: null,
+    kitsMarket: 0,
+    kitsAndover: 0,
     canvasPrinted: 10,
+    canvasMarket: 0,
+    canvasAndover: 0,
     folderId: "f_signs",
     folderName: "Street Signs",
     totalSold: 4,
     supplyId: null,
     supplyName: null,
     supplyQuantity: 0,
+    supplyMarketQuantity: 0,
+    supplyAndoverQuantity: 0,
     ...over,
   };
 }
@@ -307,6 +313,23 @@ describe("otherPullList", () => {
       order([boylston(), item({ itemType: "supply", supplyId: "s1", supplyName: "Seam Ripper" })]),
     ]);
     expect(rows).toEqual([]);
+  });
+
+  it("carries the tote and Andover counts onto every list", () => {
+    // Each list is the only place its tab can learn where the stock is when
+    // home falls short. Dropping one of these silently reverts that tab to
+    // "0, no idea why" while the other two keep working — which is exactly
+    // how three copies of the aggregation loop drifted apart before.
+    const orders = [
+      order([
+        boylston({ canvasPrinted: 0, canvasMarket: 2, canvasAndover: 40, kitsReady: 0, kitsMarket: 1, kitsAndover: 70 }),
+        item({ itemType: "supply", needsKit: false, designId: null, supplyId: "s_bag", supplyName: "Project Bag",
+               supplyQuantity: 0, supplyMarketQuantity: 3, supplyAndoverQuantity: 245 }),
+      ]),
+    ];
+    expect(canvasPullList(orders)[0]).toMatchObject({ canvasPrinted: 0, canvasMarket: 2, canvasAndover: 40 });
+    expect(kitPullList(orders)[0]).toMatchObject({ kitsReady: 0, kitsMarket: 1, kitsAndover: 70 });
+    expect(supplyPullList(orders)[0]).toMatchObject({ inStock: 0, marketStock: 3, andoverStock: 245 });
   });
 
   it("keeps a service off the canvas and supply lists", () => {

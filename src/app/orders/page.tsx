@@ -23,6 +23,10 @@ import {
 // `item.kitsReady` is the WHOLE pool for a pooled design, so budgeting or
 // totalling it per design spends the same bags once per member.
 import { calculateFulfillableOrders, calculateDemandByDesign, kitBudgetKey } from "@/lib/order-allocation";
+// "0 at home" and "0 anywhere" used to render identically on every row here.
+// See lib/stock-elsewhere.ts for what it decides; this is just the rendering.
+import StockElsewhere from "@/components/orders/StockElsewhere";
+import type { ElsewhereLocation } from "@/lib/stock-elsewhere";
 
 // Kit content types
 interface BackupColorInfo {
@@ -112,6 +116,9 @@ export default function OrdersPage() {
     setColorUsage(new Map());
   };
   const [updating, setUpdating] = useState<string | null>(null); // Track which design is being updated
+  // Which row has a tote/Andover -> home transfer in flight, so its buttons
+  // can't be double-tapped into moving the stock twice.
+  const [movingStock, setMovingStock] = useState<string | null>(null);
   const [fulfilling, setFulfilling] = useState<string | null>(null); // Track which order is being fulfilled
 
   // Track pending values being typed
@@ -730,6 +737,93 @@ export default function OrdersPage() {
       handleUpdateCount(designId, field, delta);
     }
   }, [handleUpdateCount]);
+
+  /**
+   * Bring stock home from the market tote or from Andover.
+   *
+   * Deliberately NOT optimistic, unlike the +/- steppers above. Those apply a
+   * delta to one number; this moves stock between two real places, and both
+   * server paths clamp to what the source actually holds inside a locked
+   * transaction — so the authoritative result can differ from what the button
+   * offered if something sold in between. Showing the server's answer is the
+   * only way the two counts stay consistent with each other.
+   *
+   * For a design in a shared kit pool the write lands on the GROUP (the design's
+   * own columns are held at 0), which /api/designs/[id] already routes for us.
+   */
+  const handleMoveDesignStock = useCallback(async (
+    designId: string,
+    kind: "canvas" | "kit",
+    from: ElsewhereLocation,
+    qty: number,
+  ) => {
+    if (!(qty > 0)) return;
+    setMovingStock(`${designId}-${kind}`);
+    try {
+      const res = await mutApi(`/api/designs/${designId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ canvasMove: { kind, from, to: "home", qty } }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Failed to move stock");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to move stock");
+    } finally {
+      setMovingStock(null);
+      // Always refetch, success or failure: on success to show what actually
+      // moved, on failure to discard anything the row is implying.
+      await fetchOrders();
+    }
+  }, [fetchOrders]);
+
+  /**
+   * The same, for a supply.
+   *
+   * Supplies have their own transfer fields rather than a `move` object:
+   * `andoverTransferDelta` is signed Andover->home, and `marketTransferDelta`
+   * is signed home->tote, so coming back from the tote is a NEGATIVE market
+   * transfer. Both conserve the total and clamp to the source.
+   *
+   * This is an explicit, deliberate transfer and is not the same thing as
+   * turning a market count down on the Inventory page — there, a decrease means
+   * "sold at the market, gone" and must never be credited back to home.
+   */
+  const handleMoveSupplyStock = useCallback(async (
+    supplyId: string,
+    from: ElsewhereLocation,
+    qty: number,
+  ) => {
+    if (!(qty > 0)) return;
+    setMovingStock(`supply-${supplyId}`);
+    try {
+      const res = await mutApi(`/api/supplies/${supplyId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          from === "andover" ? { andoverTransferDelta: qty } : { marketTransferDelta: -qty }
+        ),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Failed to move stock");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to move stock");
+    } finally {
+      setMovingStock(null);
+      await fetchOrders();
+    }
+  }, [fetchOrders]);
+
+  // One object down to every order card, so the per-item rows can offer the
+  // same "bring some over" the three pull-list tabs do.
+  const stockMove: StockMoveControls = useMemo(
+    () => ({ moveDesign: handleMoveDesignStock, moveSupply: handleMoveSupplyStock, busyKey: movingStock }),
+    [handleMoveDesignStock, handleMoveSupplyStock, movingStock]
+  );
 
   // Update thread inventory for a kit color. Inventory is keyed by
   // (dmcNumber, threadSize) — 13ct designs use Size 3, 14/18ct use Size 5 —
@@ -1361,6 +1455,26 @@ export default function OrdersPage() {
                                       )}
                                     </div>
 
+                                    {/* Where the bags are when home can't cover
+                                        them. Compared with `bagsNeeded`, not
+                                        `quantity`, for the same reason the
+                                        count above is: a pooled row's stock is
+                                        the WHOLE pool, so it has to be read
+                                        against the whole pool's demand. */}
+                                    <StockElsewhere
+                                      home={kit.kitsReady}
+                                      market={kit.kitsMarket}
+                                      andover={kit.kitsAndover}
+                                      needed={bagsNeeded}
+                                      unit="kit bag"
+                                      poolName={kit.poolName}
+                                      busy={movingStock === `${kit.designId}-kit`}
+                                      onMove={kit.designId
+                                        ? (from, qty) => handleMoveDesignStock(kit.designId!, "kit", from, qty)
+                                        : undefined}
+                                      className="px-4 pb-3 -mt-2 pl-[4.5rem]"
+                                    />
+
                                     {/* Expanded kit contents */}
                                     {isExpanded && kit.designId && (
                                       <div className="px-4 pb-4 pt-0">
@@ -1577,7 +1691,8 @@ export default function OrdersPage() {
                           const isIntroCanvas = canvas.productTitle.toLowerCase().includes("intro") || canvas.productTitle.toLowerCase().includes("beginner");
                           const canvasDelta = isIntroCanvas ? 2 : 1;
                           return (
-                            <div key={canvas.designId ?? `row-${idx}`} className="p-4 flex items-center gap-4">
+                            <div key={canvas.designId ?? `row-${idx}`} className="p-4">
+                              <div className="flex items-center gap-4">
                               {canvas.designId ? (
                                 <Link href={`/design/${canvas.designId}/info`} className="flex-shrink-0">
                                   {canvas.previewImageUrl ? (
@@ -1670,6 +1785,23 @@ export default function OrdersPage() {
                                   </svg>
                                 </Link>
                               )}
+                              </div>
+                              {/* Canvases are per design — never pooled — so
+                                  this is simply this design's own three
+                                  locations. */}
+                              <StockElsewhere
+                                home={canvas.canvasPrinted}
+                                market={canvas.canvasMarket}
+                                andover={canvas.canvasAndover}
+                                needed={canvas.quantity}
+                                unit="canvas"
+                                unitPlural="canvases"
+                                busy={movingStock === `${canvas.designId}-canvas`}
+                                onMove={canvas.designId
+                                  ? (from, qty) => handleMoveDesignStock(canvas.designId!, "canvas", from, qty)
+                                  : undefined}
+                                className="mt-2 pl-[4.5rem]"
+                              />
                             </div>
                           );
                         })}
@@ -1717,7 +1849,8 @@ export default function OrdersPage() {
                           const hasEnough = supply.inStock >= supply.quantity;
                           const shortage = supply.quantity - supply.inStock;
                           return (
-                            <div key={idx} className="p-4 flex items-center gap-4">
+                            <div key={idx} className="p-4">
+                              <div className="flex items-center gap-4">
                               <div className="w-14 h-14 rounded-lg bg-purple-900/30 border border-purple-700/50 flex items-center justify-center flex-shrink-0">
                                 <svg className="w-6 h-6 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
@@ -1765,6 +1898,23 @@ export default function OrdersPage() {
                                     </div>
                                   )}
                                 </>
+                              )}
+                              </div>
+                              {/* The case this was written for: "Project Bag"
+                                  read 0 on this tab while 245 sat at Andover.
+                                  An unmatched row gets the counts but no move
+                                  button — there is no supply row to move. */}
+                              {supply.supplyId && (
+                                <StockElsewhere
+                                  home={supply.inStock}
+                                  market={supply.marketStock}
+                                  andover={supply.andoverStock}
+                                  needed={supply.quantity}
+                                  unit="unit"
+                                  busy={movingStock === `supply-${supply.supplyId}`}
+                                  onMove={(from, qty) => handleMoveSupplyStock(supply.supplyId!, from, qty)}
+                                  className="mt-2 pl-[4.5rem]"
+                                />
                               )}
                             </div>
                           );
@@ -1901,6 +2051,7 @@ export default function OrdersPage() {
                       key={order.shopifyOrderId}
                       order={order}
                       demandByDesign={demandByDesign}
+                      stockMove={stockMove}
                       canFulfillOrder={fulfillableOrders.has(order.shopifyOrderId)}
                       onFulfill={handleFulfillOrder}
                       fulfilling={fulfilling === order.shopifyOrderId}
@@ -1954,6 +2105,7 @@ export default function OrdersPage() {
                         key={order.shopifyOrderId}
                         order={order}
                         demandByDesign={demandByDesign}
+                        stockMove={stockMove}
                         canFulfillOrder={fulfillableOrders.has(order.shopifyOrderId)}
                         onFulfill={handleFulfillOrder}
                         fulfilling={fulfilling === order.shopifyOrderId}
@@ -2067,9 +2219,23 @@ interface DemandMap {
   totalCanvasesNeeded: number;
 }
 
+/**
+ * Bringing stock home, threaded down to the per-item rows.
+ *
+ * Bundled into one object rather than three more props because it is one
+ * capability: "this row is short — fetch some". `busyKey` is the row key with
+ * a transfer in flight, matching the keys the page's handlers set.
+ */
+export interface StockMoveControls {
+  moveDesign: (designId: string, kind: "canvas" | "kit", from: ElsewhereLocation, qty: number) => void;
+  moveSupply: (supplyId: string, from: ElsewhereLocation, qty: number) => void;
+  busyKey: string | null;
+}
+
 interface OrderCardProps {
   order: Order;
   demandByDesign: Map<string, DemandMap>;
+  stockMove: StockMoveControls;
   canFulfillOrder: boolean;
   onFulfill: (order: Order) => void;
   fulfilling: boolean;
@@ -2089,7 +2255,7 @@ const KIND_CHIP: Record<Exclude<OrderKind, "retail">, string> = {
   replacement: "bg-orange-600 text-white",
 };
 
-function OrderCard({ order, demandByDesign, canFulfillOrder, onFulfill, fulfilling, onUndo, undoing, onSetKind, settingKind, onToggleSkip, skipping }: OrderCardProps) {
+function OrderCard({ order, demandByDesign, stockMove, canFulfillOrder, onFulfill, fulfilling, onUndo, undoing, onSetKind, settingKind, onToggleSkip, skipping }: OrderCardProps) {
   const [expanded, setExpanded] = useState(false);
   const skipped = isSkipped(order);
 
@@ -2356,7 +2522,13 @@ function OrderCard({ order, demandByDesign, canFulfillOrder, onFulfill, fulfilli
       {expanded && (
         <div className="border-t border-slate-700 divide-y divide-slate-700/50">
           {order.items.map((item, idx) => (
-            <OrderItemRow key={idx} item={item} demandByDesign={demandByDesign} />
+            <OrderItemRow
+              key={idx}
+              item={item}
+              demandByDesign={demandByDesign}
+              stockMove={stockMove}
+              onPick={!order.locallyFulfilled && !skipped}
+            />
           ))}
           {/* Order type. Stock is deducted either way — this decides whether
               the order counts as retail demand when sizing reorders. */}
@@ -2387,7 +2559,7 @@ function OrderCard({ order, demandByDesign, canFulfillOrder, onFulfill, fulfilli
   );
 }
 
-function OrderItemRow({ item, demandByDesign }: { item: OrderItem; demandByDesign: Map<string, DemandMap> }) {
+function OrderItemRow({ item, demandByDesign, stockMove, onPick }: { item: OrderItem; demandByDesign: Map<string, DemandMap>; stockMove: StockMoveControls; onPick: boolean }) {
   // Get total demand for this design across ALL orders
   const demand = item.designId ? demandByDesign.get(item.designId) : null;
   const totalKitsNeeded = demand?.totalKitsNeeded || item.quantity;
@@ -2401,8 +2573,15 @@ function OrderItemRow({ item, demandByDesign }: { item: OrderItem; demandByDesig
   const kitShortage = Math.max(0, totalKitsNeeded - item.kitsReady);
   const canvasShortage = Math.max(0, totalCanvasesNeeded - item.canvasPrinted);
 
+  // Only a canvas line has canvas and kit stock. A supply, a bundle or a gift
+  // card has `canvasPrinted: 0` and no design, so the canvas column read
+  // "0/1 printed" in red for every one of them — a shortage of a thing that
+  // does not exist.
+  const tracksCanvas = item.itemType === "canvas";
+
   return (
-    <div className="p-4 flex items-center gap-4">
+    <div className="p-4">
+      <div className="flex items-center gap-4">
       {/* Preview */}
       {item.designId ? (
         <Link href={`/design/${item.designId}/info`} className="flex-shrink-0">
@@ -2484,15 +2663,28 @@ function OrderItemRow({ item, demandByDesign }: { item: OrderItem; demandByDesig
       </div>
 
       {/* Canvas Status */}
-      <div className="text-center px-3">
-        <div className={hasEnoughCanvases ? "text-emerald-400" : "text-red-400"}>
-          <p className="font-bold">{item.canvasPrinted}/{totalCanvasesNeeded}</p>
-          <p className="text-xs">printed</p>
-          {canvasShortage > 0 && (
-            <p className="text-xs text-red-400">need {canvasShortage}</p>
-          )}
+      {tracksCanvas && (
+        <div className="text-center px-3">
+          <div className={hasEnoughCanvases ? "text-emerald-400" : "text-red-400"}>
+            <p className="font-bold">{item.canvasPrinted}/{totalCanvasesNeeded}</p>
+            <p className="text-xs">printed</p>
+            {canvasShortage > 0 && (
+              <p className="text-xs text-red-400">need {canvasShortage}</p>
+            )}
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* Supply stock, which this row never showed at all — so a bag she was
+          short of looked identical to one she had hundreds of. */}
+      {item.itemType === "supply" && item.supplyId && (
+        <div className="text-center px-3">
+          <div className={item.supplyQuantity >= item.quantity ? "text-emerald-400" : "text-red-400"}>
+            <p className="font-bold">{item.supplyQuantity}/{item.quantity}</p>
+            <p className="text-xs">in stock</p>
+          </div>
+        </div>
+      )}
 
       {/* Link to design */}
       {item.designId && (
@@ -2505,6 +2697,59 @@ function OrderItemRow({ item, demandByDesign }: { item: OrderItem; demandByDesig
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
           </svg>
         </Link>
+      )}
+      </div>
+
+      {/* Where it is when home falls short. Three separate lines rather than
+          one: a canvas, its bag of thread and a supply live in three different
+          places and move independently, so "bring 2 over" has to say which.
+
+          Only for an order still on the pick list. `totalKitsNeeded` falls
+          back to the line quantity when the design has no demand entry, which
+          is exactly what a deducted or skipped order has — so an order already
+          packed would otherwise read as short and offer a button that fetches
+          stock for a job that is finished. */}
+      {onPick && tracksCanvas && item.needsKit && (
+        <StockElsewhere
+          home={item.kitsReady}
+          market={item.kitsMarket}
+          andover={item.kitsAndover}
+          needed={totalKitsNeeded}
+          unit="kit bag"
+          poolName={item.kitPool?.name ?? null}
+          busy={stockMove.busyKey === `${item.designId}-kit`}
+          onMove={item.designId
+            ? (from, qty) => stockMove.moveDesign(item.designId!, "kit", from, qty)
+            : undefined}
+          className="mt-2 pl-16"
+        />
+      )}
+      {onPick && tracksCanvas && (
+        <StockElsewhere
+          home={item.canvasPrinted}
+          market={item.canvasMarket}
+          andover={item.canvasAndover}
+          needed={totalCanvasesNeeded}
+          unit="canvas"
+          unitPlural="canvases"
+          busy={stockMove.busyKey === `${item.designId}-canvas`}
+          onMove={item.designId
+            ? (from, qty) => stockMove.moveDesign(item.designId!, "canvas", from, qty)
+            : undefined}
+          className="mt-2 pl-16"
+        />
+      )}
+      {onPick && item.itemType === "supply" && item.supplyId && (
+        <StockElsewhere
+          home={item.supplyQuantity}
+          market={item.supplyMarketQuantity}
+          andover={item.supplyAndoverQuantity}
+          needed={item.quantity}
+          unit="unit"
+          busy={stockMove.busyKey === `supply-${item.supplyId}`}
+          onMove={(from, qty) => stockMove.moveSupply(item.supplyId!, from, qty)}
+          className="mt-2 pl-16"
+        />
       )}
     </div>
   );
