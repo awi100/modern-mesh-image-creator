@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 /**
  * The one count stepper for every inventory surface (threads, kits, canvases,
@@ -21,6 +21,12 @@ import React, { useState } from "react";
  *  - The wheel is ignored: scrolling the page with the pointer over a focused
  *    number input used to silently edit stock.
  *  - `busy` disables both buttons so a double-tap can't fire two mutations.
+ *  - Pressing +/- shows the new number IMMEDIATELY (the "echo"), without
+ *    waiting for the server. 30 of the 33 call sites already updated their own
+ *    state optimistically; three did not, so the same button felt instant on
+ *    one page and took a second or two on another. Doing it here means no
+ *    caller can get it wrong, and a caller that is already optimistic is
+ *    unaffected — it just agrees with the echo.
  *
  * Draft state is per-instance rather than keyed by row id, which is safe only
  * because every list that renders this uses a stable React key (design id, DMC
@@ -124,6 +130,25 @@ export default function CountStepper({
   onDraftChange,
 }: CountStepperProps) {
   const [draft, setDraftState] = useState<string | null>(null);
+
+  // What we are showing until the server answers, or null when we are showing
+  // the real value. Cleared on BOTH edges because neither alone is sufficient:
+  //  - the value prop arriving covers the normal case, but a write that fails,
+  //    or that the server clamps back to the value we already had, never
+  //    changes the prop — the echo would then be stuck showing a number that
+  //    never happened, which is far worse than being slow.
+  //  - the write settling covers that, but a caller whose handler returns void
+  //    settles on the next microtask, before any refetch, so it cannot be the
+  //    only clear either.
+  const [echo, setEchoState] = useState<number | null>(null);
+  const echoSeq = useRef(0);
+  const setEcho = (n: number | null) => {
+    echoSeq.current += 1;
+    setEchoState(n);
+  };
+  useEffect(() => {
+    setEchoState(null);
+  }, [value]);
   // Single choke point so every path that clears or updates the draft (commit,
   // wheel, Escape, typing) reports it — a caller's live preview must never be
   // left showing a draft that has already been discarded.
@@ -141,6 +166,28 @@ export default function CountStepper({
     return v;
   };
 
+  // The number on screen: a pending echo if there is one, else the real value.
+  // Repeated taps compose from it, so -,-,- reads 5,4,3,2 rather than 5,4,4,4.
+  const shown = echo ?? value;
+
+  // Show `next` straight away, then put the real value back once the caller's
+  // write resolves. A later tap supersedes an earlier one's cleanup, so a slow
+  // first request can't wipe the echo of a faster second.
+  const withEcho = (next: number, run: () => void | Promise<unknown>) => {
+    setEcho(next);
+    const seq = echoSeq.current;
+    // Only the most recent tap may clear the echo.
+    const clear = () => { if (echoSeq.current === seq) setEchoState(null); };
+    // try/catch as well as .then(,) because a handler that throws
+    // SYNCHRONOUSLY never produces a promise to reject, and the echo would
+    // then stay on screen for good — showing a count that never happened.
+    try {
+      Promise.resolve(run()).then(clear, clear);
+    } catch {
+      clear();
+    }
+  };
+
   const commitDraft = () => {
     const raw = draft;
     setDraft(null); // always drop the draft; the real value re-renders
@@ -148,23 +195,19 @@ export default function CountStepper({
     const parsed = Number(raw);
     if (!Number.isFinite(parsed)) return;
     const next = clamp(parsed);
-    if (next !== value) onCommit(next);
+    if (next !== shown) withEcho(next, () => onCommit(next));
   };
 
   const bump = (delta: number) => {
     if (busy || disabled) return;
-    if (onDelta) {
-      // Let the caller clamp against the authoritative value.
-      const next = clamp(value + delta);
-      if (next !== value) onDelta(next - value);
-      return;
-    }
-    const next = clamp(value + delta);
-    if (next !== value) onCommit(next);
+    const next = clamp(shown + delta);
+    if (next === shown) return;
+    // Let the caller clamp against the authoritative value.
+    withEcho(next, () => (onDelta ? onDelta(next - shown) : onCommit(next)));
   };
 
-  const atMin = value <= min;
-  const atMax = max !== undefined && value >= max;
+  const atMin = shown <= min;
+  const atMax = max !== undefined && shown >= max;
 
   const btnBase =
     "flex items-center justify-center flex-shrink-0 text-slate-400 hover:text-white transition-colors rounded hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-slate-400";
@@ -197,7 +240,7 @@ export default function CountStepper({
           max={max}
           aria-label={ariaLabel}
           disabled={disabled}
-          value={draft ?? value}
+          value={draft ?? shown}
           onChange={(e) => setDraft(e.target.value)}
           onFocus={(e) => e.currentTarget.select()}
           // Scrolling the page with the pointer over a focused number input
