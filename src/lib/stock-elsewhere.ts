@@ -77,15 +77,3 @@ export function stockElsewhere(input: ElsewhereInput): ElsewhereReport | null {
     stillShort: Math.max(0, short - elsewhere),
   };
 }
-
-/** One-line summary, for a tooltip or a test. */
-export function describeElsewhere(report: ElsewhereReport): string {
-  if (report.elsewhere === 0) return `${report.short} short, none in the tote or at Andover`;
-  const parts: string[] = [];
-  if (report.market > 0) parts.push(`${report.market} in the tote`);
-  if (report.andover > 0) parts.push(`${report.andover} at Andover`);
-  const where = parts.join(", ");
-  return report.covered
-    ? `${report.short} short — ${where}`
-    : `${report.short} short — ${where}, still ${report.stillShort} short`;
-}

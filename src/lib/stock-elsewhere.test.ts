@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { stockElsewhere, describeElsewhere } from "./stock-elsewhere";
+import { stockElsewhere } from "./stock-elsewhere";
 
 describe("stockElsewhere", () => {
   it("says nothing when home covers what is owed", () => {
@@ -57,29 +57,5 @@ describe("stockElsewhere", () => {
     expect(stockElsewhere({ home: NaN, market: 5, andover: NaN, needed: 2 })).toMatchObject({
       short: 2, market: 5, andover: 0, covered: true,
     });
-  });
-});
-
-describe("describeElsewhere", () => {
-  const report = (i: Parameters<typeof stockElsewhere>[0]) => stockElsewhere(i)!;
-
-  it("names both locations when both hold stock", () => {
-    expect(describeElsewhere(report({ home: 0, market: 2, andover: 40, needed: 6 })))
-      .toBe("6 short — 2 in the tote, 40 at Andover");
-  });
-
-  it("leaves out an empty location", () => {
-    expect(describeElsewhere(report({ home: 0, market: 0, andover: 40, needed: 6 })))
-      .toBe("6 short — 40 at Andover");
-  });
-
-  it("says so when there is nothing anywhere", () => {
-    expect(describeElsewhere(report({ home: 0, market: 0, andover: 0, needed: 4 })))
-      .toBe("4 short, none in the tote or at Andover");
-  });
-
-  it("carries the remaining shortfall when elsewhere cannot cover it", () => {
-    expect(describeElsewhere(report({ home: 0, market: 1, andover: 2, needed: 10 })))
-      .toBe("10 short — 1 in the tote, 2 at Andover, still 7 short");
   });
 });

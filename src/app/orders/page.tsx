@@ -1937,8 +1937,8 @@ export default function OrdersPage() {
                               </div>
                               {/* The case this was written for: "Project Bag"
                                   read 0 on this tab while 245 sat at Andover.
-                                  An unmatched row gets the counts but no move
-                                  button — there is no supply row to move. */}
+                                  An unmatched row is skipped entirely: with no
+                                  supply row there is nothing to show or edit. */}
                               {supply.supplyId && (
                                 <StockElsewhere
                                   home={supply.inStock}
@@ -2257,7 +2257,7 @@ interface DemandMap {
 }
 
 /**
- * Bringing stock home, threaded down to the per-item rows.
+ * Market and Andover stock controls, threaded down to the per-item rows.
  *
  * Bundled into one object rather than three more props because it is one
  * capability: "this row is short — fetch some". `busyKey` is the row key with
@@ -2743,13 +2743,13 @@ function OrderItemRow({ item, demandByDesign, stockMove, onPick }: { item: Order
 
       {/* Where it is when home falls short. Three separate lines rather than
           one: a canvas, its bag of thread and a supply live in three different
-          places and move independently, so "bring 2 over" has to say which.
+          places and move independently, so each needs its own controls.
 
           Only for an order still on the pick list. `totalKitsNeeded` falls
           back to the line quantity when the design has no demand entry, which
           is exactly what a deducted or skipped order has — so an order already
-          packed would otherwise read as short and offer a button that fetches
-          stock for a job that is finished. */}
+          packed would otherwise read as short and invite stock being moved
+          for a job that is finished. */}
       {onPick && tracksCanvas && item.needsKit && (
         <StockElsewhere
           home={item.kitsReady}
