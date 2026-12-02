@@ -12,6 +12,14 @@
  *
  *   npx tsx --tsconfig tsconfig.json scripts/check-shopify-scopes.ts
  */
+// `export {}` makes this file a MODULE. Without it TypeScript treats a script
+// with no imports as a global script, so these consts land in the global scope
+// and collide with the identically-named ones in other scripts/ files —
+// `next build` then fails on "Cannot redeclare block-scoped variable 'DOMAIN'"
+// even though nothing in the app imports either file. tsconfig includes
+// **/*.ts, so scripts/ is type-checked by the production build.
+export {};
+
 const DOMAIN = process.env.SHOPIFY_STORE_DOMAIN as string;
 const TOKEN = process.env.SHOPIFY_ADMIN_TOKEN as string;
 
