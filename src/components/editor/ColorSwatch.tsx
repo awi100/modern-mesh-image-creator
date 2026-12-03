@@ -31,6 +31,8 @@ interface ColorSwatchProps {
    * that design and the mark would be noise.
    */
   unbuyable: boolean;
+  /** Needs an explicit confirmation before it can be used. See dmc-restricted.ts. */
+  restricted: boolean;
   onClick: () => void;
 }
 
@@ -46,6 +48,7 @@ function ColorSwatchComponent({
   isInStock,
   hasInventoryData,
   unbuyable,
+  restricted,
   onClick,
 }: ColorSwatchProps) {
   // "Not in stock" means we ran out; `unbuyable` means DMC never made it in
@@ -73,6 +76,8 @@ function ColorSwatchComponent({
       title={`DMC ${color.dmcNumber} - ${color.name}${
         unbuyable
           ? " — NOT sold as Pearl Cotton Size 5 (stranded cotton only), so a kit cannot be packed with it"
+          : restricted
+          ? " — asks for confirmation before use: slow to restock"
           : isInStock
           ? " (In Stock)"
           : hasInventoryData
@@ -88,6 +93,12 @@ function ColorSwatchComponent({
       </span>
       {isInStock && !unbuyable && (
         <span className="absolute top-0 right-0 w-2 h-2 bg-green-400 rounded-full border border-green-600" />
+      )}
+      {restricted && !unbuyable && (
+        // Bottom-left, so it cannot be mistaken for the top-right stock dot.
+        <span className="absolute bottom-0 left-0 px-[2px] text-[7px] font-bold leading-none rounded-tr bg-sky-500 text-white select-none">
+          ?
+        </span>
       )}
       {unbuyable && (
         // A line straight through the swatch: visible at this size without
@@ -119,6 +130,7 @@ export const ColorSwatch = memo(ColorSwatchComponent, (prevProps, nextProps) => 
     prevProps.selectingFor === nextProps.selectingFor &&
     prevProps.isInStock === nextProps.isInStock &&
     prevProps.hasInventoryData === nextProps.hasInventoryData &&
-    prevProps.unbuyable === nextProps.unbuyable
+    prevProps.unbuyable === nextProps.unbuyable &&
+    prevProps.restricted === nextProps.restricted
   );
 });

@@ -1,12 +1,16 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useEditorStore } from "@/lib/store";
 import { DMC_PEARL_COTTON, DmcColor, searchDmcColors, findSimilarInStockColor, getSimilarityDescription } from "@/lib/dmc-pearl-cotton";
 import { ColorSwatch } from "./ColorSwatch";
 import { unbuyableAmong, isUnbuyableInPearl5 } from "@/lib/dmc-availability";
 import { needsThreadInventory } from "@/lib/sourcing";
+import { isRestricted, restrictionReason, restrictedAmong } from "@/lib/dmc-restricted";
 import { threadSizeForMesh, type MeshCount } from "@/lib/yarn-calculator";
+
+/** Which slot a swatch click fills. */
+type ClickTarget = 'from' | 'to' | 'remove' | 'current';
 
 export default function ColorPicker() {
   const { currentColor, setCurrentColor, getUsedColors, replaceAllColor, meshCount } = useEditorStore();
@@ -25,6 +29,28 @@ export default function ColorPicker() {
   const [showRemovePanel, setShowRemovePanel] = useState(false);
   const [removeColor, setRemoveColor] = useState<DmcColor | null>(null);
   const [selectingRemove, setSelectingRemove] = useState(false);
+
+  // A colour that needs saying yes to before it can be used, and the ones
+  // already said yes to.
+  //
+  // Confirmed colours are remembered for the session rather than asked about
+  // every time: the point is that nobody reaches for one by accident, not to
+  // nag someone who has decided. It resets when the editor remounts, which is
+  // the right granularity — a new sitting is a new decision.
+  // The pending colour carries the slot it was clicked FOR. Re-running the
+  // click on confirm would read whichever slot is selected by then, so
+  // opening "To", clicking 03, then switching to "From" and pressing "Yes"
+  // would set it as the colour being replaced AWAY — the opposite of what the
+  // button says, and it would bank the confirmation for a question never
+  // actually answered.
+  const [pendingRestricted, setPendingRestricted] = useState<
+    { color: DmcColor; target: ClickTarget } | null
+  >(null);
+  // A ref, not state: nothing renders from it, and the swatches are memoized,
+  // so a swatch whose props have not changed keeps the click handler it was
+  // given. Closed over state, that handler would still hold the Set from
+  // before the confirmation and ask a second time.
+  const confirmedRestricted = useRef<Set<string>>(new Set());
 
   // Color recommendation for out-of-stock colors
   const [recommendation, setRecommendation] = useState<{
@@ -75,6 +101,18 @@ export default function ColorPicker() {
     [buysThread]
   );
 
+  // Same gate as the unbuyable warnings, for the same reason: on a sourced
+  // 13ct intro kit the supplier packs the thread, so how hard it is for US to
+  // restock a colour is not a fact about that design.
+  const isGated = useCallback(
+    (dmcNumber: string) => buysThread && isRestricted(dmcNumber),
+    [buysThread]
+  );
+  const restrictedUsed = useMemo(
+    () => (buysThread ? restrictedAmong(usedColors.map((c) => c.dmcNumber)) : []),
+    [usedColors, buysThread]
+  );
+
   const filteredColors = useMemo(() => {
     if (searchQuery) {
       return searchDmcColors(searchQuery);
@@ -82,17 +120,26 @@ export default function ColorPicker() {
     return showAll ? DMC_PEARL_COTTON : usedColors;
   }, [searchQuery, showAll, usedColors]);
 
-  const handleColorClick = useCallback((color: DmcColor) => {
-    if (selectingFor === 'from') {
-      setReplaceFrom(color);
-      setSelectingFor(null);
-    } else if (selectingFor === 'to') {
-      setReplaceTo(color);
-      setSelectingFor(null);
-    } else if (selectingRemove) {
-      setRemoveColor(color);
-      setSelectingRemove(false);
-    } else {
+  // What a click on a swatch is FOR. Named so the confirmation panel can
+  // hold on to it rather than re-deriving it later from state that moved.
+  const applyToTarget = useCallback(
+    (color: DmcColor, target: ClickTarget) => {
+      if (target === 'from') {
+        setReplaceFrom(color);
+        setSelectingFor(null);
+        return;
+      }
+      if (target === 'to') {
+        setReplaceTo(color);
+        setSelectingFor(null);
+        return;
+      }
+      if (target === 'remove') {
+        setRemoveColor(color);
+        setSelectingRemove(false);
+        return;
+      }
+
       // Not sold in the thread we buy, so no reordering fixes it. Offer the
       // nearest colour that IS buyable, using the same recommendation panel
       // as the out-of-stock case.
@@ -137,8 +184,34 @@ export default function ColorPicker() {
       }
 
       setCurrentColor(color);
-    }
-  }, [selectingFor, selectingRemove, inStockSet, setCurrentColor, isUnbuyable]);
+    },
+    [inStockSet, setCurrentColor, isUnbuyable]
+  );
+
+  const handleColorClick = useCallback(
+    (color: DmcColor) => {
+      const target: ClickTarget = selectingFor ?? (selectingRemove ? 'remove' : 'current');
+
+      // Ask before this colour can go ONTO a design, which is both picking it
+      // as the current colour and naming it as the target of a replace-all.
+      // Not when it is the colour being replaced away or removed: those take
+      // it off the design, which needs no permission.
+      const needsConfirming =
+        (target === 'to' || target === 'current') &&
+        isGated(color.dmcNumber) &&
+        !confirmedRestricted.current.has(color.dmcNumber);
+      if (needsConfirming) {
+        setPendingRestricted({ color, target });
+        return;
+      }
+      // Any other swatch click answers the open question by walking away from
+      // it; leaving the panel up would attach it to a colour nobody is
+      // choosing.
+      setPendingRestricted(null);
+      applyToTarget(color, target);
+    },
+    [selectingFor, selectingRemove, isGated, applyToTarget]
+  );
 
   const handleReplace = () => {
     if (replaceFrom && replaceTo) {
@@ -168,6 +241,18 @@ export default function ColorPicker() {
     setShowRemovePanel(false);
     setRemoveColor(null);
     setSelectingRemove(false);
+  };
+
+  // Confirming records the decision and then re-runs the original click, so
+  // the colour still goes through every check below the gate — the
+  // out-of-stock suggestion in particular. Approving a restricted colour must
+  // not quietly approve everything else about it.
+  const handleConfirmRestricted = () => {
+    if (!pendingRestricted) return;
+    const { color, target } = pendingRestricted;
+    confirmedRestricted.current = new Set(confirmedRestricted.current).add(color.dmcNumber);
+    setPendingRestricted(null);
+    applyToTarget(color, target);
   };
 
   const handleUseRecommended = () => {
@@ -214,6 +299,21 @@ export default function ColorPicker() {
             DMC {unbuyableUsed.join(", ")} {unbuyableUsed.length === 1 ? "is" : "are"} stranded cotton
             only — not made as Pearl Cotton Size 5. Replace {unbuyableUsed.length === 1 ? "it" : "them"} before
             this design is printed.
+          </p>
+        </div>
+      )}
+
+      {restrictedUsed.length > 0 && (
+        <div className="px-4 py-3 border-b border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40">
+          <p className="text-xs font-semibold text-sky-800 dark:text-sky-300">
+            {restrictedUsed.length === 1
+              ? "1 colour is slow to restock"
+              : `${restrictedUsed.length} colours are slow to restock`}
+          </p>
+          <p className="text-xs text-sky-700 dark:text-sky-400 mt-1">
+            DMC {restrictedUsed.join(", ")} {restrictedUsed.length === 1 ? "is" : "are"} sold as
+            Pearl Cotton Size 5 only through DMC&apos;s own new-colours bundle. Fine to keep —
+            just check the skeins are here before this design is printed.
           </p>
         </div>
       )}
@@ -450,6 +550,64 @@ export default function ColorPicker() {
         </div>
       )}
 
+      {/* Confirmation for a gated colour. Deliberately ahead of the
+          recommendation panel: this is the question about whether to use the
+          colour at all, and the stock question only matters after a yes. */}
+      {pendingRestricted && (
+        <div className="p-3 border-b border-slate-700 bg-sky-900/30 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-sky-300 uppercase tracking-wider font-medium">
+              Confirm colour
+            </span>
+            <button
+              onClick={() => setPendingRestricted(null)}
+              className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white p-1"
+              aria-label="Cancel"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div
+              className="w-12 h-12 rounded-lg border-2 border-sky-400/50 flex-shrink-0"
+              style={{ backgroundColor: pendingRestricted.color.hex }}
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-white">DMC {pendingRestricted.color.dmcNumber}</p>
+              <p className="text-xs text-slate-400 truncate">{pendingRestricted.color.name}</p>
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-300">{restrictionReason(pendingRestricted.color.dmcNumber)}</p>
+          <p className="text-xs text-slate-400">
+            {inStockSet.has(pendingRestricted.color.dmcNumber)
+              ? "We hold some now, but it is slow to replace."
+              : inStockSet.size > 0
+              ? "We hold none of it right now."
+              : "Check stock before committing a design to it."}{" "}
+            Use it only if this is the colour you actually want.
+          </p>
+
+          <div className="flex gap-2">
+            <button
+              onClick={handleConfirmRestricted}
+              className="flex-1 py-2 px-3 rounded-lg text-sm bg-sky-600 text-white hover:bg-sky-500 font-medium"
+            >
+              Yes, use {pendingRestricted.color.dmcNumber}
+            </button>
+            <button
+              onClick={() => setPendingRestricted(null)}
+              className="flex-1 py-2 px-3 rounded-lg text-sm bg-slate-600 text-white hover:bg-slate-500"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Color recommendation modal */}
       {recommendation && (
         <div className="p-3 border-b border-slate-700 bg-amber-900/30 space-y-3">
@@ -575,6 +733,7 @@ export default function ColorPicker() {
               isInStock={inStockSet.has(color.dmcNumber)}
               hasInventoryData={inStockSet.size > 0}
               unbuyable={isUnbuyable(color.dmcNumber)}
+              restricted={isGated(color.dmcNumber)}
               onClick={() => handleColorClick(color)}
             />
           ))}
