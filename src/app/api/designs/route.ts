@@ -6,6 +6,7 @@ import { calculateYarnUsage, MeshCount, getKitSkeinCount } from "@/lib/yarn-calc
 import { meshCountWhere } from "@/lib/mesh-filter";
 import pako from "pako";
 import { KIT_GROUP_INCLUDE, kitStockOf } from "@/lib/kit-group";
+import { printVersionStatus, parsePrintOverrides } from "@/lib/print-version-status";
 
 // All descendant folder IDs. Fetches the folder tree once and walks it in
 // memory (avoids a serialized DB query per folder — the old N+1 pattern).
@@ -121,12 +122,57 @@ export async function GET(request: NextRequest) {
           },
         },
         printVersion: {
-          select: { id: true },
+          // The print COLOURS live on the print version row, not the design,
+          // and nothing syncs them — so the gallery needs them to say whether
+          // the print version has actually been worked on.
+          select: { id: true, printColorOverrides: true },
         },
         ...KIT_GROUP_INCLUDE,
       },
       orderBy: { updatedAt: "desc" },
     });
+
+    // What each print version last SENT to the printer: the time, and the
+    // colours themselves. The colours are the point — "edited since print" has
+    // to be a comparison of values, because the print version row's updatedAt
+    // moves on every save and auto-save of the parent design.
+    //
+    // Two queries rather than a revision lookup per design (the gallery lists
+    // hundreds) and rather than one query for every print revision ever (a
+    // design reordered twenty times would carry twenty override blobs): group
+    // for the newest timestamp per design, then fetch exactly those rows.
+    const printVersionIds = designs
+      .map((d) => d.printVersion?.id)
+      .filter((id): id is string => !!id);
+    const lastPrintedByDesign = new Map<string, Date>();
+    const printedOverridesByDesign = new Map<string, Record<string, string> | null>();
+    if (printVersionIds.length > 0) {
+      const printed = await prisma.printColorRevision.groupBy({
+        by: ["designId"],
+        where: { designId: { in: printVersionIds }, source: "print" },
+        _max: { createdAt: true },
+      });
+      for (const row of printed) {
+        if (row._max.createdAt) lastPrintedByDesign.set(row.designId, row._max.createdAt);
+      }
+      const newest = [...lastPrintedByDesign.values()];
+      if (newest.length > 0) {
+        const rows = await prisma.printColorRevision.findMany({
+          where: {
+            designId: { in: [...lastPrintedByDesign.keys()] },
+            source: "print",
+            createdAt: { in: newest },
+          },
+          select: { designId: true, overrides: true, createdAt: true },
+        });
+        for (const row of rows) {
+          // A timestamp shared by two designs would match both here, so pair
+          // the row back to its own design before trusting it.
+          if (lastPrintedByDesign.get(row.designId)?.getTime() !== row.createdAt.getTime()) continue;
+          printedOverridesByDesign.set(row.designId, parsePrintOverrides(row.overrides));
+        }
+      }
+    }
 
     // Transform tags
     const result = designs.map((design) => {
@@ -144,6 +190,19 @@ export async function GET(request: NextRequest) {
         tags: design.tags.map((dt) => dt.tag),
         hasPrintVersion: !!design.printVersion,
         printVersionId: design.printVersion?.id || null,
+        // The overrides themselves are not shipped: a full hex map per row is
+        // bytes nothing on the page reads. The status is the readable form.
+        printVersion: undefined,
+        printStatus: printVersionStatus({
+          hasPrintVersion: !!design.printVersion,
+          overrides: parsePrintOverrides(design.printVersion?.printColorOverrides),
+          lastPrintedAt: design.printVersion
+            ? lastPrintedByDesign.get(design.printVersion.id) ?? null
+            : null,
+          printedOverrides: design.printVersion
+            ? printedOverridesByDesign.get(design.printVersion.id) ?? null
+            : null,
+        }),
         kitsReady: kits.home,
         marketKitsReady: kits.market,
         kitsAndover: kits.andover,

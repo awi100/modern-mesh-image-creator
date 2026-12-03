@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, useMemo, useRef } from "react"
 import { useParams, useRouter } from "next/navigation";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { adjustColorForPrint, hexToHsl, hslToHex, exportPrintOrderPdf } from "@/lib/pdf-export";
+import { recordPrintRun } from "@/lib/print-run";
 import { printHexForLightness, isBackToPalette } from "@/lib/print-color-slider";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { PrintColorHistory } from "@/components/PrintColorHistory";
@@ -215,11 +216,7 @@ export default function ColorSwapPage() {
       // Exporting the print order IS the print run, so record what went out.
       // Deliberately not awaited before the PDF: a history write failing must
       // not cost someone the file they asked for.
-      fetch(`/api/designs/${designId}/print-colors`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source: "print", note: "Print order PDF exported" }),
-      }).then(() => setHistoryKey((k) => k + 1)).catch(() => {});
+      recordPrintRun(designId).then(() => setHistoryKey((k) => k + 1));
     } catch (err) {
       console.error("Export error:", err);
     }

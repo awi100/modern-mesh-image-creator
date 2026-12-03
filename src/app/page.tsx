@@ -7,10 +7,12 @@ import useSWR, { mutate } from "swr";
 import NewDesignDialog from "@/components/NewDesignDialog";
 import SectionNav, { SECTION_LINKS } from "@/components/SectionNav";
 import { meshBadgeClassDark } from "@/lib/mesh-badge";
+import type { PrintStatus, PrintStatusKind } from "@/lib/print-version-status";
 import BatchActionBar from "@/components/BatchActionBar";
 import ColorSwapDialog from "@/components/ColorSwapDialog";
 import MeshConvertDialog from "@/components/MeshConvertDialog";
 import { exportStitchGuideImage, generatePrintOrderPdfBlob } from "@/lib/pdf-export";
+import { recordPrintRuns } from "@/lib/print-run";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { threadSizeForMesh, MeshCount } from "@/lib/yarn-calculator";
 import { buildXlsx, XlsxCell } from "@/lib/xlsx";
@@ -63,7 +65,29 @@ interface Design {
   printVersionOf: string | null;
   hasPrintVersion: boolean;
   printVersionId: string | null;
+  /** Computed server-side — see src/lib/print-version-status.ts. */
+  printStatus?: PrintStatus | null;
 }
+
+// A design's print version keeps its STITCHES in step automatically, but its
+// colours do not follow anything: whether anyone has reviewed them was
+// invisible from the gallery. These are the chip styles for each state.
+const PRINT_STATUS_CHIP: Record<PrintStatusKind, string> = {
+  // Never rendered — a design with no print version shows no chip at all.
+  none: "",
+  default: "bg-amber-500/90 text-white",
+  adjusted: "bg-sky-600/90 text-white",
+  printed: "bg-emerald-600/90 text-white",
+  "edited-since-print": "bg-orange-600/90 text-white",
+};
+
+const PRINT_STATUS_SHORT: Record<PrintStatusKind, string> = {
+  none: "",
+  default: "Print: default",
+  adjusted: "Print: adjusted",
+  printed: "Printed",
+  "edited-since-print": "Print: stale",
+};
 
 // Calculate days remaining before permanent deletion
 function getDaysUntilPermanentDelete(deletedAt: string): number {
@@ -505,11 +529,15 @@ export default function HomePage() {
       const JSZip = (await import("jszip")).default;
       const zip = new JSZip();
       const csvRows: { name: string; widthInches: number; heightInches: number; meshCount: number; gridWidth: number; gridHeight: number; colors: number; totalStitches: number; filename: string }[] = [];
+      // The print versions that made it into the zip. This export IS the print
+      // run, so each one earns a revision once the download is in hand.
+      const exportedPrintVersions: string[] = [];
 
       for (const design of designList) {
         const pvRes = await fetch(`/api/designs/${design.id}/print-version`);
         const pvData = await pvRes.json();
-        const exportId = pvData.printVersion?.id || design.id;
+        const printVersionId: string | null = pvData.printVersion?.id ?? null;
+        const exportId = printVersionId || design.id;
 
         const res = await fetch(`/api/designs/${exportId}`);
         if (!res.ok) continue;
@@ -532,6 +560,7 @@ export default function HomePage() {
 
         if (pdfData) {
           zip.file(filename, pdfData);
+          if (printVersionId) exportedPrintVersions.push(printVersionId);
           csvRows.push({
             name: exportName,
             widthInches: fullDesign.widthInches,
@@ -557,6 +586,13 @@ export default function HomePage() {
       URL.revokeObjectURL(url);
 
       showToast(`Downloaded ${designList.length} PDF${designList.length > 1 ? "s" : ""} + order sheet`, "success");
+
+      // After the download, never before it: a failure here must not cost
+      // someone the zip they were waiting on.
+      if (exportedPrintVersions.length > 0) {
+        await recordPrintRuns(exportedPrintVersions);
+        mutateDesigns();
+      }
     } catch (error) {
       console.error("Error downloading folder PDFs:", error);
       showToast("Failed to download PDFs", "error");
@@ -1205,11 +1241,13 @@ export default function HomePage() {
       const JSZip = (await import("jszip")).default;
       const zip = new JSZip();
       const csvRows: { name: string; widthInches: number; heightInches: number; meshCount: number; gridWidth: number; gridHeight: number; colors: number; totalStitches: number; filename: string }[] = [];
+      const exportedPrintVersions: string[] = [];
 
       for (const id of designIds) {
         const pvRes = await fetch(`/api/designs/${id}/print-version`);
         const pvData = await pvRes.json();
-        const exportId = pvData.printVersion?.id || id;
+        const printVersionId: string | null = pvData.printVersion?.id ?? null;
+        const exportId = printVersionId || id;
 
         const res = await fetch(`/api/designs/${exportId}`);
         if (!res.ok) continue;
@@ -1233,6 +1271,7 @@ export default function HomePage() {
 
         if (pdfData) {
           zip.file(filename, pdfData);
+          if (printVersionId) exportedPrintVersions.push(printVersionId);
           csvRows.push({
             name: exportName,
             widthInches: fullDesign.widthInches,
@@ -1258,6 +1297,11 @@ export default function HomePage() {
       URL.revokeObjectURL(url);
 
       showToast(`Downloaded ${designIds.length} PDF${designIds.length > 1 ? "s" : ""} + order sheet`, "success");
+
+      if (exportedPrintVersions.length > 0) {
+        await recordPrintRuns(exportedPrintVersions);
+        mutateDesigns();
+      }
     } catch (error) {
       console.error("Error exporting PDFs:", error);
       showToast("Failed to export PDFs", "error");
@@ -2256,6 +2300,22 @@ export default function HomePage() {
                               {design.meshCount}ct
                             </span>
                           </div>
+                          {/* Print-version status. Shown only when a print
+                              version exists — otherwise every card would carry
+                              a chip saying nothing. The wrapper stays
+                              click-through so the card beneath it still opens;
+                              the chip itself takes the pointer, or its title
+                              never appears. */}
+                          {design.printStatus && design.printStatus.kind !== "none" && (
+                            <div className="absolute bottom-2 right-2 pointer-events-none">
+                              <span
+                                className={`pointer-events-auto cursor-help text-xs font-medium px-1.5 py-0.5 rounded ${PRINT_STATUS_CHIP[design.printStatus.kind]}`}
+                                title={design.printStatus.detail}
+                              >
+                                {PRINT_STATUS_SHORT[design.printStatus.kind]}
+                              </span>
+                            </div>
+                          )}
                           {/* Needs order badge - only show for non-draft designs with missing colors */}
                           {!design.isDraft && getMissingColors(design).length > 0 && (
                             <div className="absolute top-2 right-2 pointer-events-none">

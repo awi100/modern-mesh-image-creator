@@ -16,6 +16,7 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import MeshConvertDialog from "@/components/MeshConvertDialog";
 import { searchDmcColors, getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { exportPrintOrderPdf } from "@/lib/pdf-export";
+import { recordPrintRun } from "@/lib/print-run";
 import { meshBadgeClassLight } from "@/lib/mesh-badge";
 import Tooltip from "@/components/Tooltip";
 import CountStepper from "@/components/inventory/CountStepper";
@@ -364,7 +365,8 @@ export default function KitPage() {
       // Use print version's grid for export
       const pvRes = await fetch(`/api/designs/${designId}/print-version`);
       const pvData = await pvRes.json();
-      const exportId = pvData.printVersion?.id || designId;
+      const printVersionId: string | null = pvData.printVersion?.id ?? null;
+      const exportId = printVersionId || designId;
 
       const res = await fetch(`/api/designs/${exportId}`);
       if (!res.ok) throw new Error("Failed to fetch design");
@@ -384,6 +386,10 @@ export default function KitPage() {
         colorsUsed: fullDesign.colorsUsed ? JSON.parse(fullDesign.colorsUsed) : null,
         colorOverrides: fullDesign.printColorOverrides ? JSON.parse(fullDesign.printColorOverrides) : null,
       });
+
+      // This export IS the print run, so snapshot the colours that went out —
+      // it is what the gallery's "edited since print" is measured against.
+      if (printVersionId) await recordPrintRun(printVersionId);
     } catch (error) {
       console.error("Export error:", error);
     } finally {
