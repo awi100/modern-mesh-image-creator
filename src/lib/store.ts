@@ -175,6 +175,15 @@ interface EditorState {
 
   // Layer management
   addLayer: () => void;
+  /**
+   * Add a layer holding `grid`, WITHOUT replacing the layer stack.
+   *
+   * `initializeGrid` is the destructive sibling: it throws away every layer
+   * and the undo history. Importing a photo or another design used to go
+   * through it, so there was no way to combine two things. Returns false when
+   * the 10-layer cap is already reached.
+   */
+  addLayerWithGrid: (name: string, grid: PixelGrid) => boolean;
   deleteLayer: (index: number) => void;
   duplicateLayer: (index: number) => void;
   setActiveLayer: (index: number) => void;
@@ -1134,6 +1143,30 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       activeLayerIndex: newLayers.length - 1,
       isDirty: true,
     });
+  },
+
+  addLayerWithGrid: (name, grid) => {
+    const { layers, gridWidth, gridHeight } = get();
+    if (layers.length >= 10) return false; // Maximum 10 layers
+
+    get().saveToHistory();
+
+    // Normalised defensively: a ragged or wrongly-sized grid would crash every
+    // consumer that indexes grid[y][x]. Callers should size it with
+    // `placeGrid` first; this only guarantees the invariant.
+    const normalised: PixelGrid = Array.from({ length: gridHeight }, (_, y) =>
+      Array.from({ length: gridWidth }, (_, x) => grid[y]?.[x] ?? null)
+    );
+
+    const newLayer = createLayer(name || `Layer ${layers.length + 1}`, gridWidth, gridHeight, normalised);
+    const newLayers = [...layers, newLayer];
+
+    set({
+      layers: newLayers,
+      activeLayerIndex: newLayers.length - 1,
+      isDirty: true,
+    });
+    return true;
   },
 
   deleteLayer: (index) => {

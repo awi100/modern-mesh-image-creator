@@ -3,6 +3,7 @@
 import React, { useState, useCallback, useRef } from "react";
 import { useEditorStore, Layer } from "@/lib/store";
 import Tooltip from "@/components/Tooltip";
+import AddDesignLayerDialog from "./AddDesignLayerDialog";
 
 export default function LayersPanel() {
   const {
@@ -27,6 +28,7 @@ export default function LayersPanel() {
   const [editingLayerIndex, setEditingLayerIndex] = useState<number | null>(null);
   const [tempName, setTempName] = useState("");
   const [showMenu, setShowMenu] = useState(false);
+  const [showAddDesign, setShowAddDesign] = useState(false);
 
   // Drag and drop state
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -148,6 +150,16 @@ export default function LayersPanel() {
                   onClick={() => setShowMenu(false)}
                 />
                 <div className="absolute right-0 top-full mt-1 bg-slate-100 dark:bg-slate-700 rounded-lg shadow-lg py-1 z-20 min-w-[140px]">
+                  <button
+                    onClick={() => {
+                      setShowAddDesign(true);
+                      setShowMenu(false);
+                    }}
+                    disabled={layers.length >= 10}
+                    className="w-full px-3 py-2 text-left text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Add Design as Layer...
+                  </button>
                   <button
                     onClick={handleFlattenAll}
                     disabled={layers.length <= 1}
@@ -375,6 +387,10 @@ export default function LayersPanel() {
       <div className="p-2 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-500 text-center">
         {layers.length} / 10 layers
       </div>
+
+      {showAddDesign && (
+        <AddDesignLayerDialog onClose={() => setShowAddDesign(false)} />
+      )}
     </div>
   );
 }

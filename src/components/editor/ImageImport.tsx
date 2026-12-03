@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useEditorStore } from "@/lib/store";
+import { isGridEmpty, nextLayerName } from "@/lib/layer-import";
 import { processImageToGrid, PixelGrid, getUsedColors } from "@/lib/color-utils";
 import { getDmcColorByNumber, searchDmcColors, DMC_PEARL_COTTON, DmcColor } from "@/lib/dmc-pearl-cotton";
 import { useToast } from "@/components/Toast";
@@ -16,7 +17,34 @@ interface DetectedColor {
 }
 
 export default function ImageImport({ onClose }: ImageImportProps) {
-  const { gridWidth, gridHeight, initializeGrid, saveToHistory, layers, activeLayerIndex } = useEditorStore();
+  const {
+    gridWidth,
+    gridHeight,
+    initializeGrid,
+    addLayerWithGrid,
+    flattenLayers,
+    saveToHistory,
+    layers,
+    activeLayerIndex,
+  } = useEditorStore();
+
+  // Importing used to ALWAYS call initializeGrid, which replaces the layer
+  // stack and drops the undo history — so there was no way to put a photo over
+  // work already on the canvas. Default to adding a layer whenever there is
+  // something to lose, and only then.
+  const canvasHasWork = useMemo(
+    () => !isGridEmpty(flattenLayers()),
+    // flattenLayers reads the live store; `layers` is what actually changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layers, flattenLayers]
+  );
+  const atLayerLimit = layers.length >= 10;
+  const [importMode, setImportMode] = useState<"layer" | "replace">(() =>
+    isGridEmpty(useEditorStore.getState().flattenLayers()) ? "replace" : "layer"
+  );
+  // The cap is real, and silently replacing the design instead would be the
+  // exact destruction this choice exists to prevent.
+  const effectiveMode = atLayerLimit ? "replace" : importMode;
   const { showToast } = useToast();
 
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -273,8 +301,16 @@ export default function ImageImport({ onClose }: ImageImportProps) {
         );
       }
 
-      saveToHistory();
-      initializeGrid(gridWidth, gridHeight, finalGrid);
+      if (effectiveMode === "layer") {
+        // The preview grid is already canvas-sized, so it needs no placing.
+        // No saveToHistory here: addLayerWithGrid takes its own snapshot, and
+        // two would cost two presses of undo to get back one import.
+        const name = nextLayerName(layers.map((l) => l.name), "Imported image");
+        addLayerWithGrid(name, finalGrid);
+      } else {
+        saveToHistory();
+        initializeGrid(gridWidth, gridHeight, finalGrid);
+      }
       onClose();
     } catch (error) {
       console.error("Error importing image:", error);
@@ -282,7 +318,7 @@ export default function ImageImport({ onClose }: ImageImportProps) {
     } finally {
       setProcessing(false);
     }
-  }, [imageData, previewGrid, colorMappings, gridWidth, gridHeight, saveToHistory, initializeGrid, onClose, showToast]);
+  }, [imageData, previewGrid, colorMappings, gridWidth, gridHeight, saveToHistory, initializeGrid, addLayerWithGrid, effectiveMode, layers, onClose, showToast]);
 
   const mappedCount = colorMappings.size;
 
@@ -552,6 +588,45 @@ export default function ImageImport({ onClose }: ImageImportProps) {
               </div>
             </div>
           )}
+        </div>
+
+        {/* Where the import lands */}
+        <div className="px-6 pt-4 flex-shrink-0">
+          <label className="block text-xs text-slate-500 dark:text-slate-400 mb-2">
+            Import as
+          </label>
+          <div className="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
+            <button
+              onClick={() => setImportMode("layer")}
+              disabled={atLayerLimit}
+              className={`flex-1 px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed ${
+                effectiveMode === "layer"
+                  ? "bg-rose-900 text-white"
+                  : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              New layer
+            </button>
+            <button
+              onClick={() => setImportMode("replace")}
+              className={`flex-1 px-3 py-2 text-sm ${
+                effectiveMode === "replace"
+                  ? "bg-rose-900 text-white"
+                  : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              Replace design
+            </button>
+          </div>
+          <p className="text-xs text-slate-500 mt-2">
+            {atLayerLimit
+              ? "Layer limit reached (10) — this will replace the design."
+              : effectiveMode === "layer"
+              ? "Adds the image on top. Nothing already on the canvas is touched."
+              : canvasHasWork
+              ? "Discards every layer and starts over from this image."
+              : "The canvas is empty, so there is nothing to keep."}
+          </p>
         </div>
 
         {/* Footer */}
