@@ -17,6 +17,9 @@ import MeshConvertDialog from "@/components/MeshConvertDialog";
 import { searchDmcColors, getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { exportPrintOrderPdf } from "@/lib/pdf-export";
 import { recordPrintRun } from "@/lib/print-run";
+import { unbuyableAmong } from "@/lib/dmc-availability";
+import { needsThreadInventory } from "@/lib/sourcing";
+import { threadSizeForMesh, type MeshCount } from "@/lib/yarn-calculator";
 import { meshBadgeClassLight } from "@/lib/mesh-badge";
 import Tooltip from "@/components/Tooltip";
 import CountStepper from "@/components/inventory/CountStepper";
@@ -244,6 +247,27 @@ export default function KitPage() {
   const allInStock = useMemo(
     () => kitContents.length > 0 && kitContents.every((i) => i.inStock),
     [kitContents],
+  );
+
+  // Separate from `allInStock` on purpose: out of stock is a reorder, this is
+  // a colour DMC never spun as Pearl Cotton Size 5, so the kit cannot be
+  // packed as drawn no matter what anyone orders.
+  //
+  // Silent on a sourced kit (13ct), which arrives from the supplier with its
+  // thread already packed — we buy none of it, so what DMC spins is not a
+  // constraint on us. The live Lightning Intro Kit uses DMC 19, which is in
+  // the catalogue only because sourced kits use it.
+  const unbuyableColors = useMemo(
+    () =>
+      needsThreadInventory(design?.meshCount)
+        ? unbuyableAmong(
+            // Backups as well as primaries: a backup is what gets packed when
+            // the primary runs out, so an unbuyable one is the same dead end
+            // discovered later, with the canvas already printed.
+            kitContents.flatMap((i) => [i.dmcNumber, i.backup?.dmcNumber]).filter(Boolean) as string[],
+          )
+        : [],
+    [kitContents, design?.meshCount],
   );
 
   // Search for backup color suggestions
@@ -632,8 +656,9 @@ export default function KitPage() {
     );
   }
 
-  // 13ct uses Size 3 thread; 14/18ct use Size 5
-  const threadSize = design.meshCount === 13 ? 3 : 5;
+  // Every live thread row is Size 5; Size 3 is retired (see CLAUDE.md), so the
+  // old `meshCount === 13 ? 3 : 5` built ?size=3 links to an empty inventory.
+  const threadSize = threadSizeForMesh(design.meshCount as MeshCount);
 
   return (
     <div className="min-h-screen bg-slate-900">
@@ -825,6 +850,24 @@ export default function KitPage() {
           <div className="p-4 border-b border-slate-700">
             <h2 className="text-lg font-semibold text-white">Kit Contents</h2>
           </div>
+
+          {/* A colour DMC does not make in Pearl Cotton Size 5 cannot be
+              packed at all, so it belongs on the page that answers "can this
+              kit be made" and not only in the editor. */}
+          {unbuyableColors.length > 0 && (
+            <div className="px-4 py-3 border-b border-amber-700 bg-amber-950/40">
+              <p className="text-sm font-semibold text-amber-300">
+                {unbuyableColors.length === 1
+                  ? "1 colour in this kit cannot be bought"
+                  : `${unbuyableColors.length} colours in this kit cannot be bought`}
+              </p>
+              <p className="text-xs text-amber-400 mt-1">
+                DMC {unbuyableColors.join(", ")} {unbuyableColors.length === 1 ? "is" : "are"} stranded
+                cotton only — not spun as Pearl Cotton Size 5. This kit cannot be packed as drawn;
+                swap {unbuyableColors.length === 1 ? "it" : "them"} in the editor for a colour we can buy.
+              </p>
+            </div>
+          )}
 
           {/* Desktop table */}
           <div className="hidden md:block overflow-x-auto">

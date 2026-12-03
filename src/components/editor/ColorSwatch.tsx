@@ -22,6 +22,15 @@ interface ColorSwatchProps {
   selectingFor: 'from' | 'to' | null;
   isInStock: boolean;
   hasInventoryData: boolean;
+  /**
+   * DMC does not sell this colour in the thread this design needs buying.
+   *
+   * Passed in rather than derived here, because it depends on the DESIGN as
+   * well as the colour: a sourced 13ct intro kit arrives with its thread
+   * already packed, so what DMC does or does not spin is not our problem on
+   * that design and the mark would be noise.
+   */
+  unbuyable: boolean;
   onClick: () => void;
 }
 
@@ -36,8 +45,12 @@ function ColorSwatchComponent({
   selectingFor,
   isInStock,
   hasInventoryData,
+  unbuyable,
   onClick,
 }: ColorSwatchProps) {
+  // "Not in stock" means we ran out; `unbuyable` means DMC never made it in
+  // the thread we buy, so no amount of ordering will fix it. Different
+  // problem, different mark — the stock dot would read as temporary.
   return (
     <button
       onClick={onClick}
@@ -57,7 +70,15 @@ function ColorSwatchComponent({
           : "border-transparent hover:border-white/50"
       }${!isInStock && hasInventoryData ? " opacity-40" : ""}`}
       style={{ backgroundColor: color.hex }}
-      title={`DMC ${color.dmcNumber} - ${color.name}${isInStock ? " (In Stock)" : hasInventoryData ? " (Not In Stock)" : ""}`}
+      title={`DMC ${color.dmcNumber} - ${color.name}${
+        unbuyable
+          ? " — NOT sold as Pearl Cotton Size 5 (stranded cotton only), so a kit cannot be packed with it"
+          : isInStock
+          ? " (In Stock)"
+          : hasInventoryData
+          ? " (Not In Stock)"
+          : ""
+      }`}
     >
       <span
         className="text-[8px] font-bold leading-none select-none"
@@ -65,8 +86,21 @@ function ColorSwatchComponent({
       >
         {color.dmcNumber}
       </span>
-      {isInStock && (
+      {isInStock && !unbuyable && (
         <span className="absolute top-0 right-0 w-2 h-2 bg-green-400 rounded-full border border-green-600" />
+      )}
+      {unbuyable && (
+        // A line straight through the swatch: visible at this size without
+        // stealing the square from the colour it is there to show.
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none"
+          viewBox="0 0 10 10"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <line x1="0" y1="10" x2="10" y2="0" stroke="#dc2626" strokeWidth="1.2" />
+          <line x1="0" y1="10" x2="10" y2="0" stroke="#fff" strokeWidth="0.4" />
+        </svg>
       )}
     </button>
   );
@@ -84,6 +118,7 @@ export const ColorSwatch = memo(ColorSwatchComponent, (prevProps, nextProps) => 
     prevProps.selectingRemove === nextProps.selectingRemove &&
     prevProps.selectingFor === nextProps.selectingFor &&
     prevProps.isInStock === nextProps.isInStock &&
-    prevProps.hasInventoryData === nextProps.hasInventoryData
+    prevProps.hasInventoryData === nextProps.hasInventoryData &&
+    prevProps.unbuyable === nextProps.unbuyable
   );
 });

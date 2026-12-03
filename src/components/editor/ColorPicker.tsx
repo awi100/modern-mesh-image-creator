@@ -4,10 +4,16 @@ import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { useEditorStore } from "@/lib/store";
 import { DMC_PEARL_COTTON, DmcColor, searchDmcColors, findSimilarInStockColor, getSimilarityDescription } from "@/lib/dmc-pearl-cotton";
 import { ColorSwatch } from "./ColorSwatch";
+import { unbuyableAmong, isUnbuyableInPearl5 } from "@/lib/dmc-availability";
+import { needsThreadInventory } from "@/lib/sourcing";
+import { threadSizeForMesh, type MeshCount } from "@/lib/yarn-calculator";
 
 export default function ColorPicker() {
   const { currentColor, setCurrentColor, getUsedColors, replaceAllColor, meshCount } = useEditorStore();
-  const threadSize = meshCount === 13 ? 3 : 5;
+  // Every live thread row is Size 5; Size 3 is retired (see CLAUDE.md). Asking
+  // for size=3 returned an empty list, so on a 13ct design every stock signal
+  // in this panel silently disappeared rather than reading wrong.
+  const threadSize = threadSizeForMesh(meshCount as MeshCount);
   const [searchQuery, setSearchQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [showReplacePanel, setShowReplacePanel] = useState(false);
@@ -25,6 +31,11 @@ export default function ColorPicker() {
     selected: DmcColor;
     suggested: DmcColor;
     deltaE: number;
+    // Which problem the panel is reporting. The two look alike and are not:
+    // out of stock is a reorder, unbuyable is permanent. The panel was
+    // written for the first and hardcoded its words, so without this the
+    // headings go on saying "Out of Stock" over a colour nobody can order.
+    reason: "stock" | "unbuyable";
   } | null>(null);
 
   // Inventory: fetch stock for THIS design's thread size
@@ -41,6 +52,28 @@ export default function ColorPicker() {
   }, [threadSize]);
 
   const usedColors = getUsedColors();
+
+  // Colours already in the design that cannot be bought as Pearl Cotton Size
+  // 5. Worth saying loudly and permanently rather than only at the moment of
+  // picking: a design can reach this screen already carrying one, drawn
+  // before anybody knew, and the cost lands much later — at the printer, on a
+  // canvas that can then never be kitted.
+  //
+  // Only for designs we buy thread for. A sourced 13ct intro kit arrives from
+  // the supplier with its thread already packed, so whether DMC spins a
+  // colour as Pearl Cotton Size 5 says nothing about whether that kit can be
+  // made — and DMC 19 is in the catalogue for exactly those designs, so
+  // without this gate the live Lightning Intro Kit would warn about a colour
+  // nobody here will ever buy.
+  const buysThread = needsThreadInventory(meshCount);
+  const unbuyableUsed = useMemo(
+    () => (buysThread ? unbuyableAmong(usedColors.map((c) => c.dmcNumber)) : []),
+    [usedColors, buysThread]
+  );
+  const isUnbuyable = useCallback(
+    (dmcNumber: string) => buysThread && isUnbuyableInPearl5(dmcNumber),
+    [buysThread]
+  );
 
   const filteredColors = useMemo(() => {
     if (searchQuery) {
@@ -60,6 +93,32 @@ export default function ColorPicker() {
       setRemoveColor(color);
       setSelectingRemove(false);
     } else {
+      // Not sold in the thread we buy, so no reordering fixes it. Offer the
+      // nearest colour that IS buyable, using the same recommendation panel
+      // as the out-of-stock case.
+      if (isUnbuyable(color.dmcNumber)) {
+        const buyable = DMC_PEARL_COTTON.filter((c) => !isUnbuyableInPearl5(c.dmcNumber)).map(
+          (c) => c.dmcNumber
+        );
+        // Buyable AND on the shelf for preference — suggesting a colour that
+        // solves the permanent problem but still has to be ordered is a worse
+        // answer when a stocked one is just as close. Falls back to buyable
+        // alone, which is the part that actually matters.
+        const onShelf = buyable.filter((n) => inStockSet.has(n));
+        const similar =
+          (onShelf.length > 0 ? findSimilarInStockColor(color, new Set(onShelf)) : null) ??
+          findSimilarInStockColor(color, new Set(buyable));
+        if (similar) {
+          setRecommendation({
+            selected: color,
+            suggested: similar.color,
+            deltaE: similar.deltaE,
+            reason: "unbuyable",
+          });
+          return;
+        }
+      }
+
       // Check if color is out of stock and we have inventory data
       const isOutOfStock = inStockSet.size > 0 && !inStockSet.has(color.dmcNumber);
 
@@ -71,6 +130,7 @@ export default function ColorPicker() {
             selected: color,
             suggested: similar.color,
             deltaE: similar.deltaE,
+            reason: "stock",
           });
           return; // Don't select yet, show recommendation modal
         }
@@ -78,7 +138,7 @@ export default function ColorPicker() {
 
       setCurrentColor(color);
     }
-  }, [selectingFor, selectingRemove, inStockSet, setCurrentColor]);
+  }, [selectingFor, selectingRemove, inStockSet, setCurrentColor, isUnbuyable]);
 
   const handleReplace = () => {
     if (replaceFrom && replaceTo) {
@@ -144,6 +204,19 @@ export default function ColorPicker() {
           <p className="text-slate-500">No color selected</p>
         )}
       </div>
+
+      {unbuyableUsed.length > 0 && (
+        <div className="px-4 py-3 border-b border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40">
+          <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+            {unbuyableUsed.length === 1 ? "1 colour cannot be kitted" : `${unbuyableUsed.length} colours cannot be kitted`}
+          </p>
+          <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+            DMC {unbuyableUsed.join(", ")} {unbuyableUsed.length === 1 ? "is" : "are"} stranded cotton
+            only — not made as Pearl Cotton Size 5. Replace {unbuyableUsed.length === 1 ? "it" : "them"} before
+            this design is printed.
+          </p>
+        </div>
+      )}
 
       {/* Search */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-700">
@@ -381,7 +454,9 @@ export default function ColorPicker() {
       {recommendation && (
         <div className="p-3 border-b border-slate-700 bg-amber-900/30 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-amber-400 uppercase tracking-wider font-medium">Out of Stock</span>
+            <span className="text-xs text-amber-400 uppercase tracking-wider font-medium">
+              {recommendation.reason === "unbuyable" ? "Cannot Be Kitted" : "Out of Stock"}
+            </span>
             <button
               onClick={() => setRecommendation(null)}
               className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white p-1"
@@ -393,7 +468,10 @@ export default function ColorPicker() {
           </div>
 
           <p className="text-xs text-slate-300">
-            <span className="font-medium text-white">DMC {recommendation.selected.dmcNumber}</span> is not in stock.
+            <span className="font-medium text-white">DMC {recommendation.selected.dmcNumber}</span>{" "}
+            {recommendation.reason === "unbuyable"
+              ? "is not made as Pearl Cotton Size 5 — it is stranded cotton only, so a kit cannot be packed with it."
+              : "is not in stock."}{" "}
             We found a similar color:
           </p>
 
@@ -406,7 +484,9 @@ export default function ColorPicker() {
                 style={{ backgroundColor: recommendation.selected.hex }}
               />
               <p className="text-xs text-slate-400 mt-1">DMC {recommendation.selected.dmcNumber}</p>
-              <p className="text-[10px] text-red-400">Out of stock</p>
+              <p className="text-[10px] text-red-400">
+                {recommendation.reason === "unbuyable" ? "Not sold in size 5" : "Out of stock"}
+              </p>
             </div>
 
             {/* Arrow */}
@@ -414,14 +494,25 @@ export default function ColorPicker() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
             </svg>
 
-            {/* Suggested (in stock) */}
+            {/* Suggested. For the unbuyable case the suggestion is chosen for
+                being BUYABLE, which does not make it stocked — inventory
+                covers about 77 of 480 colours — so the caption is read off
+                the shelf rather than asserted. */}
             <div className="flex-1 text-center">
               <div
-                className="w-12 h-12 rounded-lg border-2 border-green-500/50 mx-auto"
+                className={`w-12 h-12 rounded-lg border-2 mx-auto ${
+                  inStockSet.has(recommendation.suggested.dmcNumber)
+                    ? "border-green-500/50"
+                    : "border-slate-500/50"
+                }`}
                 style={{ backgroundColor: recommendation.suggested.hex }}
               />
               <p className="text-xs text-white mt-1">DMC {recommendation.suggested.dmcNumber}</p>
-              <p className="text-[10px] text-green-400">In stock</p>
+              {inStockSet.has(recommendation.suggested.dmcNumber) ? (
+                <p className="text-[10px] text-green-400">In stock</p>
+              ) : inStockSet.size > 0 ? (
+                <p className="text-[10px] text-slate-400">Can be ordered</p>
+              ) : null}
             </div>
           </div>
 
@@ -431,6 +522,15 @@ export default function ColorPicker() {
               {getSimilarityDescription(recommendation.deltaE)}
             </span>
           </div>
+
+          {recommendation.reason === "unbuyable" && (
+            // On the panel, not in a title: a tooltip is invisible on the
+            // touch devices this editor is used on.
+            <p className="text-[10px] text-amber-400 text-center">
+              Out of stock is temporary; this is not. Using it anyway leaves a colour the kit cannot
+              be packed with.
+            </p>
+          )}
 
           {/* Action buttons */}
           <div className="flex gap-2">
@@ -443,6 +543,11 @@ export default function ColorPicker() {
             <button
               onClick={handleUseOriginal}
               className="flex-1 py-2 px-3 rounded-lg text-sm bg-slate-600 text-white hover:bg-slate-500"
+              title={
+                isUnbuyable(recommendation.selected.dmcNumber)
+                  ? "Out of stock is temporary; this is not. The design will carry a colour that cannot be kitted."
+                  : undefined
+              }
             >
               Use Anyway
             </button>
@@ -469,6 +574,7 @@ export default function ColorPicker() {
               selectingFor={selectingFor}
               isInStock={inStockSet.has(color.dmcNumber)}
               hasInventoryData={inStockSet.size > 0}
+              unbuyable={isUnbuyable(color.dmcNumber)}
               onClick={() => handleColorClick(color)}
             />
           ))}
