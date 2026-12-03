@@ -1,18 +1,43 @@
-// Text to pixel grid rendering for needlepoint designs
+// Text to pixel grid rendering for needlepoint designs.
+//
+// WHY THIS RENDERS THE WHOLE STRING AT ONCE
+//
+// It used to render each character on its own canvas and then stack the
+// results, which broke letterforms in two compounding ways:
+//
+//  1. Every glyph was scaled so that ITS OWN bounding box equalled
+//     `heightInStitches`. A lowercase "e" was therefore blown up to the same
+//     height as a capital "H", and a full stop became a square the height of
+//     the line. "Hello" came out as five letters of identical height.
+//  2. Each glyph was then trimmed (discarding where it sat relative to the
+//     baseline) and re-centred vertically in the line. So even had the scaling
+//     been right, the "e" would float in the middle of the line and the tail
+//     of a "y" would ride up instead of hanging below.
+//
+// Together those are why text "did not look like the letters it was supposed
+// to be". Both are structural: no threshold tweak fixes a glyph that is the
+// wrong size and in the wrong place.
+//
+// Now: one font size for the whole string (derived from cap height, so it is
+// the same whatever letters are typed), one shared baseline, one rasterisation
+// pass. Letters sit on the baseline, x-height letters are short, descenders
+// hang, and the shapes are whatever the font actually says they are.
 
 export interface TextRenderOptions {
   text: string;
   fontFamily: string;
+  /** Cap height — how tall a CAPITAL letter should be, in stitches. */
   heightInStitches: number;
   bold?: boolean;
   italic?: boolean;
-  letterSpacing?: number; // Extra pixels between characters (can be negative)
+  /** Extra stitches between characters, as tenths of the cap height. */
+  letterSpacing?: number;
 }
 
 export interface BorderOptions {
   enabled: boolean;
-  width: number; // Border thickness in stitches
-  padding: number; // Space between text and border
+  width: number;
+  padding: number;
 }
 
 export interface RenderedText {
@@ -35,346 +60,357 @@ export const TEXT_FONTS = [
   { id: "stencil", name: "Stencil", family: "Stencil, fantasy", isCursive: false },
 ];
 
-// Letters that should be horizontally symmetric
-const SYMMETRIC_LETTERS = new Set([
-  'A', 'H', 'I', 'M', 'O', 'T', 'U', 'V', 'W', 'X', 'Y',
-  'i', 'l', 'o', 'v', 'w', 'x',
-  '0', '1', '8',
-]);
+/**
+ * Font size used for measurement before scaling. Large enough that cap-height
+ * metrics are precise to well under a stitch after scaling down.
+ */
+const MEASURE_SIZE = 400;
 
 /**
- * Enforces horizontal symmetry on a pixel grid
- * For each row, if one side has a filled pixel and the mirror position doesn't, fill both
+ * Alpha at which a cell counts as stitched, as a fraction of full opacity.
+ *
+ * Slightly under half: a stroke that lands exactly between two pixel centres
+ * splits its coverage, and at 0.5 both halves drop out and the stroke
+ * disappears. The previous code thresholded BRIGHTNESS against a white fill at
+ * 180/255, which is ~0.3 alpha — so loose that antialiased edges were kept and
+ * small text filled in solid.
  */
-function enforceSymmetry(pixels: (string | null)[][]): (string | null)[][] {
-  if (pixels.length === 0 || pixels[0].length === 0) {
-    return pixels;
-  }
+const INK_THRESHOLD = 0.45;
 
-  const height = pixels.length;
-  const width = pixels[0].length;
-  const result: (string | null)[][] = pixels.map(row => [...row]);
+/** Below this, rescue thin strokes rather than return a blank line. */
+const INK_RESCUE_THRESHOLD = 0.15;
 
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < Math.ceil(width / 2); x++) {
-      const mirrorX = width - 1 - x;
-      const leftPixel = result[y][x];
-      const rightPixel = result[y][mirrorX];
+const fontSpec = (size: number, family: string, bold: boolean, italic: boolean) =>
+  `${italic ? "italic " : ""}${bold ? "bold " : ""}${size}px ${family}`;
 
-      // If either side has a pixel, fill both sides
-      if (leftPixel !== null || rightPixel !== null) {
-        const fillColor = leftPixel || rightPixel;
-        result[y][x] = fillColor;
-        result[y][mirrorX] = fillColor;
-      }
-    }
-  }
-
-  return result;
-}
-
-/**
- * Renders a single character to a pixel grid
- */
-function renderSingleChar(
-  char: string,
-  fontFamily: string,
-  heightInStitches: number,
-  bold: boolean,
-  italic: boolean,
-  dmcNumber: string
-): RenderedText {
-  if (char === ' ') {
-    // Return empty space with approximate width
-    const spaceWidth = Math.max(2, Math.floor(heightInStitches / 3));
-    const pixels: (string | null)[][] = [];
-    for (let y = 0; y < heightInStitches; y++) {
-      pixels[y] = new Array(spaceWidth).fill(null);
-    }
-    return { pixels, width: spaceWidth, height: heightInStitches };
-  }
-
+function newContext(width: number, height: number): CanvasRenderingContext2D | null {
+  if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-
-  if (!ctx) {
-    return { pixels: [], width: 0, height: 0 };
-  }
-
-  // Use a larger base size for better quality rendering
-  const fontStyle = `${italic ? "italic " : ""}${bold ? "bold " : ""}`;
-  const baseSize = 300;
-  ctx.font = `${fontStyle}${baseSize}px ${fontFamily}`;
-
-  const metrics = ctx.measureText(char);
-  const charWidth = metrics.width;
-  // Use actualBoundingBox metrics for accurate sizing
-  const ascent = metrics.actualBoundingBoxAscent || baseSize * 0.8;
-  const descent = metrics.actualBoundingBoxDescent || baseSize * 0.2;
-  const textHeight = ascent + descent;
-
-  if (textHeight === 0 || charWidth === 0) {
-    return { pixels: [], width: 0, height: 0 };
-  }
-
-  // Scale based on desired height
-  const scale = heightInStitches / textHeight;
-
-  // Add generous buffers to prevent any clipping
-  const widthBuffer = Math.max(8, Math.ceil(charWidth * scale * 0.3));
-  const heightBuffer = Math.max(8, Math.ceil(heightInStitches * 0.5));
-
-  const finalWidth = Math.ceil(charWidth * scale) + widthBuffer;
-  const canvasHeight = heightInStitches + heightBuffer * 2;
-
-  canvas.width = finalWidth;
-  canvas.height = canvasHeight;
-
-  // Fill with white background
-  ctx.fillStyle = "white";
-  ctx.fillRect(0, 0, finalWidth, canvasHeight);
-
-  // Set up scaled font
-  const scaledFontSize = baseSize * scale;
-  ctx.font = `${fontStyle}${scaledFontSize}px ${fontFamily}`;
-  ctx.fillStyle = "black";
-
-  // Use alphabetic baseline for consistent positioning
-  ctx.textBaseline = "alphabetic";
-
-  // Get scaled metrics
-  const scaledMetrics = ctx.measureText(char);
-  const scaledAscent = scaledMetrics.actualBoundingBoxAscent || scaledFontSize * 0.8;
-  const scaledDescent = scaledMetrics.actualBoundingBoxDescent || scaledFontSize * 0.2;
-  const totalScaledHeight = scaledAscent + scaledDescent;
-
-  // Position text: center it vertically, baseline positioned correctly
-  const xPos = widthBuffer / 4;
-  const yPos = heightBuffer + scaledAscent + (heightInStitches - totalScaledHeight) / 2;
-
-  ctx.fillText(char, xPos, yPos);
-
-  const imageData = ctx.getImageData(0, 0, finalWidth, canvasHeight);
-  const pixels: (string | null)[][] = [];
-
-  for (let y = 0; y < canvasHeight; y++) {
-    pixels[y] = [];
-    for (let x = 0; x < finalWidth; x++) {
-      const i = (y * finalWidth + x) * 4;
-      const brightness = (imageData.data[i] + imageData.data[i + 1] + imageData.data[i + 2]) / 3;
-      // Use a slightly higher threshold for cleaner edges
-      pixels[y][x] = brightness < 180 ? dmcNumber : null;
-    }
-  }
-
-  return trimPixels(pixels);
+  canvas.width = Math.max(1, Math.ceil(width));
+  canvas.height = Math.max(1, Math.ceil(height));
+  return canvas.getContext("2d", { willReadFrequently: true });
 }
 
 /**
- * Renders text to a pixel grid suitable for needlepoint
- * @param options - Text rendering options
- * @param dmcNumber - The DMC color number to use for filled pixels (e.g., "310", "blanc")
+ * Cap height of a font at MEASURE_SIZE, in px.
+ *
+ * Measured from "H" rather than from the string being rendered, so the font
+ * size does not change depending on which letters someone types — "Hello",
+ * "hello" and "ooo" at the same setting all come out in the same size type.
+ */
+function capHeight(ctx: CanvasRenderingContext2D, family: string, bold: boolean, italic: boolean): number {
+  ctx.font = fontSpec(MEASURE_SIZE, family, bold, italic);
+  const m = ctx.measureText("H");
+  const ascent = m.actualBoundingBoxAscent;
+  // Fonts that report nothing useful (some fallbacks) get the usual ~0.72em.
+  return ascent && ascent > 0 ? ascent : MEASURE_SIZE * 0.72;
+}
+
+/** Can this context space letters natively? Chrome/Safari yes, older no. */
+function supportsLetterSpacing(ctx: CanvasRenderingContext2D): boolean {
+  return "letterSpacing" in ctx;
+}
+
+interface LineLayout {
+  text: string;
+  width: number;
+}
+
+export interface TextBlockLayout {
+  /** px font size used for EVERY glyph on EVERY line. */
+  fontSize: number;
+  /** Extra px inserted between characters. */
+  spacingPx: number;
+  /** Distance between consecutive baselines, px. */
+  lineHeight: number;
+  padX: number;
+  padY: number;
+  /** y of each line's baseline, in canvas px. */
+  baselines: number[];
+}
+
+/**
+ * The geometry of a text block, with no canvas involved.
+ *
+ * Split out so the thing that was actually broken can be tested: the font size
+ * depends ONLY on the requested cap height and the font's own cap height, never
+ * on which characters were typed. That is what stops "Hello" rendering as five
+ * letters of identical height, and it is checked in text-renderer.test.ts.
+ *
+ * @param cap the font's cap height at MEASURE_SIZE, in px
+ */
+export function textBlockLayout(
+  heightInStitches: number,
+  cap: number,
+  lineCount: number,
+  letterSpacing = 0,
+): TextBlockLayout {
+  const scale = heightInStitches / cap;
+  const fontSize = MEASURE_SIZE * scale;
+  // letterSpacing is in tenths of the cap height, matching the old scale so
+  // existing saved values keep roughly their previous effect.
+  const spacingPx = (letterSpacing * heightInStitches) / 10;
+  // Line box: cap height plus room for ascenders above and descenders below.
+  const lineHeight = heightInStitches * 1.45;
+  const padX = Math.ceil(Math.max(4, heightInStitches * 0.5));
+  const padY = Math.ceil(Math.max(4, heightInStitches * 0.6));
+
+  const baselines: number[] = [];
+  for (let i = 0; i < Math.max(0, lineCount); i++) {
+    // Baseline sits one cap height below the top of each line box.
+    baselines.push(padY + i * lineHeight + heightInStitches);
+  }
+
+  return { fontSize, spacingPx, lineHeight, padX, padY, baselines };
+}
+
+/**
+ * Renders text to a pixel grid suitable for needlepoint.
+ *
+ * `heightInStitches` is the CAP height. A string with descenders ("gy") comes
+ * back taller than that, and a string of only x-height letters comes back
+ * shorter — which is what correct type does. The result is trimmed to its ink,
+ * so `height` is the real stitched extent.
+ *
+ * @param dmcNumber DMC colour number for filled pixels (e.g. "310", "blanc")
  */
 export function renderTextToPixels(
   options: TextRenderOptions,
-  dmcNumber: string
+  dmcNumber: string,
 ): RenderedText {
-  const { text, fontFamily, heightInStitches, bold = false, italic = false, letterSpacing = 0 } = options;
+  const {
+    text,
+    fontFamily,
+    heightInStitches,
+    bold = false,
+    italic = false,
+    letterSpacing = 0,
+  } = options;
 
-  if (!text.trim()) {
+  if (!text.trim() || heightInStitches <= 0) {
     return { pixels: [], width: 0, height: 0 };
   }
 
-  // Check if this is a cursive font (skip symmetry for cursive)
-  const fontConfig = TEXT_FONTS.find(f => f.family === fontFamily);
-  const isCursive = fontConfig?.isCursive ?? false;
+  const measureCtx = newContext(8, 8);
+  if (!measureCtx) return { pixels: [], width: 0, height: 0 };
 
-  // Render each character separately
-  const charResults: RenderedText[] = [];
-
-  for (const char of text) {
-    let charResult = renderSingleChar(char, fontFamily, heightInStitches, bold, italic, dmcNumber);
-
-    // Apply symmetry to symmetric letters (unless cursive font)
-    if (!isCursive && SYMMETRIC_LETTERS.has(char) && charResult.pixels.length > 0) {
-      charResult = {
-        ...charResult,
-        pixels: enforceSymmetry(charResult.pixels),
-      };
-    }
-
-    charResults.push(charResult);
-  }
-
-  // Calculate total width with spacing
-  const spacing = Math.round(letterSpacing * heightInStitches / 10);
-  let totalWidth = 0;
-  for (let i = 0; i < charResults.length; i++) {
-    totalWidth += charResults[i].width;
-    if (i < charResults.length - 1) {
-      totalWidth += spacing;
-    }
-  }
-
-  if (totalWidth === 0) {
+  const cap = capHeight(measureCtx, fontFamily, bold, italic);
+  const lines = text.split("\n");
+  // One scale for the whole string. This is the fix for letters coming out
+  // all the same height: nothing here depends on the individual glyph.
+  const { fontSize, spacingPx, lineHeight, padX, padY, baselines } = textBlockLayout(
+    heightInStitches,
+    cap,
+    lines.length,
+    letterSpacing,
+  );
+  if (!Number.isFinite(fontSize) || fontSize <= 0) {
     return { pixels: [], width: 0, height: 0 };
   }
 
-  // Find the maximum height among all characters
-  const maxHeight = Math.max(...charResults.map(r => r.height), 1);
-
-  // Combine all characters into final grid
-  const finalPixels: (string | null)[][] = [];
-  for (let y = 0; y < maxHeight; y++) {
-    finalPixels[y] = new Array(totalWidth).fill(null);
+  const ctx = measureCtx;
+  ctx.font = fontSpec(fontSize, fontFamily, bold, italic);
+  const native = spacingPx !== 0 && supportsLetterSpacing(ctx);
+  if (native) {
+    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${spacingPx}px`;
   }
 
-  let xOffset = 0;
-  for (let i = 0; i < charResults.length; i++) {
-    const charResult = charResults[i];
-    // Center character vertically
-    const yOffset = Math.floor((maxHeight - charResult.height) / 2);
+  const layouts: LineLayout[] = lines.map((line) => ({
+    text: line,
+    width: measureLineWidth(ctx, line, spacingPx, native),
+  }));
 
-    for (let y = 0; y < charResult.height; y++) {
-      for (let x = 0; x < charResult.width; x++) {
-        const pixel = charResult.pixels[y]?.[x];
-        if (pixel !== null && yOffset + y < maxHeight) {
-          finalPixels[yOffset + y][xOffset + x] = pixel;
-        }
-      }
-    }
+  const maxWidth = Math.max(...layouts.map((l) => l.width), 1);
 
-    xOffset += charResult.width;
-    if (i < charResults.length - 1) {
-      xOffset += spacing;
-    }
+  const canvasWidth = Math.ceil(maxWidth) + padX * 2;
+  const canvasHeight = Math.ceil(lineHeight * lines.length) + padY * 2;
+
+  const draw = newContext(canvasWidth, canvasHeight);
+  if (!draw) return { pixels: [], width: 0, height: 0 };
+
+  draw.font = fontSpec(fontSize, fontFamily, bold, italic);
+  if (native) {
+    (draw as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${spacingPx}px`;
   }
+  draw.textBaseline = "alphabetic";
+  draw.textAlign = "left";
+  // Transparent background and solid ink, so coverage is read straight off the
+  // alpha channel instead of inferred from brightness over a white fill.
+  draw.fillStyle = "#000000";
 
-  // Trim empty rows and columns
-  return trimPixels(finalPixels);
+  layouts.forEach((layout, i) => {
+    const baseline = baselines[i];
+    // Centre each line horizontally within the block.
+    const x = padX + (maxWidth - layout.width) / 2;
+    if (native || spacingPx === 0) {
+      draw.fillText(layout.text, x, baseline);
+    } else {
+      drawSpacedLine(draw, layout.text, x, baseline, spacingPx);
+    }
+  });
+
+  return trimPixels(toPixels(draw, canvasWidth, canvasHeight, dmcNumber));
+}
+
+function measureLineWidth(
+  ctx: CanvasRenderingContext2D,
+  line: string,
+  spacingPx: number,
+  native: boolean,
+): number {
+  if (line === "") return 0;
+  if (native || spacingPx === 0) return ctx.measureText(line).width;
+  // Manual fallback: sum advances and add the gaps we will insert ourselves.
+  const chars = [...line];
+  let total = 0;
+  for (const ch of chars) total += ctx.measureText(ch).width;
+  return total + spacingPx * Math.max(0, chars.length - 1);
 }
 
 /**
- * Removes empty rows and columns from edges of pixel grid
+ * Draw a line one character at a time at a SHARED baseline and font size.
+ *
+ * Only used where the browser cannot space letters itself. Kerning pairs are
+ * lost, which at needlepoint resolutions is well under a stitch — unlike the
+ * old per-character path, this changes nothing about each glyph's size or
+ * vertical position.
  */
-function trimPixels(pixels: (string | null)[][]): RenderedText {
-  if (pixels.length === 0) {
-    return { pixels: [], width: 0, height: 0 };
+function drawSpacedLine(
+  ctx: CanvasRenderingContext2D,
+  line: string,
+  startX: number,
+  baseline: number,
+  spacingPx: number,
+): void {
+  let x = startX;
+  for (const ch of [...line]) {
+    ctx.fillText(ch, x, baseline);
+    x += ctx.measureText(ch).width + spacingPx;
   }
+}
+
+/**
+ * Read the canvas alpha channel into a DMC grid.
+ *
+ * If the strict threshold yields nothing — thin strokes at a small cap height
+ * — it falls back to a looser one rather than returning an empty grid, because
+ * faint text is recoverable and no text at all is not.
+ */
+function toPixels(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  dmcNumber: string,
+): (string | null)[][] {
+  const data = ctx.getImageData(0, 0, width, height).data;
+
+  const atThreshold = (t: number) => {
+    const cut = t * 255;
+    const grid: (string | null)[][] = [];
+    let any = false;
+    for (let y = 0; y < height; y++) {
+      const row: (string | null)[] = new Array(width).fill(null);
+      for (let x = 0; x < width; x++) {
+        if (data[(y * width + x) * 4 + 3] >= cut) {
+          row[x] = dmcNumber;
+          any = true;
+        }
+      }
+      grid.push(row);
+    }
+    return { grid, any };
+  };
+
+  const strict = atThreshold(INK_THRESHOLD);
+  if (strict.any) return strict.grid;
+  return atThreshold(INK_RESCUE_THRESHOLD).grid;
+}
+
+/** Removes empty rows and columns from the edges of a pixel grid. */
+function trimPixels(pixels: (string | null)[][]): RenderedText {
+  if (pixels.length === 0) return { pixels: [], width: 0, height: 0 };
 
   let minX = Infinity, maxX = -1, minY = Infinity, maxY = -1;
-
-  // Find bounds of non-null pixels
   for (let y = 0; y < pixels.length; y++) {
     for (let x = 0; x < pixels[y].length; x++) {
       if (pixels[y][x] !== null) {
-        minX = Math.min(minX, x);
-        maxX = Math.max(maxX, x);
-        minY = Math.min(minY, y);
-        maxY = Math.max(maxY, y);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
       }
     }
   }
+  if (maxX === -1) return { pixels: [], width: 0, height: 0 };
 
-  // If no pixels found, return empty
-  if (maxX === -1) {
-    return { pixels: [], width: 0, height: 0 };
-  }
-
-  // Extract trimmed region
   const trimmed: (string | null)[][] = [];
-  for (let y = minY; y <= maxY; y++) {
-    trimmed.push(pixels[y].slice(minX, maxX + 1));
-  }
+  for (let y = minY; y <= maxY; y++) trimmed.push(pixels[y].slice(minX, maxX + 1));
 
-  return {
-    pixels: trimmed,
-    width: maxX - minX + 1,
-    height: maxY - minY + 1,
-  };
+  return { pixels: trimmed, width: maxX - minX + 1, height: maxY - minY + 1 };
 }
 
 /**
- * Adds a border around rendered text
- * @param rendered - The rendered text to add border to
- * @param borderOptions - Border configuration
- * @param dmcNumber - The DMC color number for the border (e.g., "310", "blanc")
- * @param borderDmcNumber - Optional different DMC color for border (defaults to same as text)
+ * Adds a border around rendered text.
+ *
+ * @param borderDmcNumber Optional different colour for the border
  */
 export function addBorder(
   rendered: RenderedText,
   borderOptions: BorderOptions,
   dmcNumber: string,
-  borderDmcNumber?: string
+  borderDmcNumber?: string,
 ): RenderedText {
-  if (!borderOptions.enabled || rendered.width === 0) {
-    return rendered;
-  }
+  if (!borderOptions.enabled || rendered.width === 0) return rendered;
 
   const { width: borderWidth, padding } = borderOptions;
   const effectiveBorderColor = borderDmcNumber || dmcNumber;
 
-  // Calculate new dimensions
   const totalPadding = padding + borderWidth;
   const newWidth = rendered.width + totalPadding * 2;
   const newHeight = rendered.height + totalPadding * 2;
 
-  // Create new pixel array
   const pixels: (string | null)[][] = [];
-
   for (let y = 0; y < newHeight; y++) {
-    pixels[y] = [];
+    const row: (string | null)[] = [];
     for (let x = 0; x < newWidth; x++) {
-      // Check if this is a border pixel
-      const isTopBorder = y < borderWidth;
-      const isBottomBorder = y >= newHeight - borderWidth;
-      const isLeftBorder = x < borderWidth;
-      const isRightBorder = x >= newWidth - borderWidth;
+      const onBorder =
+        y < borderWidth ||
+        y >= newHeight - borderWidth ||
+        x < borderWidth ||
+        x >= newWidth - borderWidth;
 
-      if (isTopBorder || isBottomBorder || isLeftBorder || isRightBorder) {
-        pixels[y][x] = effectiveBorderColor;
-      } else {
-        // Map to original pixel position
-        const origX = x - totalPadding;
-        const origY = y - totalPadding;
-
-        if (
-          origX >= 0 &&
-          origX < rendered.width &&
-          origY >= 0 &&
-          origY < rendered.height
-        ) {
-          pixels[y][x] = rendered.pixels[origY][origX];
-        } else {
-          pixels[y][x] = null;
-        }
+      if (onBorder) {
+        row.push(effectiveBorderColor);
+        continue;
       }
+      const origX = x - totalPadding;
+      const origY = y - totalPadding;
+      const inside =
+        origX >= 0 && origX < rendered.width && origY >= 0 && origY < rendered.height;
+      row.push(inside ? rendered.pixels[origY][origX] : null);
     }
+    pixels.push(row);
   }
 
   return { pixels, width: newWidth, height: newHeight };
 }
 
-/**
- * Creates a simple preview canvas element from pixels
- */
+/** Creates a simple preview canvas element from pixels. */
 export function createPreviewCanvas(
   rendered: RenderedText,
   cellSize: number = 4,
-  bgColor: string = "#1e293b"
+  bgColor: string = "#1e293b",
 ): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
-  canvas.width = rendered.width * cellSize;
-  canvas.height = rendered.height * cellSize;
+  canvas.width = Math.max(1, rendered.width * cellSize);
+  canvas.height = Math.max(1, rendered.height * cellSize);
 
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  // Fill background
   ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Draw pixels
   for (let y = 0; y < rendered.height; y++) {
     for (let x = 0; x < rendered.width; x++) {
       const color = rendered.pixels[y]?.[x];
