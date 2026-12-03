@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useEditorStore } from "@/lib/store";
-import { DmcColor, getDmcColorByNumber, DMC_PEARL_COTTON } from "@/lib/dmc-pearl-cotton";
+import { DmcColor, DMC_PEARL_COTTON } from "@/lib/dmc-pearl-cotton";
 import {
   SHAPES,
   Shape,
-  scaleShape,
+  ShapeFill,
+  renderShape,
   shapeToGrid,
+  defaultShapeSize,
   getShapeAspectRatio,
 } from "@/lib/shapes";
 
@@ -17,22 +19,43 @@ interface AddShapeDialogProps {
     pixels: (string | null)[][],
     width: number,
     height: number,
-    basePixels?: boolean[][],
-    dmcNumber?: string
+    // The shape ITSELF, not a bitmap of it: resizing re-rasterises from the
+    // geometry, so a shape scaled up on the canvas is as smooth as one added
+    // at that size.
+    shapeId?: string,
+    dmcNumber?: string,
+    fill?: ShapeFill
   ) => void;
 }
 
 export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogProps) {
-  const { currentColor, setCurrentColor } = useEditorStore();
+  const { currentColor, setCurrentColor, gridWidth, gridHeight } = useEditorStore();
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+
+  // The size that drives the aspect-locked slider: the long side for a wide
+  // shape, the height for a tall one, matching how displayWidth/Height derive.
+  const sliderSizeFor = useCallback(
+    (shape: Shape) => {
+      const { width, height } = defaultShapeSize(shape, gridWidth, gridHeight);
+      return shape.aspect >= 1 ? width : height;
+    },
+    [gridWidth, gridHeight]
+  );
 
   // Shape settings
   const [selectedShape, setSelectedShape] = useState<Shape>(SHAPES[0]);
-  const [size, setSize] = useState(20); // Size in stitches (width or height depending on aspect ratio)
+  // Scaled to the canvas, not a flat 20 stitches. A shape used to arrive as a
+  // stamp in the corner of a 112x112 design and have to be scaled up by hand.
+  const [size, setSize] = useState(() => sliderSizeFor(SHAPES[0]));
   const [keepAspectRatio, setKeepAspectRatio] = useState(true);
-  const [customWidth, setCustomWidth] = useState(20);
-  const [customHeight, setCustomHeight] = useState(20);
+  const [customWidth, setCustomWidth] = useState(() => sliderSizeFor(SHAPES[0]));
+  const [customHeight, setCustomHeight] = useState(() => sliderSizeFor(SHAPES[0]));
   const [filled, setFilled] = useState(true);
+  const shapeFill: ShapeFill = filled ? "filled" : "outline";
+
+  // The slider spans the whole canvas: a border or frame shape is meant to run
+  // right to the edge.
+  const maxSize = Math.max(10, gridWidth, gridHeight);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [colorSearch, setColorSearch] = useState("");
 
@@ -51,14 +74,31 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
       ).slice(0, 50)
     : DMC_PEARL_COTTON.slice(0, 50);
 
-  // Calculate dimensions based on size and aspect ratio
+  // Calculate dimensions based on size and aspect ratio.
+  //
+  // The aspect-locked slider drives ONE number and derives the other axis, so
+  // on a non-square canvas it can run off the end: a square shape at the full
+  // 100 of a 100 x 60 grid asks for 100 x 100, and the 40 rows past the bottom
+  // are simply dropped when it lands. Scale the pair down until both fit —
+  // keeping the ratio, because the point of the lock is the ratio.
   const aspectRatio = getShapeAspectRatio(selectedShape);
+  const lockedSize = useMemo(() => {
+    const w = aspectRatio >= 1 ? size : Math.round(size * aspectRatio);
+    const h = aspectRatio >= 1 ? Math.round(size / aspectRatio) : size;
+    const scale = Math.min(1, gridWidth / Math.max(1, w), gridHeight / Math.max(1, h));
+    if (scale >= 1) return { width: Math.max(1, w), height: Math.max(1, h) };
+    return {
+      width: Math.max(1, Math.floor(w * scale)),
+      height: Math.max(1, Math.floor(h * scale)),
+    };
+  }, [aspectRatio, size, gridWidth, gridHeight]);
+
   const displayWidth = keepAspectRatio
-    ? (aspectRatio >= 1 ? size : Math.round(size * aspectRatio))
-    : customWidth;
+    ? lockedSize.width
+    : Math.max(1, Math.min(customWidth, gridWidth));
   const displayHeight = keepAspectRatio
-    ? (aspectRatio >= 1 ? Math.round(size / aspectRatio) : size)
-    : customHeight;
+    ? lockedSize.height
+    : Math.max(1, Math.min(customHeight, gridHeight));
 
   // Update custom dimensions when shape changes
   useEffect(() => {
@@ -76,11 +116,13 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Scale shape to current size
-    const scaledPixels = scaleShape(
-      selectedShape.basePixels,
+    // Rasterise the shape AT the requested size rather than stretching a
+    // small bitmap, so the preview is exactly what lands on the canvas.
+    const scaledPixels = renderShape(
+      selectedShape,
       displayWidth,
-      displayHeight
+      displayHeight,
+      shapeFill
     );
 
     // Calculate cell size to fit in preview
@@ -136,18 +178,20 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
       ctx.lineTo(offsetX + totalWidth, offsetY + y * cellSize);
       ctx.stroke();
     }
-  }, [selectedShape, displayWidth, displayHeight, fillColor]);
+  }, [selectedShape, displayWidth, displayHeight, fillColor, shapeFill]);
 
   const handleAdd = useCallback(() => {
-    const scaledPixels = scaleShape(
-      selectedShape.basePixels,
+    const scaledPixels = renderShape(
+      selectedShape,
       displayWidth,
-      displayHeight
+      displayHeight,
+      shapeFill
     );
     const grid = shapeToGrid(scaledPixels, dmcNumber);
-    // Pass basePixels and dmcNumber for resize capability during placement
-    onAddShape(grid, displayWidth, displayHeight, selectedShape.basePixels, dmcNumber);
-  }, [selectedShape, displayWidth, displayHeight, dmcNumber, onAddShape]);
+    // Pass the shape id (not a bitmap) so resizing during placement re-renders
+    // the geometry instead of nearest-neighbour-stretching this raster.
+    onAddShape(grid, displayWidth, displayHeight, selectedShape.id, dmcNumber, shapeFill);
+  }, [selectedShape, displayWidth, displayHeight, dmcNumber, shapeFill, onAddShape]);
 
   // Group shapes by category
   const categories = [...new Set(SHAPES.map(s => s.category))];
@@ -206,6 +250,21 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
               />
               <span className="text-slate-600 dark:text-slate-300 text-sm">Keep aspect ratio</span>
             </label>
+            <div className="ml-auto flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
+              {(["filled", "outline"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  onClick={() => setFilled(mode === "filled")}
+                  className={`px-3 py-1 text-xs capitalize ${
+                    shapeFill === mode
+                      ? "bg-rose-900 text-white"
+                      : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
           </div>
 
           {keepAspectRatio ? (
@@ -216,7 +275,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
               <input
                 type="range"
                 min="5"
-                max="100"
+                max={maxSize}
                 value={size}
                 onChange={(e) => setSize(Number(e.target.value))}
                 className="w-full"
@@ -224,8 +283,14 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
               <div className="flex justify-between text-xs text-slate-500 mt-1">
                 <span>5</span>
                 <span className="text-rose-400">{size}</span>
-                <span>100</span>
+                <span>{maxSize}</span>
               </div>
+              <button
+                onClick={() => setSize(sliderSizeFor(selectedShape))}
+                className="mt-2 text-xs text-rose-500 hover:text-rose-400 underline"
+              >
+                Fit to canvas ({gridWidth} × {gridHeight})
+              </button>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
@@ -234,7 +299,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
                 <input
                   type="number"
                   min="3"
-                  max="200"
+                  max={gridWidth}
                   value={customWidth}
                   onChange={(e) => setCustomWidth(Number(e.target.value))}
                   className="w-full px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-800"
@@ -245,7 +310,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
                 <input
                   type="number"
                   min="3"
-                  max="200"
+                  max={gridHeight}
                   value={customHeight}
                   onChange={(e) => setCustomHeight(Number(e.target.value))}
                   className="w-full px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-800"
@@ -368,9 +433,12 @@ function ShapeMiniPreview({ shape }: { shape: Shape }) {
     canvas.width = size;
     canvas.height = size;
 
-    // Scale to fit
-    const srcHeight = shape.basePixels.length;
-    const srcWidth = shape.basePixels[0]?.length || 1;
+    // Rasterise the real geometry at thumbnail resolution. 16 cells is enough
+    // to tell a star from a flower and small enough to stay crisp.
+    const srcWidth = shape.aspect >= 1 ? 16 : Math.max(4, Math.round(16 * shape.aspect));
+    const srcHeight = shape.aspect >= 1 ? Math.max(4, Math.round(16 / shape.aspect)) : 16;
+    const pixels = renderShape(shape, srcWidth, srcHeight);
+
     const scale = Math.min(size / srcWidth, size / srcHeight) * 0.9;
     const drawWidth = srcWidth * scale;
     const drawHeight = srcHeight * scale;
@@ -387,7 +455,7 @@ function ShapeMiniPreview({ shape }: { shape: Shape }) {
 
     for (let y = 0; y < srcHeight; y++) {
       for (let x = 0; x < srcWidth; x++) {
-        if (shape.basePixels[y]?.[x]) {
+        if (pixels[y]?.[x]) {
           ctx.fillRect(
             offsetX + x * cellW,
             offsetY + y * cellH,

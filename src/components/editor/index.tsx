@@ -72,9 +72,13 @@ export default function Editor({ designId, initialData }: EditorProps) {
     pixels: (string | null)[][];
     width: number;
     height: number;
-    // For resizable shapes
+    // For resizable shapes. The shape is held by ID, not as a bitmap: resizing
+    // re-rasterises the geometry at the new size, so scaling up stays smooth.
     isShape?: boolean;
-    basePixels?: boolean[][];
+    shapeId?: string;
+    shapeFill?: "filled" | "outline";
+    baseWidth?: number;
+    baseHeight?: number;
     dmcNumber?: string;
     scale?: number;
     // Position when shape has been placed but not committed
@@ -211,15 +215,21 @@ export default function Editor({ designId, initialData }: EditorProps) {
     pixels: (string | null)[][],
     width: number,
     height: number,
-    basePixels?: boolean[][],
-    dmcNumber?: string
+    shapeId?: string,
+    dmcNumber?: string,
+    fill?: "filled" | "outline"
   ) => {
     setPendingText({
       pixels,
       width,
       height,
-      isShape: !!basePixels,
-      basePixels,
+      isShape: !!shapeId,
+      shapeId,
+      shapeFill: fill ?? "filled",
+      // Scale is relative to the size it was added at, so 1.0 is always what
+      // the dialog previewed.
+      baseWidth: width,
+      baseHeight: height,
       dmcNumber,
       scale: 1,
     });
@@ -231,16 +241,25 @@ export default function Editor({ designId, initialData }: EditorProps) {
     if (!pendingText) return;
 
     // Handle shape resize
-    if (pendingText.isShape && pendingText.basePixels && pendingText.dmcNumber) {
+    if (pendingText.isShape && pendingText.shapeId && pendingText.dmcNumber) {
       const newScale = Math.max(0.25, Math.min(4, (pendingText.scale || 1) + delta));
-      const baseHeight = pendingText.basePixels.length;
-      const baseWidth = pendingText.basePixels[0]?.length || 0;
+      const baseWidth = pendingText.baseWidth || pendingText.width;
+      const baseHeight = pendingText.baseHeight || pendingText.height;
 
       const newWidth = Math.max(3, Math.round(baseWidth * newScale));
       const newHeight = Math.max(3, Math.round(baseHeight * newScale));
 
-      import("@/lib/shapes").then(({ scaleShape, shapeToGrid }) => {
-        const scaledPixels = scaleShape(pendingText.basePixels!, newWidth, newHeight);
+      import("@/lib/shapes").then(({ getShapeById, renderShape, shapeToGrid }) => {
+        const shape = getShapeById(pendingText.shapeId!);
+        if (!shape) return;
+        // Re-rendered from the geometry, not resampled from the current raster:
+        // scaling up a bitmap cannot add detail that was never there.
+        const scaledPixels = renderShape(
+          shape,
+          newWidth,
+          newHeight,
+          pendingText.shapeFill ?? "filled"
+        );
         const newPixels = shapeToGrid(scaledPixels, pendingText.dmcNumber!);
         setPendingText({
           ...pendingText,
