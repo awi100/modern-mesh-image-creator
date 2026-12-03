@@ -387,7 +387,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setBrushSize: (size) => set({ brushSize: Math.max(1, Math.min(10, size)) }),
 
-  setEraserSize: (size) => set({ eraserSize: size }),
+  // Clamped like setBrushSize. The toolbar only offers 1/3/7, but an
+  // unclamped eraser size is the literal form of "erases parts in bulk".
+  setEraserSize: (size) => set({ eraserSize: Math.max(1, Math.min(10, size)) }),
 
   fillArea: (x, y, color) => {
     const { layers, activeLayerIndex } = get();

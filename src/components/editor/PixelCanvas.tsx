@@ -5,6 +5,12 @@ import { useEditorStore } from "@/lib/store";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { SYMBOLS, hexLuminance } from "@/lib/symbols";
 import { isPointInSelection, getSelectionBounds } from "@/lib/color-utils";
+import { useToast } from "@/components/Toast";
+import {
+  armsPointerDrag,
+  shouldContinueDrag,
+  resolveFillColor,
+} from "@/lib/editor-tools";
 
 interface PixelCanvasProps {
   pendingText?: {
@@ -49,6 +55,7 @@ export default function PixelCanvas({
   onConfirmPlacement,
   onShowColors,
 }: PixelCanvasProps) {
+  const { showToast } = useToast();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   // Use refs for isDrawing and lastPos to avoid React state async update issues
@@ -507,8 +514,16 @@ export default function PixelCanvas({
       return;
     }
 
-    isDrawingRef.current = true;
-    lastPosRef.current = coords;
+    // Only drag tools arm the pointer-drag state. A click-once tool that left
+    // `isDrawing` set and an anchor behind is what let a later eraser movement
+    // erase a whole line with no button pressed — see src/lib/editor-tools.ts.
+    if (armsPointerDrag(currentTool)) {
+      isDrawingRef.current = true;
+      lastPosRef.current = coords;
+    } else {
+      isDrawingRef.current = false;
+      lastPosRef.current = null;
+    }
 
     if (currentTool === "pencil") {
       saveToHistory();
@@ -520,7 +535,14 @@ export default function PixelCanvas({
       saveToHistory();
       setBrushPixels(coords.x, coords.y, null, eraserSize);
     } else if (currentTool === "fill") {
-      fillArea(coords.x, coords.y, currentColor?.dmcNumber || null);
+      // Never infer "flood this region with nothing" from a missing colour.
+      const { color, allowed } = resolveFillColor(currentColor?.dmcNumber ?? null);
+      if (allowed) {
+        fillArea(coords.x, coords.y, color);
+      } else {
+        // Silently doing nothing on a button press reads as a broken tool.
+        showToast("Pick a colour before using the fill tool.", "error");
+      }
     } else if (currentTool === "eyedropper") {
       // Sample from the composite of all visible layers
       let sampledColor: string | null = null;
@@ -555,7 +577,7 @@ export default function PixelCanvas({
     } else if (currentTool === "magicWand") {
       selectByColor(coords.x, coords.y);
     }
-  }, [currentTool, currentColor, eraserSize, layers, saveToHistory, setPixel, setBrushPixels, fillArea, setCurrentColor, startSelection, selectByColor, selection, startMove, clearSelection, panX, panY]);
+  }, [currentTool, currentColor, eraserSize, layers, saveToHistory, setPixel, setBrushPixels, fillArea, setCurrentColor, startSelection, selectByColor, selection, startMove, clearSelection, panX, panY, showToast]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const coords = getMouseCoords(e);
@@ -716,7 +738,10 @@ export default function PixelCanvas({
 
   // Shared move logic for mouse and touch
   const handleDrawMove = useCallback((coords: { x: number; y: number }) => {
-    if (!isDrawingRef.current) return;
+    // Gated on the TOOL as well as the flag: the tool can change between
+    // pointer-down and pointer-move, and then the anchor belongs to a
+    // different tool than the one about to paint from it.
+    if (!shouldContinueDrag(currentTool, isDrawingRef.current)) return;
 
     const lastPos = lastPosRef.current;
 
@@ -1049,9 +1074,13 @@ export default function PixelCanvas({
   }, []);
 
   const handleMouseUp = useCallback((_e: React.MouseEvent<HTMLCanvasElement>) => {
+    // Every path out of here clears the drag state. Returning early with
+    // `isDrawing` still true is what left a stale anchor for the next tool to
+    // paint a line from.
     // Handle shape drag end
     if (shapeDragRef.current) {
       shapeDragRef.current = null;
+      handleDrawEnd();
       return;
     }
 
@@ -1059,12 +1088,14 @@ export default function PixelCanvas({
     if (moveRef.current) {
       commitMove();
       moveRef.current = null;
+      handleDrawEnd();
       return;
     }
 
     // Handle pan tool drag end
     if (dragRef.current) {
       dragRef.current = null;
+      handleDrawEnd();
       return;
     }
 
