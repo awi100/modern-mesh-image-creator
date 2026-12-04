@@ -41,7 +41,7 @@ const TOOLS: Tool[] = [
     href: "/inventory/reorder",
     group: "Ordering & planning",
     title: "Reorder",
-    description: "What canvases to reorder from the supplier, based on how fast each design is selling vs. lead time.",
+    description: "What canvases, kits and supplies to reorder, based on how fast each is selling vs. its supplier's lead time.",
     icon: icon("M13 10V3L4 14h7v7l9-11h-7z"),
     accent: "text-amber-300",
   },

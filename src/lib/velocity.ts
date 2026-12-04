@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { RETAIL } from "@/lib/order-kind";
 
@@ -51,6 +52,25 @@ export function retailDemandWhere(windowStart: Date) {
 
 /** The matching line-item filter: only rows an actual deduction processed. */
 export const PROCESSED_DESIGN_ITEMS = { designId: { not: null }, processed: true } as const;
+
+/**
+ * Design lines AND supply lines in one filter, for a caller that wants both off
+ * one pass over the orders. They are the same table keyed off two different
+ * columns, so a second query with an identical `where` would re-read the same
+ * orders just to look at the other column.
+ *
+ * Kit demand is NOT a third constant: a "+ kit" line is a design line with
+ * `needsKit` set, so a caller using this counts it off the row it already has.
+ * It does have to be counted off `needsKit` and not off the design count —
+ * sizing a kit order from canvas sales over-orders by the whole canvas-only
+ * share, about 28% of units (see the kit-order planner's attach rate).
+ */
+// Not `as const` like the two above: Prisma's `OR` wants a mutable array, and a
+// readonly tuple is rejected at the call site.
+export const PROCESSED_SALE_ITEMS: Prisma.ShopifyOrderItemWhereInput = {
+  processed: true,
+  OR: [{ designId: { not: null } }, { supplyId: { not: null } }],
+};
 
 export interface VelocityRow {
   /** Units sold in the window. */

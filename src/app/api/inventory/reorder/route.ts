@@ -2,32 +2,35 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAuthenticated } from "@/lib/session";
 import { meshCountWhere } from "@/lib/mesh-filter";
-import { retailDemandWhere, PROCESSED_DESIGN_ITEMS } from "@/lib/velocity";
+import { retailDemandWhere, PROCESSED_SALE_ITEMS } from "@/lib/velocity";
+import { KIT_GROUP_INCLUDE, kitStockOf } from "@/lib/kit-group";
+import {
+  analyse,
+  clampParam,
+  effectiveDays,
+  isRetiredSupply,
+  sortRows,
+  summarise,
+  DEFAULT_LEAD_WEEKS,
+  DEFAULT_SAFETY_WEEKS,
+  DEFAULT_TARGET_MONTHS,
+  MIN_DAYS_FOR_CONFIDENCE,
+  WEEKS_PER_MONTH,
+  WINDOW_DAYS,
+  type ReorderKind,
+  type ReorderParams,
+  type ReorderRow,
+} from "@/lib/reorder";
 
-// Smart canvas reorder analysis.
+// Smart reorder analysis for all three things we buy: canvases from the
+// printer, assembled kits from the kit supplier, and supplies.
 //
-// The decision is NOT "how many are left" — it's "will we run out before a new
-// order can arrive". We measure each design's recent sales rate (units/week
-// over a trailing window), divide the canvases on hand by that rate to get
-// weeks-of-supply, and compare against the supplier lead time. A slow seller
-// with few left can be fine (huge weeks-of-supply); a fast seller with plenty
-// left can still need ordering now (runs out during the lead time).
-
-const WINDOW_DAYS = 90; // trailing window for the sales-rate estimate
-const DEFAULT_LEAD_WEEKS = 6; // orders take ~4-6 weeks to arrive; default to the safe end
-// Weeks of cover we want left ON TOP of the lead time before we're comfortable.
-// Deliberately generous: being early on a reorder costs warehouse space, being
-// late costs a stockout on a design that was selling. Paired with the default
-// 8-week lead this flags anything inside ~18 weeks of supply. Overridable per
-// request so the horizon can be tightened without touching code.
-const DEFAULT_SAFETY_WEEKS = 10;
-const DEFAULT_TARGET_MONTHS = 6; // how long a reorder should last before ordering again
-const WEEKS_PER_MONTH = 4.345;
-// Below these we don't trust the rate enough to raise an urgent flag.
-const MIN_UNITS_FOR_CONFIDENCE = 4;
-const MIN_DAYS_FOR_CONFIDENCE = 21;
-
-type ReorderStatus = "reorder_now" | "reorder_soon" | "ok" | "no_sales";
+// The maths lives in lib/reorder.ts and is identical for all three. What
+// differs is only the two inputs — what we own and what sold — plus the lead
+// time, because they are three different suppliers.
+//
+// All three return in ONE response. The page tabs between them without
+// refetching, and the arithmetic runs over the same order rows either way.
 
 export async function GET(request: NextRequest) {
   if (!(await isAuthenticated())) {
@@ -36,153 +39,267 @@ export async function GET(request: NextRequest) {
 
   try {
     const url = new URL(request.url);
-    const leadWeeks = Math.min(16, Math.max(1, Number(url.searchParams.get("leadWeeks")) || DEFAULT_LEAD_WEEKS));
-    // How long a reorder should last before we have to order again (months).
-    const targetMonths = Math.min(24, Math.max(1, Number(url.searchParams.get("targetMonths")) || DEFAULT_TARGET_MONTHS));
+    const q = url.searchParams;
+    const safetyWeeks = clampParam(q.get("safetyWeeks"), DEFAULT_SAFETY_WEEKS, 0, 52);
+    const targetMonths = clampParam(q.get("targetMonths"), DEFAULT_TARGET_MONTHS, 1, 24);
     const targetCoverWeeks = Math.round(targetMonths * WEEKS_PER_MONTH);
-    const safetyWeeks = Math.min(52, Math.max(0, Number(url.searchParams.get("safetyWeeks")) || DEFAULT_SAFETY_WEEKS));
-    const meshWhere = meshCountWhere(url.searchParams.get("meshCount"));
+    // Lead time is per kind and each can be overridden independently, because
+    // "6 weeks" is right for the printer and badly wrong for the kit supplier.
+    const leadWeeks: Record<ReorderKind, number> = {
+      canvas: clampParam(q.get("canvasLeadWeeks"), DEFAULT_LEAD_WEEKS.canvas, 1, 52),
+      kit: clampParam(q.get("kitLeadWeeks"), DEFAULT_LEAD_WEEKS.kit, 1, 52),
+      supply: clampParam(q.get("supplyLeadWeeks"), DEFAULT_LEAD_WEEKS.supply, 1, 52),
+    };
+    const paramsFor = (kind: ReorderKind): ReorderParams => ({
+      leadWeeks: leadWeeks[kind],
+      safetyWeeks,
+      targetCoverWeeks,
+    });
+    // The mesh filter is about designs. Supplies have no mesh count, so it is
+    // applied to canvases and kits only rather than silently emptying that tab.
+    const meshWhere = meshCountWhere(q.get("meshCount"));
 
     const now = new Date();
     const windowStart = new Date(now.getTime() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
 
-    const designs = await prisma.design.findMany({
-      where: { deletedAt: null, archivedAt: null, notLiveAt: null, isDraft: false, printVersionOf: null, ...meshWhere },
-      select: {
-        id: true,
-        name: true,
-        previewImageUrl: true,
-        meshCount: true,
-        createdAt: true,
-        canvasPrinted: true,
-        marketCanvasPrinted: true,
-        canvasAndover: true,
-        totalSold: true,
-      },
-    });
-
-    // Units sold per design within the trailing window, from processed Shopify
-    // orders (same source the velocity job uses). Order date = when it sold.
-    const orders = await prisma.shopifyOrder.findMany({
-      // Shares the velocity job's population exactly, which is the point of
-      // the shared fragment: fulfilled RETAIL orders, windowed by the real
-      // order date (fallback to row createdAt for legacy rows) so a
-      // batch/backfill sync doesn't dump historical orders into the window.
-      // Without the fulfilledAt filter, processed items on draft/unfulfilled
-      // orders would inflate the reorder rate vs the velocity view; without
-      // the kind filter, a wholesale or donation order would size the reorder.
-      where: retailDemandWhere(windowStart),
-      select: {
-        createdAt: true,
-        items: {
-          where: PROCESSED_DESIGN_ITEMS,
-          select: { designId: true, quantity: true },
+    const [designs, supplies, orders] = await Promise.all([
+      prisma.design.findMany({
+        where: { deletedAt: null, archivedAt: null, notLiveAt: null, isDraft: false, printVersionOf: null, ...meshWhere },
+        select: {
+          id: true,
+          name: true,
+          previewImageUrl: true,
+          meshCount: true,
+          createdAt: true,
+          canvasPrinted: true,
+          marketCanvasPrinted: true,
+          canvasAndover: true,
+          totalSold: true,
+          kitsReady: true,
+          marketKitsReady: true,
+          kitsAndover: true,
+          kitGroupId: true,
+          ...KIT_GROUP_INCLUDE,
         },
-      },
-    });
+      }),
+      prisma.supply.findMany({
+        select: {
+          id: true,
+          name: true,
+          imageUrl: true,
+          createdAt: true,
+          quantity: true,
+          marketQuantity: true,
+          andoverQuantity: true,
+          dmcNumber: true,
+        },
+      }),
+      // Shares the velocity job's population exactly, which is the point of the
+      // shared fragment: fulfilled RETAIL orders, windowed by the real order
+      // date (fallback to row createdAt for legacy rows) so a batch/backfill
+      // sync doesn't dump historical orders into the window. Without the
+      // fulfilledAt filter, processed items on draft/unfulfilled orders would
+      // inflate the rate vs the velocity view; without the kind filter, a
+      // wholesale or donation order would size the reorder.
+      // One pass. Design lines and supply lines are the same table keyed off
+      // different columns, so a second query with an identical `where` would
+      // re-read the same orders to look at the other column.
+      prisma.shopifyOrder.findMany({
+        where: retailDemandWhere(windowStart),
+        select: {
+          items: {
+            where: PROCESSED_SALE_ITEMS,
+            select: { designId: true, supplyId: true, quantity: true, needsKit: true },
+          },
+        },
+      }),
+    ]);
 
-    const soldInWindow = new Map<string, number>();
+    // Units sold in the window, split three ways off one pass.
+    //
+    // A canvas-only sale and a "+ kit" sale are both one design unit, but only
+    // the second consumes a bag — so kit demand counts off `needsKit`. Sizing a
+    // kit order from canvas sales would over-order by the whole canvas-only
+    // share, about 28% of units (the kit-order planner's attach rate).
+    const canvasSold = new Map<string, number>();
+    const kitSold = new Map<string, number>();
+    const supplySold = new Map<string, number>();
     for (const order of orders) {
       for (const item of order.items) {
         if (item.designId) {
-          soldInWindow.set(item.designId, (soldInWindow.get(item.designId) || 0) + item.quantity);
+          canvasSold.set(item.designId, (canvasSold.get(item.designId) || 0) + item.quantity);
+          if (item.needsKit) kitSold.set(item.designId, (kitSold.get(item.designId) || 0) + item.quantity);
+        }
+        if (item.supplyId) {
+          supplySold.set(item.supplyId, (supplySold.get(item.supplyId) || 0) + item.quantity);
         }
       }
     }
 
-    const reorderPointWeeks = leadWeeks + safetyWeeks;
+    /* ---------------------------------------------------------------- canvas */
 
-    const rows = designs.map((d) => {
+    const canvasRows: ReorderRow[] = designs.map((d) => {
       // Deliberately includes Andover, unlike "on hand" elsewhere in the app
       // (stock-targets: on hand = Home + Market, Andover is NOT). For a REORDER
-      // the question is "do we own enough", and Andover stock is ours — ordering
-      // more from the printer because 303 canvases are sitting in bulk storage
-      // would be wrong. It is named `totalStock` rather than `onHand` so it
-      // can't be read as the Home+Market figure that the pickup and low-stock
-      // screens mean by that phrase; the per-location split is returned too.
-      const totalStock =
-        d.canvasPrinted + (d.marketCanvasPrinted || 0) + (d.canvasAndover || 0);
-      const onHand = totalStock;
-
-      // Rate over the window, but never divide by more days than the design has
-      // existed (so a 2-week-old design isn't averaged over 90 days).
-      const ageDays = Math.max(1, (now.getTime() - d.createdAt.getTime()) / (24 * 60 * 60 * 1000));
-      const effectiveDays = Math.min(WINDOW_DAYS, ageDays);
-      const units = soldInWindow.get(d.id) || 0;
-      const weeklyVelocity = units / (effectiveDays / 7);
-
-      const weeksOfSupply = weeklyVelocity > 0 ? onHand / weeklyVelocity : null; // null = effectively infinite
-      const stockoutAt =
-        weeksOfSupply !== null ? new Date(now.getTime() + weeksOfSupply * 7 * 24 * 60 * 60 * 1000) : null;
-
-      const lowConfidence = units < MIN_UNITS_FOR_CONFIDENCE || effectiveDays < MIN_DAYS_FOR_CONFIDENCE;
-
-      let status: ReorderStatus;
-      if (weeklyVelocity <= 0 || weeksOfSupply === null) {
-        status = "no_sales";
-      } else if (weeksOfSupply <= leadWeeks) {
-        status = "reorder_now";
-      } else if (weeksOfSupply <= reorderPointWeeks) {
-        status = "reorder_soon";
-      } else {
-        status = "ok";
-      }
-
-      // Order enough that, once it arrives (after the lead time), there's about
-      // `targetMonths` of stock left — so you don't have to reorder again for
-      // roughly that long. Covers sales during the lead time + the target cushion.
-      const targetUnits = Math.ceil(weeklyVelocity * (leadWeeks + targetCoverWeeks));
-      const suggestedQty = weeklyVelocity > 0 ? Math.max(0, targetUnits - onHand) : 0;
-
+      // the question is "do we own enough", and Andover stock is ours —
+      // ordering more from the printer because 303 canvases sit in bulk storage
+      // would be wrong. Named `stock` rather than `onHand` so it can't be read
+      // as the Home+Market figure the pickup and low-stock screens mean.
+      const stock = d.canvasPrinted + (d.marketCanvasPrinted || 0) + (d.canvasAndover || 0);
+      const units = canvasSold.get(d.id) || 0;
+      const r = analyse({ stock, units, effectiveDays: effectiveDays(d.createdAt, now) }, paramsFor("canvas"));
       return {
+        kind: "canvas" as const,
         id: d.id,
+        key: `canvas-${d.id}`,
         name: d.name,
+        subtitle: null,
+        href: `/design/${d.id}/info`,
         previewImageUrl: d.previewImageUrl,
         meshCount: d.meshCount,
-        onHand,
-        totalStock,
+        stock,
         here: d.canvasPrinted,
         market: d.marketCanvasPrinted || 0,
         andover: d.canvasAndover || 0,
         unitsInWindow: units,
-        weeklyVelocity: Math.round(weeklyVelocity * 100) / 100,
-        weeksOfSupply: weeksOfSupply === null ? null : Math.round(weeksOfSupply * 10) / 10,
-        stockoutAt: stockoutAt ? stockoutAt.toISOString() : null,
-        status,
-        suggestedQty,
-        lowConfidence,
+        ...r,
         totalSold: d.totalSold,
       };
     });
 
-    const statusOrder: Record<ReorderStatus, number> = { reorder_now: 0, reorder_soon: 1, ok: 2, no_sales: 3 };
-    rows.sort((a, b) => {
-      if (statusOrder[a.status] !== statusOrder[b.status]) return statusOrder[a.status] - statusOrder[b.status];
-      // Within a status, soonest to run out first; then fastest seller first
-      // (so an out-of-stock best-seller outranks an out-of-stock slow mover).
-      const wa = a.weeksOfSupply ?? Number.POSITIVE_INFINITY;
-      const wb = b.weeksOfSupply ?? Number.POSITIVE_INFINITY;
-      if (wa !== wb) return wa - wb;
-      return b.weeklyVelocity - a.weeklyVelocity;
+    /* ------------------------------------------------------------------- kits */
+
+    // Kits are pooled: several designs can share one pile of interchangeable
+    // bags, and every member reports the WHOLE pool (see kitStockOf). So a pool
+    // gets ONE row, holding the pool's stock against the COMBINED demand of
+    // every member — per-member rows would compare the same bags with a
+    // fraction of the demand once per member and under-order every time.
+    // Canvases stay per design: only the thread is interchangeable.
+    type KitAccumulator = {
+      id: string;
+      name: string;
+      members: string[];
+      previewImageUrl: string | null;
+      meshCount: number | null;
+      createdAt: Date;
+      stock: number;
+      here: number;
+      market: number;
+      andover: number;
+      units: number;
+      poolId: string | null;
+    };
+    const kitByKey = new Map<string, KitAccumulator>();
+    for (const d of designs) {
+      const k = kitStockOf(d);
+      const units = kitSold.get(d.id) || 0;
+      const key = d.kitGroupId ?? d.id;
+      const existing = kitByKey.get(key);
+      if (existing) {
+        // Second member of a pool: its stock is the SAME bags already counted,
+        // so only the demand and the history window accumulate.
+        existing.units += units;
+        existing.members.push(d.name);
+        if (d.createdAt < existing.createdAt) existing.createdAt = d.createdAt;
+        continue;
+      }
+      kitByKey.set(key, {
+        id: d.id, // any member: every kit write routes to the group
+        name: d.kitGroupId && k.groupName ? k.groupName : d.name,
+        members: [d.name],
+        // One member's artwork would read as "these are Comm Ave bags" when any
+        // member can use them, so a pool row carries no thumbnail.
+        previewImageUrl: d.kitGroupId ? null : d.previewImageUrl,
+        meshCount: d.kitGroupId ? null : d.meshCount,
+        createdAt: d.createdAt,
+        stock: k.home + k.market + k.andover,
+        here: k.home,
+        market: k.market,
+        andover: k.andover,
+        units,
+        poolId: d.kitGroupId ?? null,
+      });
+    }
+
+    const kitRows: ReorderRow[] = [...kitByKey.values()].map((a) => {
+      const r = analyse(
+        { stock: a.stock, units: a.units, effectiveDays: effectiveDays(a.createdAt, now) },
+        paramsFor("kit"),
+      );
+      return {
+        kind: "kit" as const,
+        id: a.id,
+        key: a.poolId ? `kit-pool-${a.poolId}` : `kit-${a.id}`,
+        name: a.name,
+        subtitle: a.poolId ? `Shared bags · ${a.members.join(", ")}` : null,
+        href: `/design/${a.id}/kit`,
+        previewImageUrl: a.previewImageUrl,
+        meshCount: a.meshCount,
+        stock: a.stock,
+        here: a.here,
+        market: a.market,
+        andover: a.andover,
+        unitsInWindow: a.units,
+        ...r,
+        totalSold: 0,
+      };
     });
 
-    const summary = {
-      total: rows.length,
-      reorderNow: rows.filter((r) => r.status === "reorder_now").length,
-      reorderSoon: rows.filter((r) => r.status === "reorder_soon").length,
-      ok: rows.filter((r) => r.status === "ok").length,
-      noSales: rows.filter((r) => r.status === "no_sales").length,
-      leadWeeks,
-      safetyWeeks,
-      // The number that actually decides the flag: anything with fewer weeks of
-      // supply than this is surfaced.
-      reorderPointWeeks,
-      targetMonths,
-      windowDays: WINDOW_DAYS,
-      totalUnitsToOrder: rows.reduce((s, r) => s + (r.status === "reorder_now" || r.status === "reorder_soon" ? r.suggestedQty : 0), 0),
-    };
+    /* --------------------------------------------------------------- supplies */
 
-    return NextResponse.json({ rows, summary });
+    // Retired rows are kept forever so historical order lines still resolve,
+    // but they are not things to buy — and the dead "Project Bag (retired)"
+    // carries enough mis-matched sales to top the list if it is left in.
+    const supplyRows: ReorderRow[] = supplies.filter((s) => !isRetiredSupply(s.name)).map((s) => {
+      const stock = s.quantity + (s.marketQuantity || 0) + (s.andoverQuantity || 0);
+      const units = supplySold.get(s.id) || 0;
+      // MIN_DAYS_FOR_CONFIDENCE as the floor: a Supply row's createdAt is when
+      // it was added here, not when the product started selling, so a freshly
+      // seeded row would otherwise turn one sale into a triple-digit order.
+      const r = analyse(
+        { stock, units, effectiveDays: effectiveDays(s.createdAt, now, WINDOW_DAYS, MIN_DAYS_FOR_CONFIDENCE) },
+        paramsFor("supply"),
+      );
+      return {
+        kind: "supply" as const,
+        id: s.id,
+        key: `supply-${s.id}`,
+        name: s.name,
+        // A thread row is loose thread for sale, a different pile from the kit
+        // thread in InventoryItem — worth saying so on a buying screen.
+        subtitle: s.dmcNumber ? `Loose thread · DMC ${s.dmcNumber} (retail bin only)` : null,
+        href: "/inventory?tab=supplies",
+        previewImageUrl: s.imageUrl,
+        meshCount: null,
+        stock,
+        here: s.quantity,
+        market: s.marketQuantity || 0,
+        andover: s.andoverQuantity || 0,
+        unitsInWindow: units,
+        ...r,
+        totalSold: 0,
+      };
+    });
+
+    const section = (kind: ReorderKind, rows: ReorderRow[]) => ({
+      rows: sortRows(rows),
+      summary: {
+        ...summarise(rows),
+        leadWeeks: leadWeeks[kind],
+        safetyWeeks,
+        // The number that actually decides the flag: anything with fewer weeks
+        // of supply than this is surfaced.
+        reorderPointWeeks: leadWeeks[kind] + safetyWeeks,
+        targetMonths,
+        windowDays: WINDOW_DAYS,
+      },
+    });
+
+    return NextResponse.json({
+      canvas: section("canvas", canvasRows),
+      kit: section("kit", kitRows),
+      supply: section("supply", supplyRows),
+    });
   } catch (error) {
     console.error("Error building reorder analysis:", error);
     return NextResponse.json({ error: "Failed to build reorder analysis" }, { status: 500 });
