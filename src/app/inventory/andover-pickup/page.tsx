@@ -9,7 +9,7 @@ import { useToast } from "@/components/Toast";
 import { mutApi } from "@/lib/mut-api";
 import { useRefetchOnFocus } from "@/lib/use-refetch-on-focus";
 
-import { RESTOCK_TARGET, suggestPickup, isLowOnHand, targetFor, type StockKind } from "@/lib/stock-targets";
+import { TARGET_FOR, defaultSupplyTarget, suggestPickup, isLowOnHand, targetFor, type StockKind } from "@/lib/stock-targets";
 
 interface Design {
   id: string;
@@ -25,6 +25,10 @@ interface Design {
   marketKitsReady: number;
   kitsAndover: number;
   restockTarget: number | null;
+  /** The POOL's target on a pooled design — /api/designs resolves it. */
+  kitRestockTarget: number | null;
+  kitGroupId: string | null;
+  kitPool: { name: string; members: number; contents: string | null } | null;
 }
 
 interface Supply {
@@ -33,6 +37,7 @@ interface Supply {
   quantity: number;
   marketQuantity: number;
   andoverQuantity: number;
+  restockTarget: number | null;
 }
 
 type Section = "canvas" | "kit" | "supply";
@@ -47,18 +52,23 @@ interface Row {
   onHand: number;
   andover: number;
   suggest: number;
-  /** null for supplies and for designs on the house default. */
-  target: number | null;
-  /** This design's own override, if it has one (null = inherits the default). */
+  /** The number that actually applies, default or override. */
+  target: number;
+  /** This row's own override, if it has one (null = inherits the default). */
   override: number | null;
+  /** Set on a shared-kit-pool row: who else draws on these bags. */
+  poolNote: string | null;
+  /** The KitGroup this row's stock lives on, if any. */
+  poolId: string | null;
 }
 
-
-// Per-kind: canvases/kits top up toward 30, supplies have no universal target
-// (you might keep 3 project bags at home and 200 at Andover), so they list
-// whenever there's Andover stock and you type the quantity.
-const suggestQty = (kind: StockKind, andover: number, onHand: number, override?: number | null) =>
-  suggestPickup(kind, andover, onHand, override);
+// Canvases top up toward 30, kits toward 10, and a supply toward whatever its
+// product type wants (needle minders 30, snip scissors 25, the rest 10) — or
+// toward its own number once someone sets one. All three sections behave the
+// same way; supplies used to be the odd one out with no target at all, which
+// meant they could never say how many to grab.
+const suggestQty = (kind: StockKind, andover: number, onHand: number, override?: number | null, name?: string) =>
+  suggestPickup(kind, andover, onHand, override, name);
 
 export default function AndoverPickupPage() {
   // A failed pickup used to revert the number with no explanation; the catch
@@ -93,19 +103,60 @@ export default function AndoverPickupPage() {
 
   const allRows: Row[] = useMemo(() => {
     const rows: Row[] = [];
+    // Kits are pooled: several designs can share one pile of interchangeable
+    // bags, and every member reports the WHOLE pool (see kitStockOf). One row
+    // per pool, or three street signs each ask for the pool's entire shortfall
+    // and "Mark all picked up" tries to move the same bags three times.
+    // Canvases stay per design — only the thread is interchangeable.
+    const membersByPool = new Map<string, string[]>();
     for (const d of designs) {
-      const t = d.restockTarget;
+      if (!d.kitGroupId) continue;
+      const list = membersByPool.get(d.kitGroupId) ?? [];
+      list.push(d.name);
+      membersByPool.set(d.kitGroupId, list);
+    }
+    const pooledRowDone = new Set<string>();
+
+    for (const d of designs) {
+      // Separate columns: a design can want 30 canvases and 10 kits at home,
+      // and setting one must not move the other.
+      const ct = d.restockTarget;
+      const kt = d.kitRestockTarget;
       const cOn = d.canvasPrinted + (d.marketCanvasPrinted || 0);
       if ((d.canvasAndover || 0) > 0)
-        rows.push({ key: `${d.id}-canvas`, id: d.id, section: "canvas", name: d.name, previewImageUrl: d.previewImageUrl, meshCount: d.meshCount, onHand: cOn, andover: d.canvasAndover, suggest: suggestQty("canvas", d.canvasAndover, cOn, t), target: targetFor("canvas", t), override: t });
+        rows.push({ key: `${d.id}-canvas`, id: d.id, section: "canvas", name: d.name, previewImageUrl: d.previewImageUrl, meshCount: d.meshCount, onHand: cOn, andover: d.canvasAndover, suggest: suggestQty("canvas", d.canvasAndover, cOn, ct), target: targetFor("canvas", ct), override: ct, poolNote: null, poolId: null });
       const kOn = d.kitsReady + (d.marketKitsReady || 0);
-      if ((d.kitsAndover || 0) > 0)
-        rows.push({ key: `${d.id}-kit`, id: d.id, section: "kit", name: d.name, previewImageUrl: d.previewImageUrl, meshCount: d.meshCount, onHand: kOn, andover: d.kitsAndover, suggest: suggestQty("kit", d.kitsAndover, kOn, t), target: targetFor("kit", t), override: t });
+      const poolId = d.kitGroupId;
+      const alreadyListed = poolId !== null && pooledRowDone.has(poolId);
+      if ((d.kitsAndover || 0) > 0 && !alreadyListed) {
+        if (poolId) pooledRowDone.add(poolId);
+        const members = poolId ? (membersByPool.get(poolId) ?? []) : [];
+        rows.push({
+          key: poolId ? `pool-${poolId}` : `${d.id}-kit`,
+          // Any member will do: adjustKits/moveKits and the kit target all
+          // route to the group when the design is pooled.
+          id: d.id,
+          section: "kit",
+          name: poolId && d.kitPool ? d.kitPool.name : d.name,
+          // No thumbnail on a pool row — one member's artwork would read as
+          // "these are Comm Ave bags" when any of the three can use them.
+          previewImageUrl: poolId ? null : d.previewImageUrl,
+          meshCount: poolId ? null : d.meshCount,
+          onHand: kOn,
+          andover: d.kitsAndover,
+          suggest: suggestQty("kit", d.kitsAndover, kOn, kt),
+          target: targetFor("kit", kt),
+          override: kt,
+          poolNote: poolId ? `Shared bags · ${members.join(", ")}` : null,
+          poolId,
+        });
+      }
     }
     for (const s of supplies) {
       const on = s.quantity + (s.marketQuantity || 0);
+      const st = s.restockTarget;
       if ((s.andoverQuantity || 0) > 0)
-        rows.push({ key: `${s.id}-supply`, id: s.id, section: "supply", name: s.name, previewImageUrl: null, meshCount: null, onHand: on, andover: s.andoverQuantity, suggest: suggestQty("supply", s.andoverQuantity, on), target: null, override: null });
+        rows.push({ key: `${s.id}-supply`, id: s.id, section: "supply", name: s.name, previewImageUrl: null, meshCount: null, onHand: on, andover: s.andoverQuantity, suggest: suggestQty("supply", s.andoverQuantity, on, st, s.name), target: targetFor("supply", st, s.name), override: st, poolNote: null, poolId: null });
     }
     return rows;
   }, [designs, supplies]);
@@ -114,9 +165,9 @@ export default function AndoverPickupPage() {
     (section: Section) =>
       allRows
         .filter((r) => r.section === section)
-        // Supplies have no target, so they'd never pass a suggest>0 filter —
-        // list them whenever there is stock at Andover and let the user type a qty.
-        .filter((r) => showAll || r.suggest > 0 || r.section === "supply")
+        // Every section is a to-do list now: a row drops off once on-hand is at
+        // its target. "Show everything at Andover" brings the rest back.
+        .filter((r) => showAll || r.suggest > 0)
         .sort((a, b) => b.suggest - a.suggest || a.onHand - b.onHand),
     [allRows, showAll],
   );
@@ -140,13 +191,16 @@ export default function AndoverPickupPage() {
       setSupplies((prev) => prev.map((s) => (s.id === r.id ? { ...s, andoverQuantity: s.andoverQuantity - qty, quantity: s.quantity + qty } : s)));
     } else {
       setDesigns((prev) =>
-        prev.map((d) =>
-          d.id !== r.id
-            ? d
-            : r.section === "canvas"
-              ? { ...d, canvasAndover: d.canvasAndover - qty, canvasPrinted: d.canvasPrinted + qty }
-              : { ...d, kitsAndover: d.kitsAndover - qty, kitsReady: d.kitsReady + qty },
-        ),
+        prev.map((d) => {
+          // A pooled kit row's counts are the POOL's, mirrored onto every
+          // member. Move them all, or the next render hands the pool's row to
+          // a member still holding the old numbers.
+          const hit = r.poolId ? d.kitGroupId === r.poolId : d.id === r.id;
+          if (!hit) return d;
+          return r.section === "canvas"
+            ? { ...d, canvasAndover: d.canvasAndover - qty, canvasPrinted: d.canvasPrinted + qty }
+            : { ...d, kitsAndover: d.kitsAndover - qty, kitsReady: d.kitsReady + qty };
+        }),
       );
     }
     setQtyOverride((p) => {
@@ -187,6 +241,26 @@ export default function AndoverPickupPage() {
     for (const { r, q } of work) await pickup(r, q);
   };
 
+  // Which column the "want N" number lives in. Three different fields, because
+  // a design's canvas and kit targets are independent and a supply is a
+  // different table altogether — but one editor, so they can't drift.
+  const saveTarget = async (r: Row, next: number | null) => {
+    const url: string = r.section === "supply" ? `/api/supplies/${r.id}` : `/api/designs/${r.id}`;
+    const body: Record<string, number | null> =
+      r.section === "kit" ? { kitRestockTarget: next } : { restockTarget: next };
+    try {
+      const res = await mutApi(url, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+    } catch {
+      showToast(`Couldn't save the target for ${r.name}`, "error");
+    }
+    await fetchData();
+  };
+
   const totalFor = (rows: Row[]) => rows.reduce((s, r) => s + qtyFor(r), 0);
 
   const renderSection = (label: string, rows: Row[], accentBtn: string) => (
@@ -213,7 +287,9 @@ export default function AndoverPickupPage() {
           {rows.map((r) => {
             const qty = qtyFor(r);
             const isMoving = moving === r.key;
-            const urgent = isLowOnHand(r.section, r.onHand, r.override);
+            // Same target the row shows, name included — without it a needle
+            // minder judged itself against the generic 10 while displaying 30.
+            const urgent = isLowOnHand(r.section, r.onHand, r.override, r.name);
             return (
               <div key={r.key} className="p-3 flex items-center gap-3">
                 {r.previewImageUrl ? (
@@ -228,7 +304,7 @@ export default function AndoverPickupPage() {
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    {r.section === "supply" ? (
+                    {r.section === "supply" || r.poolId ? (
                       <span className="text-white text-sm font-medium truncate">{r.name}</span>
                     ) : (
                       <Link href={`/design/${r.id}/kit`} className="text-white text-sm font-medium truncate hover:text-rose-400">
@@ -239,16 +315,14 @@ export default function AndoverPickupPage() {
                       <span className={`text-[10px] px-1.5 py-0.5 rounded flex-shrink-0 ${meshBadgeClassLight(r.meshCount)}`}>{r.meshCount}ct</span>
                     )}
                   </div>
+                  {r.poolNote && <p className="text-[11px] text-emerald-400/80 truncate">{r.poolNote}</p>}
                   <p className="text-xs text-slate-400 flex items-center gap-1.5 flex-wrap">
                     <span className={urgent ? "text-red-400 font-medium" : ""}>{r.onHand} on hand</span>
-                    {r.section !== "supply" && (
-                      <TargetEditor
-                        designId={r.id}
-                        value={r.override}
-                        effective={r.target ?? RESTOCK_TARGET}
-                        onSaved={fetchData}
-                      />
-                    )}
+                    <TargetEditor
+                      value={r.override}
+                      effective={r.target}
+                      onSave={(next) => saveTarget(r, next)}
+                    />
                     {" · "}
                     <span className="text-sky-400">{r.andover} at Andover</span>
                   </p>
@@ -301,7 +375,9 @@ export default function AndoverPickupPage() {
             <h1 className="text-2xl font-bold text-white">Andover Pickup</h1>
             <p className="text-sm text-slate-400 mt-1">
               What to grab from Andover to restock your on-hand stock (Home + Market).
-              Default target is {RESTOCK_TARGET} of each design — tap a target below to change it for that design.
+              Defaults are {TARGET_FOR.canvas} canvases, {TARGET_FOR.kit} kits, {defaultSupplyTarget("needle minder")} needle
+              minders, {defaultSupplyTarget("snip")} snip scissors and {TARGET_FOR.supply} of anything else — tap a
+              &ldquo;want&rdquo; number below to set your own for that item.
             </p>
           </div>
           <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer select-none">
@@ -335,16 +411,17 @@ export default function AndoverPickupPage() {
 }
 
 /**
- * The "want N in Boston" number for one design, editable in place.
+ * The "want N in Boston" number for one row, editable in place.
  *
- * Blank means this design has no override and follows the house default, so
+ * Blank means this row has no override and follows the house default, so
  * clearing the box is a real action (back to default) rather than an error —
- * the API takes null for exactly that. The target is per DESIGN, so editing it
- * on a canvas row also moves the kit row for the same design.
+ * the API takes null for exactly that. Each row saves to its own column
+ * (canvas, kit or supply), so editing a canvas target no longer drags the kit
+ * target along with it.
  */
 function TargetEditor({
-  designId, value, effective, onSaved,
-}: { designId: string; value: number | null; effective: number; onSaved: () => void }) {
+  value, effective, onSave,
+}: { value: number | null; effective: number; onSave: (next: number | null) => Promise<void> }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
@@ -356,12 +433,7 @@ function TargetEditor({
     if (next === value) { setEditing(false); return; }
     setSaving(true);
     try {
-      await mutApi(`/api/designs/${designId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restockTarget: next }),
-      });
-      onSaved();
+      await onSave(next);
     } finally {
       setSaving(false);
       setEditing(false);
@@ -391,7 +463,7 @@ function TargetEditor({
   return (
     <button
       onClick={() => { setDraft(value === null ? "" : String(value)); setEditing(true); }}
-      title={value === null ? `Default target. Click to set a target just for this design.` : `Custom target. Clear the box to go back to the default.`}
+      title={value === null ? `Default target. Click to set a target just for this item.` : `Custom target. Clear the box to go back to the default.`}
       className={`px-1.5 py-0.5 rounded border text-[11px] transition-colors ${
         value === null
           ? "border-slate-600 text-slate-400 hover:border-slate-400 hover:text-slate-200"

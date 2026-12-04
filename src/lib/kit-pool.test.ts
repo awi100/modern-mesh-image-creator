@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { kitStockOf, totalKitStock, KIT_FIELDS } from "./kit-pool";
+import { kitStockOf, totalKitStock, KIT_FIELDS, kitTargetOf } from "./kit-pool";
 
 const loose = (home: number, market: number, andover: number) => ({
   kitsReady: home, marketKitsReady: market, kitsAndover: andover,
@@ -81,5 +81,45 @@ describe("totalling across designs", () => {
 describe("location fields", () => {
   it("names the three columns a location maps to", () => {
     expect(KIT_FIELDS).toEqual({ home: "kitsReady", market: "marketKitsReady", andover: "kitsAndover" });
+  });
+});
+
+describe("kitTargetOf", () => {
+  const pooled = {
+    kitsReady: 0, marketKitsReady: 0, kitsAndover: 0,
+    kitRestockTarget: 4,
+    kitGroupId: "g1",
+    kitGroup: {
+      id: "g1", name: "Street Sign - Small", contents: null,
+      kitsReady: 11, marketKitsReady: 0, kitsAndover: 100,
+      kitRestockTarget: 12,
+      _count: { designs: 3 },
+    },
+  };
+
+  it("reports the POOL's target, never the member's own column", () => {
+    // The member column is held at null/0 the way the counts are. If a stray
+    // value ever lands there it must not win, or three members each compare
+    // their own number against the whole pool.
+    expect(kitTargetOf(pooled)).toBe(12);
+  });
+
+  it("reports the design's own target when it is not pooled", () => {
+    expect(kitTargetOf({
+      kitsReady: 3, marketKitsReady: 0, kitsAndover: 20,
+      kitRestockTarget: 6, kitGroupId: null, kitGroup: null,
+    })).toBe(6);
+  });
+
+  it("returns null for no override, so the caller applies the house default", () => {
+    expect(kitTargetOf({
+      kitsReady: 3, marketKitsReady: 0, kitsAndover: 20,
+      kitRestockTarget: null, kitGroupId: null, kitGroup: null,
+    })).toBeNull();
+    expect(kitTargetOf({ ...pooled, kitGroup: { ...pooled.kitGroup, kitRestockTarget: null } })).toBeNull();
+  });
+
+  it("treats 0 as a real target (keep no bags in Boston)", () => {
+    expect(kitTargetOf({ ...pooled, kitGroup: { ...pooled.kitGroup, kitRestockTarget: 0 } })).toBe(0);
   });
 });

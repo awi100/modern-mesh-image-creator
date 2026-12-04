@@ -5,7 +5,7 @@ import { countStitchesByColor } from "@/lib/color-utils";
 import { calculateYarnUsage, MeshCount, getKitSkeinCount } from "@/lib/yarn-calculator";
 import { meshCountWhere } from "@/lib/mesh-filter";
 import pako from "pako";
-import { KIT_GROUP_INCLUDE, kitStockOf } from "@/lib/kit-group";
+import { KIT_GROUP_INCLUDE, kitStockOf, kitTargetOf } from "@/lib/kit-group";
 import { printVersionStatus, parsePrintOverrides } from "@/lib/print-version-status";
 
 // All descendant folder IDs. Fetches the folder tree once and walks it in
@@ -184,6 +184,10 @@ export async function GET(request: NextRequest) {
       // Anything SUMMING these across designs must use totalKitStock, or one
       // pool counted once per member multiplies by the membership.
       const kits = kitStockOf(design);
+      // Pooled designs report the pool's TARGET as well as its counts: the two
+      // are compared against each other, so they have to come from the same
+      // place or three members each ask for the whole pool's shortfall.
+      const kitTarget = kitTargetOf(design);
       return {
         ...design,
         pixelData: undefined, // Don't send pixel data in list
@@ -206,6 +210,7 @@ export async function GET(request: NextRequest) {
         kitsReady: kits.home,
         marketKitsReady: kits.market,
         kitsAndover: kits.andover,
+        kitRestockTarget: kitTarget,
         kitPool: kits.shared
           ? { name: kits.groupName, members: kits.memberCount, contents: kits.contents }
           : null,

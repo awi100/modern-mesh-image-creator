@@ -57,6 +57,12 @@ model KitGroup {
   marketKitsReady Int @default(0)
   kitsAndover     Int @default(0)
 
+  /// How many BAGS we want on hand in Boston. Lives on the group for the same
+  /// reason the counts do: there is one pile of interchangeable bags, so a
+  /// per-member target would be compared against the whole pool once per
+  /// member and ask for the same bags three times. NULL = house default.
+  kitRestockTarget Int?
+
   designs Design[]
 
   createdAt DateTime @default(now())
@@ -207,9 +213,14 @@ model Design {
 
   // How many of this design we want on hand in Boston (Home + Market tote).
   // Drives the Andover pickup suggestion and the low-stock flag. NULL means
-  // "use the house default" (stock-targets.RESTOCK_TARGET), so changing the
+  // "use the house default" (stock-targets.TARGET_FOR), so changing the
   // default moves every design that hasn't been given its own number.
-  restockTarget Int?
+  //
+  // Canvases and kits get SEPARATE numbers because they default differently
+  // (30 canvases, 10 kits) and are picked up independently: one column driving
+  // both meant setting a canvas target silently moved the kit suggestion too.
+  restockTarget    Int?
+  kitRestockTarget Int?
 
   // Sales tracking (from Shopify fulfilled orders)
   totalSold     Int @default(0) // total units sold (kits + canvas-only)
@@ -580,6 +591,13 @@ model Supply {
   quantity          Int                 @default(0) // Stock count (online/storage, at home)
   marketQuantity    Int                 @default(0) // Stock in the craft-market tote (POS sales deduct from here)
   andoverQuantity   Int                 @default(0) // Bulk stock kept at Andover storage (pick up to restock home)
+  /// How many of this supply we want on hand in Boston (home + market tote).
+  /// Drives the Andover pickup suggestion exactly as Design.restockTarget does.
+  /// NULL = use the house default for this KIND of supply, which is derived
+  /// from the name (see stock-targets.defaultSupplyTarget): needle minders 30,
+  /// snip scissors 25, everything else 10. Setting a number here pins it, so a
+  /// rename can never move it.
+  restockTarget     Int?
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
   shopifyOrderItems ShopifyOrderItem[]

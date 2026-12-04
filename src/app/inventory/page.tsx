@@ -52,6 +52,7 @@ interface Design {
   kitsAndover: number;
   // Per-design "want N in Boston"; null = the house default.
   restockTarget: number | null;
+  kitRestockTarget: number | null;
   isDraft: boolean;
   notLiveAt: string | null;
   archivedAt: string | null;
@@ -1334,14 +1335,9 @@ export default function InventoryPage() {
     setMovingCanvas(true);
     const fromField = MOVE_FIELD[kind][from];
     const toField = MOVE_FIELD[kind][to];
-    // Optimistic
-    setDesigns((prev) => prev.map((d) => {
-      if (d.id !== designId) return d;
-      const n = { ...d } as unknown as Record<string, number>;
-      n[fromField] = (n[fromField] || 0) - moved;
-      n[toField] = (n[toField] || 0) + moved;
-      return n as unknown as Design;
-    }));
+    // Optimistic, pool-aware — the Move modal reaches the same pooled stock
+    // the quick button does.
+    applyMoveLocally(designId, kind, fromField, toField, moved);
     try {
       const res = await mutApi(`/api/designs/${designId}`, {
         method: "PATCH",
@@ -1358,6 +1354,24 @@ export default function InventoryPage() {
   };
 
   // Immediate move (no modal) — used by the "-> Home" quick restock buttons.
+  // Kit stock for a pooled design is the GROUP's, mirrored onto every member
+  // row, so a move has to land on all of them. Updating only the clicked row
+  // left its siblings showing the pre-move pool — each still offering a
+  // "→ Home" button for a gap that had just been filled, which moved the same
+  // bags again. Canvases are per design and only ever touch the one row.
+  const applyMoveLocally = (id: string, kind: MoveKind, fromField: string, toField: string, moved: number) => {
+    const clicked = designs.find((d) => d.id === id);
+    const poolId = kind === "kit" ? clicked?.kitGroupId ?? null : null;
+    setDesigns((prev) => prev.map((d) => {
+      const hit = poolId ? d.kitGroupId === poolId : d.id === id;
+      if (!hit) return d;
+      const n = { ...d } as unknown as Record<string, number>;
+      n[fromField] = (n[fromField] || 0) - moved;
+      n[toField] = (n[toField] || 0) + moved;
+      return n as unknown as Design;
+    }));
+  };
+
   const quickMove = async (id: string, kind: MoveKind, from: CanvasLoc, to: CanvasLoc, qty: number) => {
     const design = designs.find((d) => d.id === id);
     if (!design || qty <= 0) return;
@@ -1365,13 +1379,7 @@ export default function InventoryPage() {
     if (moved <= 0) return;
     const fromField = MOVE_FIELD[kind][from];
     const toField = MOVE_FIELD[kind][to];
-    setDesigns((prev) => prev.map((d) => {
-      if (d.id !== id) return d;
-      const n = { ...d } as unknown as Record<string, number>;
-      n[fromField] = (n[fromField] || 0) - moved;
-      n[toField] = (n[toField] || 0) + moved;
-      return n as unknown as Design;
-    }));
+    applyMoveLocally(id, kind, fromField, toField, moved);
     try {
       const res = await mutApi(`/api/designs/${id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
@@ -2408,7 +2416,7 @@ export default function InventoryPage() {
                                 <span className="text-[10px] uppercase tracking-wider text-slate-500">Move</span>
                                 <div className="flex items-center gap-1">
                                   {(() => {
-                                    const kitTarget = targetFor("kit", design.restockTarget) ?? 0;
+                                    const kitTarget = targetFor("kit", design.kitRestockTarget);
                                     const kitGap = Math.min(design.kitsAndover || 0, kitTarget - (design.kitsReady + design.marketKitsReady));
                                     return (design.kitsAndover || 0) > 0 && kitGap > 0 && (
                                     <button
@@ -2795,7 +2803,7 @@ export default function InventoryPage() {
                               />
                               {/* Restock to Home (top up on-hand toward target) */}
                               {(() => {
-                                const cTarget = targetFor("canvas", design.restockTarget) ?? 0;
+                                const cTarget = targetFor("canvas", design.restockTarget);
                                 const cGap = Math.min(design.canvasAndover || 0, cTarget - (design.canvasPrinted + design.marketCanvasPrinted));
                                 return (design.canvasAndover || 0) > 0 && cGap > 0 && (
                                 <button

@@ -325,6 +325,31 @@ export async function PATCH(
       }
     }
 
+    // "Want N in Boston": null clears the override and goes back to the house
+    // default, so it is read with `in` — sending null has to be distinguishable
+    // from not sending the field at all. Returns undefined when absent.
+    const parseTarget = (field: string): number | null | undefined | "bad" => {
+      if (!(field in body)) return undefined;
+      const raw = body[field];
+      if (raw === null || raw === "") return null;
+      const n = Number(raw);
+      return Number.isInteger(n) && n >= 0 ? n : "bad";
+    };
+
+    // Both are checked here, before ANY write. A pooled design's kit target is
+    // written to the group further down, so validating it there would let a
+    // body with a good kit target and a bad canvas one save the first and still
+    // return 400 — the page would toast a failure over a value that stuck.
+    const targets = {
+      restockTarget: parseTarget("restockTarget"),
+      kitRestockTarget: parseTarget("kitRestockTarget"),
+    } as const;
+    for (const [field, parsed] of Object.entries(targets)) {
+      if (parsed === "bad") {
+        return NextResponse.json({ error: `${field} must be a non-negative integer or null` }, { status: 400 });
+      }
+    }
+
     // Kit stock for a grouped design lives on the group, not on this design.
     // Apply any kit field here and strip it from the body, so everything below
     // runs on canvas fields alone and can stay unaware of pools.
@@ -334,6 +359,18 @@ export async function PATCH(
     const grouped = await prisma.design.findUnique({ where: { id }, select: { kitGroupId: true } });
     let kitPool: { name: string; home: number; market: number; andover: number } | null = null;
     if (grouped?.kitGroupId) {
+      // The kit TARGET lives on the group too, and for the same reason the
+      // counts do: it is compared against the pool, so a per-member number
+      // would have three members each ask for the whole pool's shortfall.
+      const kitTarget = targets.kitRestockTarget as number | null | undefined;
+      if (kitTarget !== undefined) {
+        await prisma.kitGroup.update({
+          where: { id: grouped.kitGroupId },
+          data: { kitRestockTarget: kitTarget },
+        });
+      }
+      delete body.kitRestockTarget;
+
       const KIT_KEYS = [
         "kitsReady", "marketKitsReady", "kitsAndover",
         "kitsReadyDelta", "marketKitsDelta", "kitsAndoverDelta", "marketTransferKitsDelta",
@@ -490,19 +527,18 @@ export async function PATCH(
 
     // How many of this design we want on hand in Boston. null clears the
     // override and puts the design back on the house default, which is why
-    // this is checked with `in` rather than `!== undefined` — sending null has
-    // to be distinguishable from not sending the field at all.
-    if ("restockTarget" in body) {
-      const raw = body.restockTarget;
-      if (raw === null || raw === "") {
-        data.restockTarget = null;
-      } else {
-        const n = Number(raw);
-        if (!Number.isInteger(n) || n < 0) {
-          return NextResponse.json({ error: "restockTarget must be a non-negative integer or null" }, { status: 400 });
-        }
-        data.restockTarget = n;
-      }
+    // these are checked with `in` rather than `!== undefined` — sending null
+    // has to be distinguishable from not sending the field at all.
+    //
+    // Canvases and kits carry separate numbers: they default differently (30
+    // vs 10) and are picked up independently, so one column driving both meant
+    // setting a canvas target silently moved the kit suggestion with it.
+    for (const field of ["restockTarget", "kitRestockTarget"] as const) {
+      // Deleted from the body above when the design is pooled, because the kit
+      // target then lives on the group.
+      if (!(field in body)) continue;
+      const parsed = targets[field];
+      if (parsed !== undefined && parsed !== "bad") data[field] = parsed;
     }
 
     // Direct set of the market-tote counts (does NOT touch online stock).

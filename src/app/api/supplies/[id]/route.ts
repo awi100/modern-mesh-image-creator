@@ -85,6 +85,23 @@ export async function PATCH(
       updateData.andoverQuantity = Math.max(0, Math.floor(Number(body.andoverQuantity)));
     }
 
+    // How many of this supply we want on hand in Boston. null clears the
+    // override and puts the row back on the name-derived house default, so
+    // this is checked with `in` rather than `!== undefined` — sending null has
+    // to be distinguishable from not sending the field at all.
+    if ("restockTarget" in body) {
+      const raw = body.restockTarget;
+      if (raw === null || raw === "") {
+        updateData.restockTarget = null;
+      } else {
+        const n = Number(raw);
+        if (!Number.isInteger(n) || n < 0) {
+          return NextResponse.json({ error: "restockTarget must be a non-negative integer or null" }, { status: 400 });
+        }
+        updateData.restockTarget = n;
+      }
+    }
+
     // Delta / transfer operations depend on the current row, so read and write
     // them inside a transaction to avoid lost updates under concurrency.
     const hasDelta = body.quantityDelta !== undefined || body.marketTransferDelta !== undefined ||

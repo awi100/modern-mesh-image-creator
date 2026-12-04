@@ -59,7 +59,13 @@ async function undo() {
 
   await prisma.$transaction(async (tx) => {
     for (const g of groups) {
-      const saved: Record<string, { kitsReady: number; marketKitsReady: number; kitsAndover: number }> =
+      // kitRestockTarget is absent from blobs written before pools carried a
+      // target; spreading then simply leaves the member's own null alone,
+      // which is what it was.
+      const saved: Record<string, {
+        kitsReady: number; marketKitsReady: number; kitsAndover: number;
+        kitRestockTarget?: number | null;
+      }> =
         JSON.parse(g.notes?.match(/<restore>([\s\S]*)<\/restore>/)?.[1] ?? "{}");
       for (const d of g.designs) {
         const o = saved[d.id];
@@ -81,7 +87,8 @@ async function main() {
   const designs = await prisma.design.findMany({
     where: { name: { in: wanted }, deletedAt: null, printVersionOf: null, archivedAt: null },
     select: { id: true, name: true, meshCount: true, stitchType: true, bufferPercent: true, pixelData: true,
-      kitsReady: true, marketKitsReady: true, kitsAndover: true, kitGroupId: true },
+      kitsReady: true, marketKitsReady: true, kitsAndover: true, kitGroupId: true,
+      kitRestockTarget: true },
   });
   const missing = wanted.filter((m) => !designs.some((d) => d.name === m));
   if (missing.length) { console.log(`NOT FOUND: ${missing.join(", ")}`); return; }
@@ -177,13 +184,33 @@ async function main() {
   if (!WRITE) { console.log(`DRY RUN — nothing written. Re-run with --write.`); return; }
 
   for (const p of plans) {
+    // The "want N bags at home" target moves to the group with the counts: it
+    // is compared against the pool, so leaving it on the members would silently
+    // drop it back to the house default. Null members contribute nothing, and
+    // if none has one the group inherits the default too.
+    //
+    // The largest, not the sum. Neither is derivable: a target is "keep this
+    // many on the shelf", not a demand figure, so two members each wanting 10
+    // interchangeable bags may well be covered by 10. The max is the one that
+    // can't silently SHRINK somebody's stated target, and it is a starting
+    // value a human can edit on the pickup page afterwards.
+    //
+    // It is only ever read here on a fresh grouping: the run above refuses
+    // while any member is still pooled, so a regroup goes through --undo first
+    // and the member targets come back. A target set on the GROUP by hand is
+    // not restored by --undo, so a regroup starts it from the members again.
+    const memberTargets = p.rows
+      .map((r) => r.d.kitRestockTarget)
+      .filter((t): t is number => t !== null && t !== undefined);
     const pool = {
       kitsReady: p.rows.reduce((s, r) => s + r.d.kitsReady, 0),
       marketKitsReady: p.rows.reduce((s, r) => s + r.d.marketKitsReady, 0),
       kitsAndover: p.rows.reduce((s, r) => s + r.d.kitsAndover, 0),
+      kitRestockTarget: memberTargets.length ? Math.max(...memberTargets) : null,
     };
     const restore = Object.fromEntries(p.rows.map((r) => [r.d.id, {
       kitsReady: r.d.kitsReady, marketKitsReady: r.d.marketKitsReady, kitsAndover: r.d.kitsAndover,
+      kitRestockTarget: r.d.kitRestockTarget,
     }]));
     await prisma.$transaction(async (tx) => {
       const notes = `${p.notes} <restore>${JSON.stringify(restore)}</restore>`;
@@ -194,7 +221,7 @@ async function main() {
       });
       await tx.design.updateMany({
         where: { id: { in: p.rows.map((r) => r.d.id) } },
-        data: { kitGroupId: g.id, kitsReady: 0, marketKitsReady: 0, kitsAndover: 0 },
+        data: { kitGroupId: g.id, kitsReady: 0, marketKitsReady: 0, kitsAndover: 0, kitRestockTarget: null },
       });
     });
     console.log(`wrote ${p.name}: ${pool.kitsReady} home, ${pool.marketKitsReady} tote, ${pool.kitsAndover} andover`);

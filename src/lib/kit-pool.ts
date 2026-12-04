@@ -49,6 +49,7 @@ export const KIT_GROUP_INCLUDE = {
     select: {
       id: true, name: true, contents: true,
       kitsReady: true, marketKitsReady: true, kitsAndover: true,
+      kitRestockTarget: true,
       _count: { select: { designs: true } },
     },
   },
@@ -76,6 +77,7 @@ type WithKits = {
   kitsReady: number;
   marketKitsReady: number;
   kitsAndover: number;
+  kitRestockTarget?: number | null;
   kitGroupId?: string | null;
   kitGroup?: {
     id: string;
@@ -84,9 +86,24 @@ type WithKits = {
     kitsReady: number;
     marketKitsReady: number;
     kitsAndover: number;
+    kitRestockTarget?: number | null;
     _count?: { designs: number };
   } | null;
 };
+
+/**
+ * The "want N bags in Boston" number that applies to a design, from wherever it
+ * lives. null means "no override, use the house default".
+ *
+ * Same asymmetry as kitStockOf: a pooled design reports the POOL's target,
+ * because the stock it is compared against is the pool's. A per-member target
+ * would be measured against the whole pool once per member, and three members
+ * short of ten bags would each ask for ten.
+ */
+export function kitTargetOf(design: WithKits): number | null {
+  if (design.kitGroupId && design.kitGroup) return design.kitGroup.kitRestockTarget ?? null;
+  return design.kitRestockTarget ?? null;
+}
 
 /**
  * The kit stock available to a design, from wherever it actually lives.
