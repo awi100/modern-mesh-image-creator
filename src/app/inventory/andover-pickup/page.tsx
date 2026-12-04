@@ -79,6 +79,11 @@ export default function AndoverPickupPage() {
   const [supplies, setSupplies] = useState<Supply[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
+  // Which of the three lists to show. null = all three, which is the default
+  // because a pickup run normally wants everything. The summary cards are the
+  // control: they are the three numbers you are already reading, so there is no
+  // second row of chips saying the same words.
+  const [only, setOnly] = useState<Section | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [qtyOverride, setQtyOverride] = useState<Record<string, string>>({});
 
@@ -350,15 +355,32 @@ export default function AndoverPickupPage() {
     </div>
   );
 
-  const card = (title: string, rows: Row[]) => (
-    <div className="bg-slate-800 rounded-xl border border-slate-700 p-4">
-      <p className="text-xs uppercase tracking-wider text-slate-400">{title}</p>
-      <p className="text-2xl font-bold text-white">
-        {totalFor(rows)}
-        <span className="text-sm text-slate-500 font-normal"> across {rows.length}</span>
-      </p>
-    </div>
-  );
+  // Each card both reports a total and selects that list; clicking the active
+  // one again goes back to all three. The totals are deliberately NOT filtered
+  // — the card you are not looking at is how you decide to look at it.
+  const card = (title: string, section: Section, rows: Row[], activeClass: string) => {
+    const active = only === section;
+    return (
+      <button
+        type="button"
+        onClick={() => setOnly(active ? null : section)}
+        aria-pressed={active}
+        title={active ? `Showing ${title.toLowerCase()} only — click again to show all three` : `Show only ${title.toLowerCase()}`}
+        className={`text-left rounded-xl border p-4 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600 ${
+          active ? activeClass : "bg-slate-800 border-slate-700 hover:border-slate-500"
+        }`}
+      >
+        <p className="text-xs uppercase tracking-wider text-slate-400 flex items-center gap-1">
+          {title}
+          {active && <span className="text-[10px] normal-case tracking-normal text-slate-300">· only</span>}
+        </p>
+        <p className="text-2xl font-bold text-white">
+          {totalFor(rows)}
+          <span className="text-sm text-slate-500 font-normal"> across {rows.length}</span>
+        </p>
+      </button>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-slate-900">
@@ -387,18 +409,28 @@ export default function AndoverPickupPage() {
         </div>
 
         <div className="grid grid-cols-3 gap-3">
-          {card("Canvases", canvasRows)}
-          {card("Kits", kitRows)}
-          {card("Supplies", supplyRows)}
+          {card("Canvases", "canvas", canvasRows, "bg-sky-950/50 border-sky-500")}
+          {card("Kits", "kit", kitRows, "bg-emerald-950/50 border-emerald-500")}
+          {card("Supplies", "supply", supplyRows, "bg-purple-950/50 border-purple-500")}
         </div>
+        {only && (
+          // Say so in words as well as colour: the two hidden lists are not
+          // empty, and nothing else on the page would tell you that.
+          <p className="text-xs text-slate-400">
+            Showing {only === "canvas" ? "canvases" : only === "kit" ? "kits" : "supplies"} only.{" "}
+            <button onClick={() => setOnly(null)} className="text-emerald-400 hover:text-emerald-300 underline underline-offset-2">
+              Show all three
+            </button>
+          </p>
+        )}
 
         {loading ? (
           <div className="p-12 text-center text-slate-500">Loading…</div>
         ) : (
           <>
-            {renderSection("Canvases", canvasRows, "bg-sky-600 text-white hover:bg-sky-700")}
-            {renderSection("Kits", kitRows, "bg-emerald-600 text-white hover:bg-emerald-700")}
-            {renderSection("Supplies", supplyRows, "bg-purple-600 text-white hover:bg-purple-700")}
+            {(!only || only === "canvas") && renderSection("Canvases", canvasRows, "bg-sky-600 text-white hover:bg-sky-700")}
+            {(!only || only === "kit") && renderSection("Kits", kitRows, "bg-emerald-600 text-white hover:bg-emerald-700")}
+            {(!only || only === "supply") && renderSection("Supplies", supplyRows, "bg-purple-600 text-white hover:bg-purple-700")}
             <p className="text-xs text-slate-500">
               &ldquo;Picked up&rdquo; moves stock from Andover into your Home count. Set how much of each supply is at Andover
               on the Inventory → Supplies tab (the sky &ldquo;Andover&rdquo; field).
