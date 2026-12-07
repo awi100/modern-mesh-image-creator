@@ -6,7 +6,14 @@ import SectionNav from "@/components/SectionNav";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { mutApi } from "@/lib/mut-api";
 import DesignPicker from "@/components/events/DesignPicker";
-import { sortAttendees, type AttendeeOrder } from "@/lib/ticket-tailor/attendee-sort";
+import {
+  ATTENDEE_SORT_LABELS,
+  DEFAULT_ATTENDEE_SORT,
+  attendeeSortField,
+  flipAttendeeSort,
+  sortAttendees,
+  type AttendeeSort,
+} from "@/lib/ticket-tailor/attendee-sort";
 
 interface DesignRef { id: string; name: string; meshCount: number }
 interface Attendee {
@@ -57,11 +64,22 @@ interface PlanResp {
 
 const money = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
 
-/** Signup stamps are minutes apart within one booking rush, so the time shows. */
-const signupStamp = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
+/**
+ * Signup stamps are minutes apart within one booking rush, so the time shows.
+ *
+ * Takes the nullable value and does its own parse check, so an unparseable
+ * stamp reads "unknown" here exactly as the sorter treats it — rendering
+ * "Invalid Date" beside a row the sorter had already pushed to the bottom
+ * would be two different answers to the same question.
+ */
+const signupStamp = (iso: string | null) => {
+  if (!iso) return "unknown";
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "unknown";
+  return new Date(t).toLocaleString(undefined, {
     day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
   });
+};
 
 export default function EventDetailPage() {
   const id = useParams().id as string;
@@ -248,12 +266,14 @@ export default function EventDetailPage() {
 
   const live = useMemo(() => (d?.attendees ?? []).filter((a) => !a.voidedAt && !a.orderCancelled), [d]);
 
-  // Alphabetical at the door, signup order to see who booked first.
-  const [attendeeOrder, setAttendeeOrder] = useState<AttendeeOrder>("name");
+  // Alphabetical at the door, signup order to see who booked first — each
+  // readable from either end.
+  const [attendeeSort, setAttendeeSort] = useState<AttendeeSort>(DEFAULT_ATTENDEE_SORT);
   const attendees = useMemo(
-    () => sortAttendees(d?.attendees ?? [], attendeeOrder),
-    [d, attendeeOrder],
+    () => sortAttendees(d?.attendees ?? [], attendeeSort),
+    [d, attendeeSort],
   );
+  const showingSignup = attendeeSortField(attendeeSort) === "signup";
   /**
    * Place in the signup queue, counted over LIVE tickets only.
    *
@@ -267,12 +287,16 @@ export default function EventDetailPage() {
   const signupPlace = useMemo(() => {
     const m = new Map<string, number>();
     let n = 0;
-    for (const a of attendees) {
+    // Always counted from the EARLIEST signup, never from the displayed order:
+    // the first person to sign up is #1 whether the list runs first-to-last or
+    // last-to-first. Numbering the rows as rendered would make the same
+    // attendee #1 in one direction and #53 in the other.
+    for (const a of sortAttendees(d?.attendees ?? [], "signup-asc")) {
       if (a.voidedAt || a.orderCancelled) continue;
       m.set(a.ttTicketId, ++n);
     }
     return m;
-  }, [attendees]);
+  }, [d]);
 
   if (loading) return <Shell><p className="text-slate-500">Loading…</p></Shell>;
   if (!d) return <Shell><p className="text-red-400">{error ?? "Not found"}</p></Shell>;
@@ -438,20 +462,29 @@ export default function EventDetailPage() {
           right={
             <div className="flex items-center gap-1 text-xs">
               <span className="text-slate-500 mr-1">Sort</span>
-              {([["name", "A-Z"], ["signup", "Signup order"]] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setAttendeeOrder(value)}
-                  aria-pressed={attendeeOrder === value}
-                  className={`px-2 py-1 rounded-lg border transition-colors ${
-                    attendeeOrder === value
-                      ? "bg-sky-900/60 border-sky-500 text-sky-200"
-                      : "bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-400 hover:text-white"}`}
-                >
-                  {label}
-                </button>
-              ))}
+              {(["name-asc", "signup-asc"] as const).map((fallback) => {
+                const active = attendeeSortField(attendeeSort) === attendeeSortField(fallback);
+                // The active button shows which way it is pointing and
+                // reverses on a second click; the other starts from its own
+                // ascending end rather than inheriting a direction.
+                const shown = active ? attendeeSort : fallback;
+                return (
+                  <button
+                    key={fallback}
+                    type="button"
+                    onClick={() => setAttendeeSort(active ? flipAttendeeSort(attendeeSort) : fallback)}
+                    aria-pressed={active}
+                    title={active ? "Click again to reverse" : `Sort by ${ATTENDEE_SORT_LABELS[fallback]}`}
+                    className={`px-2 py-1 rounded-lg border transition-colors ${
+                      active
+                        ? "bg-sky-900/60 border-sky-500 text-sky-200"
+                        : "bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-400 hover:text-white"}`}
+                  >
+                    {ATTENDEE_SORT_LABELS[shown]}
+                    {active && <span className="ml-1 text-sky-400/70">⇅</span>}
+                  </button>
+                );
+              })}
             </div>
           }
         >
@@ -462,7 +495,7 @@ export default function EventDetailPage() {
                      a.voidedAt || a.orderCancelled || a.excludedAt ? "opacity-50" : ""}`}>
                 <div className="flex-1 min-w-0">
                   <p className="text-white text-sm">
-                    {attendeeOrder === "signup" && signupPlace.has(a.ttTicketId) && (
+                    {showingSignup && signupPlace.has(a.ttTicketId) && (
                       <span className="text-slate-500 tabular-nums mr-2">{signupPlace.get(a.ttTicketId)}.</span>
                     )}
                     {a.attendeeName ?? "(no name)"}
@@ -475,8 +508,8 @@ export default function EventDetailPage() {
                   </p>
                   <p className="text-xs text-slate-500">
                     {a.orderNumber ?? "—"}
-                    {attendeeOrder === "signup" && (
-                      <> · signed up {a.signedUpAt ? signupStamp(a.signedUpAt) : "unknown"}</>
+                    {showingSignup && (
+                      <> · signed up {signupStamp(a.signedUpAt)}</>
                     )}
                     {a.canvasAnswer ? ` · picked “${a.canvasAnswer}”` : " · no canvas picked"}
                     {a.overrideDesignId ? " · overridden" : ""}
