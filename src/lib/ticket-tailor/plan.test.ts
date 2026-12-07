@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { buildDeductionPlan, posOverlap, eventDiscrepancies,
   type PlanTicket, type DeductionRowLike } from "./plan";
+import type { PartTimes } from "./parts";
 
 const t = (over: Partial<PlanTicket> & { ttTicketId: string }): PlanTicket => ({
   attendeeName: "Alex Doe", canvasAnswer: "Fenway Frank", designId: "d_fenway",
@@ -128,13 +129,37 @@ describe("POS overlap", () => {
   });
 });
 
+const NOTHING: PartTimes = { canvas: null, kits: null };
+const DEDUCTED_AT = new Date("2026-12-14T18:00:00Z");
+
+/**
+ * A deduction row moves ONE half: canvases and kits are separate rows, so an
+ * ordinary fully-deducted ticket has two. Helpers mirror that rather than
+ * hiding it, because the checks that read them are exactly the ones that go
+ * wrong when a half is assumed.
+ */
+const dedCanvas = (o: Partial<DeductionRowLike> & { ttTicketId: string }): DeductionRowLike => ({
+  designId: "d_fenway", designName: "Fenway Frank",
+  canvasRequested: 1, canvasDeducted: 1, kitsRequested: 0, kitsDeducted: 0,
+  skippedForPos: false, reversedAt: null, ...o,
+});
+const dedKits = (o: Partial<DeductionRowLike> & { ttTicketId: string }): DeductionRowLike => ({
+  designId: "d_fenway", designName: "Fenway Frank",
+  canvasRequested: 0, canvasDeducted: 0, kitsRequested: 1, kitsDeducted: 1,
+  skippedForPos: false, reversedAt: null, ...o,
+});
+const dedBoth = (o: Partial<DeductionRowLike> & { ttTicketId: string }): DeductionRowLike[] =>
+  [dedCanvas(o), dedKits(o)];
+
+const openEv = { ttEventId: "ev_1", name: "Sip & Stitch", state: "open", parts: NOTHING };
+/** Both halves off the shelf — what "confirmed" used to mean on its own. */
+const confirmedEv = (parts: Partial<PartTimes> = {}) => ({
+  ...openEv, state: "confirmed",
+  parts: { canvas: DEDUCTED_AT, kits: DEDUCTED_AT, ...parts } as PartTimes,
+});
+
 describe("discrepancies", () => {
-  const ev = { ttEventId: "ev_1", name: "Sip & Stitch", state: "open" };
-  const ded = (o: Partial<DeductionRowLike> & { ttTicketId: string }): DeductionRowLike => ({
-    designId: "d_fenway", designName: "Fenway Frank",
-    kitsRequested: 1, kitsDeducted: 1, canvasRequested: 1, canvasDeducted: 1,
-    skippedForPos: false, reversedAt: null, ...o,
-  });
+  const ev = openEv;
 
   it("names unmapped answers and lists them", () => {
     const d = eventDiscrepancies({
@@ -170,9 +195,9 @@ describe("discrepancies", () => {
 
   it("flags a void that happened after confirmation, and does not restore it", () => {
     const d = eventDiscrepancies({
-      event: { ...ev, state: "confirmed", confirmedAt: new Date("2026-12-15") },
+      event: { ...confirmedEv(), confirmedAt: new Date("2026-12-15") },
       tickets: [t({ ttTicketId: "it_1", voided: true, designName: "Whale Intro Kit" })],
-      deductions: [ded({ ttTicketId: "it_1", designName: "Whale Intro Kit" })],
+      deductions: dedBoth({ ttTicketId: "it_1", designName: "Whale Intro Kit" }),
     });
     const f = d.find((x) => x.kind === "voided_after_confirm")!;
     expect(f.message).toContain("Whale Intro Kit");
@@ -190,9 +215,9 @@ describe("discrepancies", () => {
 
   it("flags a ticket sold after confirmation", () => {
     const d = eventDiscrepancies({
-      event: { ...ev, state: "confirmed" },
+      event: confirmedEv(),
       tickets: [t({ ttTicketId: "it_1" }), t({ ttTicketId: "it_2" })],
-      deductions: [ded({ ttTicketId: "it_1" })],
+      deductions: dedBoth({ ttTicketId: "it_1" }),
     });
     const f = d.find((x) => x.kind === "new_ticket_after_confirm")!;
     expect(f.count).toBe(1);
@@ -201,9 +226,9 @@ describe("discrepancies", () => {
 
   it("flags an override that moved after confirmation", () => {
     const d = eventDiscrepancies({
-      event: { ...ev, state: "confirmed" },
+      event: confirmedEv(),
       tickets: [t({ ttTicketId: "it_1", designId: "d_lobster", designName: "Lobster" })],
-      deductions: [ded({ ttTicketId: "it_1", designId: "d_fenway", designName: "Fenway Frank" })],
+      deductions: dedBoth({ ttTicketId: "it_1", designId: "d_fenway", designName: "Fenway Frank" }),
     });
     const f = d.find((x) => x.kind === "override_changed_after_confirm")!;
     expect(f.message).toContain("Lobster");
@@ -211,31 +236,40 @@ describe("discrepancies", () => {
   });
 
   it("flags a clamped deduction with what it fell short by", () => {
+    // One message per half, because each half is its own row: they ran out at
+    // different moments and are put right separately.
     const d = eventDiscrepancies({
-      event: { ...ev, state: "confirmed" },
+      event: confirmedEv(),
       tickets: [t({ ttTicketId: "it_1" })],
-      deductions: [ded({ ttTicketId: "it_1", canvasRequested: 3, canvasDeducted: 1, kitsRequested: 3, kitsDeducted: 2 })],
+      deductions: [
+        dedCanvas({ ttTicketId: "it_1", canvasRequested: 3, canvasDeducted: 1 }),
+        dedKits({ ttTicketId: "it_1", kitsRequested: 3, kitsDeducted: 2 }),
+      ],
     });
-    const f = d.find((x) => x.kind === "clamped_deduction")!;
-    expect(f.message).toMatch(/2 more canvases/);
-    expect(f.message).toMatch(/1 more kit/);
-    expect(f.message).toMatch(/understated/);
+    const msgs = d.filter((x) => x.kind === "clamped_deduction").map((x) => x.message);
+    expect(msgs).toHaveLength(2);
+    expect(msgs.join(" ")).toMatch(/2 more canvases/);
+    expect(msgs.join(" ")).toMatch(/1 more kit/);
+    expect(msgs.every((m) => /understated/.test(m))).toBe(true);
   });
 
   it("ignores a clamp on a row deliberately skipped for POS", () => {
     const d = eventDiscrepancies({
-      event: { ...ev, state: "confirmed" },
+      event: confirmedEv(),
       tickets: [t({ ttTicketId: "it_1" })],
-      deductions: [ded({ ttTicketId: "it_1", skippedForPos: true, canvasRequested: 1, canvasDeducted: 0, kitsRequested: 1, kitsDeducted: 0 })],
+      deductions: [
+        dedCanvas({ ttTicketId: "it_1", skippedForPos: true, canvasDeducted: 0 }),
+        dedKits({ ttTicketId: "it_1", skippedForPos: true, kitsDeducted: 0 }),
+      ],
     });
     expect(d.find((x) => x.kind === "clamped_deduction")).toBeUndefined();
   });
 
   it("ignores a reversed deduction entirely", () => {
     const d = eventDiscrepancies({
-      event: { ...ev, state: "confirmed" },
+      event: confirmedEv(),
       tickets: [t({ ttTicketId: "it_1", voided: true })],
-      deductions: [ded({ ttTicketId: "it_1", reversedAt: new Date() })],
+      deductions: dedBoth({ ttTicketId: "it_1", reversedAt: new Date() }),
     });
     expect(d.find((x) => x.kind === "voided_after_confirm")).toBeUndefined();
   });
@@ -277,11 +311,114 @@ describe("discrepancies", () => {
     expect(d.find((x) => x.kind === "historical_unconfirmed")).toBeUndefined();
   });
 
+  it("says nothing about kits while only the canvases have been deducted", () => {
+    // The trap this whole split walks into: on a canvas-only confirmation
+    // EVERY ticket is missing its kit row, so a per-ticket check reports the
+    // entire event as un-deducted late signups.
+    const d = eventDiscrepancies({
+      event: confirmedEv({ kits: null }),
+      tickets: [t({ ttTicketId: "it_1" }), t({ ttTicketId: "it_2" })],
+      deductions: [dedCanvas({ ttTicketId: "it_1" }), dedCanvas({ ttTicketId: "it_2" })],
+    });
+    expect(d).toEqual([]);
+  });
+
+  it("says nothing about canvases while only the kits have been deducted", () => {
+    const d = eventDiscrepancies({
+      event: confirmedEv({ canvas: null }),
+      tickets: [t({ ttTicketId: "it_1" })],
+      deductions: [dedKits({ ttTicketId: "it_1" })],
+    });
+    expect(d).toEqual([]);
+  });
+
+  it("flags a ticket that got its canvas but not its kit once both halves are out", () => {
+    const d = eventDiscrepancies({
+      event: confirmedEv(),
+      tickets: [t({ ttTicketId: "it_1" })],
+      deductions: [dedCanvas({ ttTicketId: "it_1" })],
+    });
+    const f = d.find((x) => x.kind === "new_ticket_after_confirm")!;
+    expect(f.ttTicketIds).toEqual(["it_1"]);
+    expect(f.message).toMatch(/missing kits/);
+    // Its canvas IS deducted — saying "stock" would send someone looking for
+    // a canvas that is already pulled.
+    expect(f.message).not.toMatch(/missing stock/);
+  });
+
+  it("names both halves when one ticket is short of each", () => {
+    // A real late signup needs everything while everyone else is only waiting
+    // on a bag. The message has to cover the union, not whichever came first.
+    const d = eventDiscrepancies({
+      event: confirmedEv(),
+      tickets: [t({ ttTicketId: "it_1" }), t({ ttTicketId: "it_2" })],
+      deductions: [dedCanvas({ ttTicketId: "it_1" })],
+    });
+    const f = d.find((x) => x.kind === "new_ticket_after_confirm")!;
+    expect(f.ttTicketIds).toEqual(["it_1", "it_2"]);
+    expect(f.message).toMatch(/missing stock/);
+  });
+
+  it("does not ask for a kit for a ticket that never needed one", () => {
+    const d = eventDiscrepancies({
+      event: confirmedEv(),
+      tickets: [t({ ttTicketId: "it_1", needsKit: false })],
+      deductions: [dedCanvas({ ttTicketId: "it_1" })],
+    });
+    expect(d).toEqual([]);
+  });
+
+  it("still catches a genuine late signup on a canvas-only event", () => {
+    const d = eventDiscrepancies({
+      event: confirmedEv({ kits: null }),
+      tickets: [t({ ttTicketId: "it_1" }), t({ ttTicketId: "it_2" })],
+      deductions: [dedCanvas({ ttTicketId: "it_1" })],
+    });
+    const f = d.find((x) => x.kind === "new_ticket_after_confirm")!;
+    expect(f.ttTicketIds).toEqual(["it_2"]);
+  });
+
+  it("raises nothing at all while neither half has been deducted", () => {
+    // "confirmed" is not read off `state` any more; an event whose halves were
+    // both put back must stop reporting voids and late signups.
+    const d = eventDiscrepancies({
+      event: { ...openEv, state: "confirmed" },
+      tickets: [t({ ttTicketId: "it_1", voided: true }), t({ ttTicketId: "it_2" })],
+      deductions: [],
+    });
+    expect(d.find((x) => x.kind === "voided_after_confirm")).toBeUndefined();
+    expect(d.find((x) => x.kind === "new_ticket_after_confirm")).toBeUndefined();
+  });
+
+  it("flags a void once either half has gone, not only when both have", () => {
+    const d = eventDiscrepancies({
+      event: confirmedEv({ kits: null }),
+      tickets: [t({ ttTicketId: "it_1", voided: true, designName: "Whale Intro Kit" })],
+      deductions: [dedCanvas({ ttTicketId: "it_1", designName: "Whale Intro Kit" })],
+    });
+    const f = d.find((x) => x.kind === "voided_after_confirm")!;
+    expect(f.message).toContain("Whale Intro Kit");
+    // One canvas, no kits — the message must not claim a bag went out too.
+    expect(f.message).toMatch(/1 canvas/);
+    expect(f.message).not.toMatch(/kit[s ]/);
+  });
+
+  it("adds both halves of a ticket together when reporting a void", () => {
+    const d = eventDiscrepancies({
+      event: confirmedEv(),
+      tickets: [t({ ttTicketId: "it_1", voided: true })],
+      deductions: dedBoth({ ttTicketId: "it_1" }),
+    });
+    const f = d.find((x) => x.kind === "voided_after_confirm")!;
+    expect(f.message).toMatch(/1 canvas/);
+    expect(f.message).toMatch(/1 kit/);
+  });
+
   it("finds nothing wrong with a clean confirmed event", () => {
     const d = eventDiscrepancies({
-      event: { ...ev, state: "confirmed" },
+      event: confirmedEv(),
       tickets: [t({ ttTicketId: "it_1" })],
-      deductions: [ded({ ttTicketId: "it_1" })],
+      deductions: dedBoth({ ttTicketId: "it_1" }),
       posEvent: { day: "2026-12-14", kind: "sip_and_stitch", name: "Sip & Stitch" },
     });
     expect(d).toEqual([]);
@@ -289,7 +426,7 @@ describe("discrepancies", () => {
 });
 
 describe("deliberately excluded tickets", () => {
-  const ev = { ttEventId: "ev_1", name: "Sip & Stitch", state: "open" };
+  const ev = openEv;
 
   it("leaves an excluded ticket out of the plan", () => {
     const p = buildDeductionPlan([
@@ -327,13 +464,9 @@ describe("deliberately excluded tickets", () => {
     // Excluding after the stock moved is not the same as it never counting —
     // somebody has to decide whether to put it back.
     const d = eventDiscrepancies({
-      event: { ...ev, state: "confirmed" },
+      event: confirmedEv(),
       tickets: [t({ ttTicketId: "it_1", manuallyExcluded: true, designName: "Fenway Frank" })],
-      deductions: [{
-        ttTicketId: "it_1", designId: "d_fenway", designName: "Fenway Frank",
-        kitsRequested: 1, kitsDeducted: 1, canvasRequested: 1, canvasDeducted: 1,
-        skippedForPos: false, reversedAt: null,
-      }],
+      deductions: dedBoth({ ttTicketId: "it_1", designId: "d_fenway", designName: "Fenway Frank" }),
     });
     const f = d.find((x) => x.kind === "voided_after_confirm")!;
     expect(f.message).toMatch(/left out/);

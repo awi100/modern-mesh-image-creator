@@ -7,6 +7,16 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { mutApi } from "@/lib/mut-api";
 import DesignPicker from "@/components/events/DesignPicker";
 import {
+  PART_TITLE,
+  STOCK_PARTS,
+  allDeducted,
+  anyDeducted,
+  isDeducted,
+  partNoun,
+  type PartTimes,
+  type StockPart,
+} from "@/lib/ticket-tailor/parts";
+import {
   ATTENDEE_SORT_LABELS,
   DEFAULT_ATTENDEE_SORT,
   attendeeSortField,
@@ -33,7 +43,7 @@ interface Stock {
 interface ToBring { designId: string; designName: string | null; tickets: number; canvas: number; kits: number; stock: Stock | null }
 interface Discrepancy { kind: string; message: string; count?: number; ttTicketIds?: string[] }
 interface Deduction {
-  id: string; ttTicketId: string; designName: string | null; location: string;
+  id: string; ttTicketId: string; designName: string | null; part: string; location: string;
   canvasRequested: number; canvasDeducted: number; kitsRequested: number; kitsDeducted: number;
   canvasFromAndover: number; kitsFromAndover: number; skippedForPos: boolean; reversedAt: string | null;
 }
@@ -41,7 +51,9 @@ interface Detail {
   event: {
     id: string; ttEventId: string; name: string; venueName: string | null; startsAt: string;
     state: string; allowHistoricalConfirm: boolean; confirmedAt: string | null;
-    confirmLocation: string | null; confirmDeductKits: boolean; lastSyncedAt: string | null; posDay: string;
+    confirmLocation: string | null; lastSyncedAt: string | null; posDay: string;
+    /** When each half came off the shelf, or null while it is still on it. */
+    canvasConfirmedAt: string | null; kitsConfirmedAt: string | null;
   };
   attendees: Attendee[];
   toBring: ToBring[];
@@ -52,14 +64,22 @@ interface Detail {
   deductions: Deduction[];
   revenueCents: number;
 }
-interface PlanLine extends ToBring {
-  canvasDraw: { fromPrimary: number; fromAndover: number; total: number; short: number } | null;
-  kitDraw: { fromPrimary: number; fromAndover: number; total: number; short: number } | null;
+interface PartPlan {
+  deductedAt: string | null;
+  /** Units this half would take, after its own skip list. */
+  total: number;
+  draws: { designId: string; designName: string | null; want: number;
+           fromPrimary: number; fromAndover: number; short: number }[];
+  short: { designId: string; designName: string | null; short: number }[];
+  skipped: { designId: string; designName: string | null; canvas: number; kits: number }[];
+  canConfirm: boolean;
 }
 interface PlanResp {
-  location: string; totalCanvas: number; totalKits: number; lines: PlanLine[];
-  skipped: { designId: string; designName: string | null; canvas: number; kits: number }[];
-  posOverlap: Detail["posOverlap"]; blockers: string[]; canConfirm: boolean;
+  location: string;
+  posOverlap: Detail["posOverlap"]; blockers: string[];
+  /** One block per half — canvases and kits are deducted separately, each
+   *  with its own "already rung up through POS" list. */
+  parts: Record<StockPart, PartPlan>;
 }
 
 const money = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
@@ -92,8 +112,16 @@ export default function EventDetailPage() {
   // Events always draw on home stock, falling back to Andover. There is no
   // choice to make, so there is no control for it.
   const location = "home" as const;
-  const [deductKits, setDeductKits] = useState(true);
-  const [skip, setSkip] = useState<Set<string>>(new Set());
+  /**
+   * "Already rung up through POS", answered once PER HALF.
+   *
+   * The till sells the two separately — a canvas can go over the counter with
+   * no bag — so one shared list would skip a kit no POS sale ever took. The
+   * two presses are usually days apart anyway, so each asks for itself.
+   */
+  const [skip, setSkip] = useState<Record<StockPart, Set<string>>>(
+    { canvas: new Set(), kits: new Set() },
+  );
 
   const load = useCallback(async () => {
     try {
@@ -101,7 +129,6 @@ export default function EventDetailPage() {
       if (!res.ok) throw new Error(`Could not load event (${res.status})`);
       const data: Detail = await res.json();
       setD(data);
-      setDeductKits(data.event.confirmDeductKits);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load event");
@@ -111,35 +138,50 @@ export default function EventDetailPage() {
   }, [id]);
 
   const loadPlan = useCallback(async () => {
-    const qs = new URLSearchParams({ location, deductKits: String(deductKits) });
-    if (skip.size) qs.set("skip", [...skip].join(","));
+    const qs = new URLSearchParams({ location });
+    if (skip.canvas.size) qs.set("skipCanvas", [...skip.canvas].join(","));
+    if (skip.kits.size) qs.set("skipKits", [...skip.kits].join(","));
     const res = await fetch(`/api/ticket-tailor/events/${id}/plan?${qs}`);
     if (res.ok) setPlan(await res.json());
-  }, [id, location, deductKits, skip]);
+  }, [id, location, skip]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (d) loadPlan(); }, [d, loadPlan]);
 
-  const confirmed = d?.event.state === "confirmed";
+  /**
+   * Which halves have come off the shelf.
+   *
+   * The two timestamps are the authority, not `state` — "confirmed" only says
+   * that SOMETHING has been deducted, which is what the voids-and-late-signups
+   * checks hang off. Reading it as "all done" is what would hide the half
+   * still sitting on the shelf.
+   */
+  const parts: PartTimes<string> = useMemo(
+    () => ({ canvas: d?.event.canvasConfirmedAt ?? null, kits: d?.event.kitsConfirmedAt ?? null }),
+    [d],
+  );
 
-  const deduct = async () => {
+  const deduct = async (part: StockPart) => {
     if (!plan || !d) return;
+    const n = plan.parts[part].total;
     const msg =
-      `Deduct ${plan.totalCanvas} canvases` + (plan.totalKits ? ` and ${plan.totalKits} kits` : "") +
-      ` from home stock?\n\n` +
-      `Only do this once you have physically pulled them. You can undo it, but it changes real counts.`;
+      `Deduct ${n} ${partNoun(part, n)} from home stock?\n\n` +
+      (part === "kits"
+        ? `Only the bags of thread — the canvases are a separate press.`
+        : `Only the canvases — the bags of thread are a separate press.`) +
+      `\n\nDo this once you have physically pulled them. You can undo it, but it changes real counts.`;
     if (!confirm(msg)) return;
     setBusy(true); setError(null); setNote(null);
     try {
       const res = await mutApi(`/api/ticket-tailor/events/${id}/confirm`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ location, deductKits, skipDesignIds: [...skip] }),
+        body: JSON.stringify({ part, location, skipDesignIds: [...skip[part]] }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `Failed (${res.status})`);
       setNote(
-        `Deducted ${data.canvasDeducted} canvases and ${data.kitsDeducted} kits from home.` +
+        `Deducted ${data.deducted} ${data.noun} from home.` +
         (data.shortLines ? ` ${data.shortLines} lines came up short — see below.` : "") +
         (data.skipped ? ` ${data.skipped} skipped as already sold through POS.` : ""),
       );
@@ -149,11 +191,16 @@ export default function EventDetailPage() {
     } finally { setBusy(false); }
   };
 
-  const undo = async () => {
-    if (!confirm("Put all of this event's canvases and kits back? Each unit returns to where it came from.")) return;
+  /** `part` puts one half back; null puts everything back. */
+  const undo = async (part: StockPart | null) => {
+    const what = part ? `this event's ${partNoun(part, 2)}` : "all of this event's canvases and kits";
+    if (!confirm(`Put ${what} back? Each unit returns to where it came from.`)) return;
     setBusy(true); setError(null); setNote(null);
     try {
-      const res = await mutApi(`/api/ticket-tailor/events/${id}/confirm`, { method: "DELETE" });
+      const res = await mutApi(
+        `/api/ticket-tailor/events/${id}/confirm${part ? `?part=${part}` : ""}`,
+        { method: "DELETE" },
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `Failed (${res.status})`);
       setNote(`Put back ${data.restoredCanvas} canvases and ${data.restoredKits} kits.`);
@@ -306,12 +353,17 @@ export default function EventDetailPage() {
       crumb={d.event.name}
       right={
         <span className={`px-3 py-1 rounded-full text-sm font-medium ${
-          confirmed ? "bg-emerald-900/60 text-emerald-300"
+          allDeducted(parts) ? "bg-emerald-900/60 text-emerald-300"
+          : anyDeducted(parts) ? "bg-amber-900/60 text-amber-200"
           : d.event.state === "historical" ? "bg-slate-700 text-slate-300"
           : "bg-sky-900/60 text-sky-300"}`}>
-          {confirmed
+          {/* Half-deducted has to read as half-deducted. A canvas-only event
+              badged "Stock deducted" is how the bags get forgotten. */}
+          {allDeducted(parts)
             ? `Stock deducted ${d.event.confirmedAt ? new Date(d.event.confirmedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : ""}`
-            : d.event.state === "historical" ? "Historical" : "Stock not deducted"}
+            : anyDeducted(parts)
+              ? `${isDeducted(parts, "canvas") ? "Canvases" : "Kits"} deducted · ${isDeducted(parts, "canvas") ? "kits" : "canvases"} still to go`
+              : d.event.state === "historical" ? "Historical" : "Stock not deducted"}
         </span>
       }
     >
@@ -439,22 +491,27 @@ export default function EventDetailPage() {
           )}
         </Card>
 
-        {confirmed ? (
-          <Card title="Stock has been deducted"
-                subtitle={`${d.event.confirmedAt ? new Date(d.event.confirmedAt).toLocaleString() : ""} · from ${d.event.confirmLocation ?? "home"} stock`}>
-            <DeductionTable rows={d.deductions} />
-            <button onClick={undo} disabled={busy}
-              className="mt-4 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-sm disabled:opacity-50">
-              {busy ? "Working…" : "Undo — put it all back"}
-            </button>
-          </Card>
-        ) : (
-          <ConfirmPanel
-            plan={plan} location={location}
-            deductKits={deductKits} setDeductKits={setDeductKits}
-            skip={skip} setSkip={setSkip} onDeduct={deduct} busy={busy}
+        {/* One card per half. Canvases are pulled days ahead and the bags of
+            thread are often made the night before, so each is deducted — and
+            put back — on its own. */}
+        {STOCK_PARTS.map((part) => (
+          <PartCard
+            key={part} part={part} plan={plan} deductions={d.deductions}
+            deductedAt={parts[part]} location={d.event.confirmLocation ?? "home"}
+            skip={skip[part]}
+            setSkip={(next) => setSkip((prev) => ({ ...prev, [part]: next }))}
             posDay={d.event.posDay}
+            onDeduct={() => deduct(part)} onUndo={() => undo(part)} busy={busy}
           />
+        ))}
+
+        {allDeducted(parts) && (
+          <div className="text-right">
+            <button onClick={() => undo(null)} disabled={busy}
+              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 rounded-lg text-sm disabled:opacity-50">
+              {busy ? "Working…" : "Undo both — put it all back"}
+            </button>
+          </div>
         )}
 
         <Card
@@ -542,41 +599,81 @@ export default function EventDetailPage() {
   );
 }
 
-function ConfirmPanel({
-  plan, location, deductKits, setDeductKits, skip, setSkip, onDeduct, busy, posDay,
+/**
+ * One half of an event's stock: the canvases, or the bags of thread.
+ *
+ * Deducted, it shows what came off and offers to put that half back. Still on
+ * the shelf, it shows what it would take, where from, and what would fall
+ * short. The two halves never share a button, because they are pulled days
+ * apart and a single press is what used to force deducting bags that had not
+ * been made yet.
+ */
+function PartCard({
+  part, plan, deductions, deductedAt, location, skip, setSkip, posDay, onDeduct, onUndo, busy,
 }: {
-  plan: PlanResp | null; location: "home" | "market";
-  deductKits: boolean; setDeductKits: (b: boolean) => void;
+  part: StockPart;
+  plan: PlanResp | null;
+  deductions: Deduction[];
+  deductedAt: string | null;
+  location: string;
   skip: Set<string>; setSkip: (s: Set<string>) => void;
-  onDeduct: () => void; busy: boolean; posDay: string;
+  posDay: string;
+  onDeduct: () => void; onUndo: () => void; busy: boolean;
 }) {
+  const noun = partNoun(part, 2);
+
+  if (deductedAt) {
+    const rows = deductions.filter((r) => r.part === part);
+    return (
+      <Card
+        title={`${PART_TITLE[part]} deducted`}
+        subtitle={`${new Date(deductedAt).toLocaleString()} · from ${location} stock`}
+      >
+        <DeductionTable rows={rows} part={part} />
+        <button onClick={onUndo} disabled={busy}
+          className="mt-4 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-sm disabled:opacity-50">
+          {busy ? "Working…" : `Put the ${noun} back`}
+        </button>
+      </Card>
+    );
+  }
+
   if (!plan) return null;
-  const short = plan.lines.filter((l) => (l.canvasDraw?.short ?? 0) > 0 || (l.kitDraw?.short ?? 0) > 0);
+  const p = plan.parts[part];
+  /**
+   * The POS question belongs on BOTH halves, and the ticks are per press.
+   *
+   * `skip` is local state sent with whichever button is pressed. The two
+   * presses are usually days apart — different page loads — so a tick made
+   * before deducting the canvases is simply gone by the time the kits are
+   * deducted. Showing this only on the canvas half would mean the kits half
+   * always sent an empty skip list and re-deducted bags the till already took;
+   * POS sells kits as well as canvases (`posKits`), so there is nothing
+   * canvas-specific about the question — but the KITS half only asks about
+   * designs the till actually sold a kit of. A canvas-only POS sale took no
+   * bag, so offering to skip its kit would be offering to lose one.
+   */
+  const posRows = plan.posOverlap.filter((o) => (part === "canvas" ? o.posUnits : o.posKits) > 0);
+  const showPos = posRows.length > 0;
 
   return (
-    <Card title="Pull the canvases, then deduct"
-          subtitle="Nothing has come off stock yet. Press the button once the canvases and kits are physically pulled.">
-      <div className="flex flex-wrap items-center gap-4 mb-4">
-        <p className="text-sm text-slate-400">
-          Taking from <span className="text-slate-200 font-medium">home stock</span>, falling back to
-          Andover. The market tote is left alone — it is for craft markets.
-        </p>
-        <label className="flex items-center gap-2 text-sm text-slate-300">
-          <input type="checkbox" checked={deductKits} onChange={(e) => setDeductKits(e.target.checked)} className="accent-sky-500" />
-          Also deduct kits
-        </label>
-      </div>
+    <Card
+      title={`${PART_TITLE[part]} — not deducted yet`}
+      subtitle={part === "canvas"
+        ? "Press this once the canvases are physically pulled. The bags of thread are a separate press."
+        : "Press this once the bags of thread are made and packed. The canvases are a separate press."}
+    >
+      <p className="text-sm text-slate-400 mb-4">
+        Taking from <span className="text-slate-200 font-medium">home stock</span>, falling back to
+        Andover. The market tote is left alone — it is for craft markets.
+      </p>
 
-      {short.length > 0 && (
+      {p.short.length > 0 && (
         <div className="mb-4 text-sm text-red-300 bg-red-950/30 border border-red-900/60 rounded-lg px-3 py-2">
-          <p className="font-medium">Not enough stock for everything:</p>
+          <p className="font-medium">Not enough {noun} for everything:</p>
           <ul className="mt-1 space-y-0.5">
-            {short.map((l) => (
-              <li key={l.designId}>
-                {l.designName}: {(l.canvasDraw?.short ?? 0) > 0 && `${l.canvasDraw!.short} canvas short`}
-                {(l.canvasDraw?.short ?? 0) > 0 && (l.kitDraw?.short ?? 0) > 0 && ", "}
-                {(l.kitDraw?.short ?? 0) > 0 && `${l.kitDraw!.short} kits short`}
-              </li>
+            {p.short.map((l) => (
+              <li key={l.designId}>{l.designName}: {l.short} short</li>
             ))}
           </ul>
           <p className="mt-1 text-xs text-red-400">
@@ -585,17 +682,19 @@ function ConfirmPanel({
         </div>
       )}
 
-      {plan.posOverlap.length > 0 && (
+      {showPos && (
         <div className="mb-4 text-sm bg-amber-950/30 border border-amber-900/60 rounded-lg px-3 py-2">
           <p className="text-amber-300 font-medium">
             These designs were also sold through Shopify POS on {posDay}
           </p>
           <p className="text-xs text-amber-400/90 mt-1">
-            They may be the same canvases rung up at the table, or extra things people bought.
+            They may be the same ones rung up at the table, or extra things people bought.
             Tick any that were already deducted by the POS sale, so they are not taken twice.
+            These ticks are for the {noun} only — the other half asks separately, because
+            the till sells the two on their own.
           </p>
           <div className="mt-2 space-y-1">
-            {plan.posOverlap.map((o) => (
+            {posRows.map((o) => (
               <label key={o.designId} className="flex items-center gap-2 text-slate-300">
                 <input type="checkbox" checked={skip.has(o.designId)} className="accent-amber-500"
                   onChange={(e) => {
@@ -605,7 +704,8 @@ function ConfirmPanel({
                   }} />
                 <span>{o.designName}</span>
                 <span className="text-xs text-slate-500">
-                  {o.tickets} ticket{o.tickets === 1 ? "" : "s"} · POS sold {o.posUnits}{o.posKits ? ` (${o.posKits} as kits)` : ""}
+                  {o.tickets} ticket{o.tickets === 1 ? "" : "s"} · POS sold{" "}
+                  {part === "canvas" ? `${o.posUnits} canvases` : `${o.posKits} as kits`}
                 </span>
               </label>
             ))}
@@ -619,35 +719,44 @@ function ConfirmPanel({
         </ul>
       )}
 
-      <button onClick={onDeduct} disabled={busy || !plan.canConfirm}
+      <button onClick={onDeduct} disabled={busy || !p.canConfirm}
         className="px-5 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium disabled:opacity-40 disabled:cursor-not-allowed">
         {busy ? "Deducting…"
-          : `Deduct ${plan.totalCanvas} canvas${plan.totalCanvas === 1 ? "" : "es"}` +
-            (plan.totalKits ? ` and ${plan.totalKits} kit${plan.totalKits === 1 ? "" : "s"}` : "") +
-            ` from home`}
+          : p.total > 0
+            ? `Deduct ${p.total} ${partNoun(part, p.total)} from home`
+            /* Nothing to take, but the half still has to be marked done:
+               otherwise a later signup is reported as missing its kit forever. */
+            : `No ${noun} on this event — mark them done`}
       </button>
-      {plan.skipped.length > 0 && (
+      {p.skipped.length > 0 && (
         <p className="text-xs text-slate-500 mt-2">
-          Skipping {plan.skipped.map((s) => s.designName).join(", ")} — recorded as already sold through POS.
+          Skipping {p.skipped.map((sk) => sk.designName).join(", ")} — recorded as already sold through POS.
         </p>
       )}
     </Card>
   );
 }
 
-function DeductionTable({ rows }: { rows: Deduction[] }) {
+/** The audit rows of ONE half, totalled per design. */
+function DeductionTable({ rows, part }: { rows: Deduction[]; part: StockPart }) {
   const live = rows.filter((r) => !r.reversedAt);
-  const byDesign = new Map<string, { name: string; canvasReq: number; canvasGot: number; kitsReq: number; kitsGot: number; andover: number; skipped: number }>();
+  const got = (r: Deduction) => (part === "canvas" ? r.canvasDeducted : r.kitsDeducted);
+  const req = (r: Deduction) => (part === "canvas" ? r.canvasRequested : r.kitsRequested);
+  const fromAndover = (r: Deduction) => (part === "canvas" ? r.canvasFromAndover : r.kitsFromAndover);
+
+  const byDesign = new Map<string, { name: string; req: number; got: number; andover: number; skipped: number }>();
   for (const r of live) {
     const k = r.designName ?? "?";
-    const e = byDesign.get(k) ?? { name: k, canvasReq: 0, canvasGot: 0, kitsReq: 0, kitsGot: 0, andover: 0, skipped: 0 };
-    e.canvasReq += r.canvasRequested; e.canvasGot += r.canvasDeducted;
-    e.kitsReq += r.kitsRequested; e.kitsGot += r.kitsDeducted;
-    e.andover += r.canvasFromAndover + r.kitsFromAndover;
+    const e = byDesign.get(k) ?? { name: k, req: 0, got: 0, andover: 0, skipped: 0 };
+    e.req += req(r); e.got += got(r); e.andover += fromAndover(r);
     if (r.skippedForPos) e.skipped++;
     byDesign.set(k, e);
   }
-  const list = [...byDesign.values()].sort((a, b) => b.canvasGot - a.canvasGot);
+  const list = [...byDesign.values()].sort((a, b) => b.got - a.got);
+
+  if (list.length === 0) {
+    return <p className="text-sm text-slate-500">Nothing to take — recorded as done.</p>;
+  }
 
   return (
     <div className="overflow-x-auto">
@@ -655,26 +764,21 @@ function DeductionTable({ rows }: { rows: Deduction[] }) {
         <thead>
           <tr className="text-xs text-slate-500 text-left">
             <th className="pb-2">Design</th>
-            <th className="pb-2 text-center">Canvas</th>
-            <th className="pb-2 text-center">Kits</th>
+            <th className="pb-2 text-center">{PART_TITLE[part]}</th>
             <th className="pb-2">From Andover</th>
           </tr>
         </thead>
         <tbody>
           {list.map((r) => {
-            const shortC = r.canvasGot < r.canvasReq && !r.skipped;
-            const shortK = r.kitsGot < r.kitsReq && !r.skipped;
+            const short = r.got < r.req && !r.skipped;
             return (
               <tr key={r.name} className="border-t border-slate-700">
                 <td className="py-2 text-white">
                   {r.name}
                   {r.skipped > 0 && <span className="ml-2 text-xs text-slate-500">skipped — POS</span>}
                 </td>
-                <td className={`py-2 text-center ${shortC ? "text-red-400 font-medium" : "text-slate-300"}`}>
-                  {r.canvasGot}{shortC ? ` of ${r.canvasReq}` : ""}
-                </td>
-                <td className={`py-2 text-center ${shortK ? "text-red-400 font-medium" : "text-slate-300"}`}>
-                  {r.kitsGot}{shortK ? ` of ${r.kitsReq}` : ""}
+                <td className={`py-2 text-center ${short ? "text-red-400 font-medium" : "text-slate-300"}`}>
+                  {r.got}{short ? ` of ${r.req}` : ""}
                 </td>
                 <td className="py-2 text-slate-500">{r.andover || "—"}</td>
               </tr>

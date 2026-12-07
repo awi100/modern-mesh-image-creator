@@ -13,6 +13,10 @@ export interface EventListRow {
   state: string;
   ttStatus: string | null;
   confirmedAt: string | null;
+  /** Each half of the stock, deducted independently. A canvas-only event must
+   *  not read as finished on this list. */
+  canvasConfirmedAt: string | null;
+  kitsConfirmedAt: string | null;
   allowHistoricalConfirm: boolean;
   tickets: number;
   liveTickets: number;
@@ -67,6 +71,8 @@ export async function GET() {
       state: e.state,
       ttStatus: e.ttStatus,
       confirmedAt: e.confirmedAt?.toISOString() ?? null,
+      canvasConfirmedAt: e.canvasConfirmedAt?.toISOString() ?? null,
+      kitsConfirmedAt: e.kitsConfirmedAt?.toISOString() ?? null,
       allowHistoricalConfirm: e.allowHistoricalConfirm,
       tickets: e.tickets.length,
       liveTickets: live.length,

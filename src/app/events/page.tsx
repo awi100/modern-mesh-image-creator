@@ -9,6 +9,7 @@ import type { EventListRow } from "@/app/api/ticket-tailor/events/route";
 // component — the import is erased at compile time.
 import type { SyncResult } from "@/lib/ticket-tailor/sync";
 import type { WebhookHealth } from "@/app/api/ticket-tailor/webhooks/route";
+import { allDeducted, anyDeducted, isDeducted, type PartTimes } from "@/lib/ticket-tailor/parts";
 
 /** What the sync route returns: a SyncResult, or { error } when it fails. */
 type SyncResponse = SyncResult & { error?: string };
@@ -245,7 +246,12 @@ function Row({ r }: { r: EventListRow }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-white font-medium">{r.name}</span>
-            <StateBadge state={r.state} confirmedAt={r.confirmedAt} needsAttention={needsAttention} />
+            <StateBadge
+              state={r.state}
+              confirmedAt={r.confirmedAt}
+              parts={{ canvas: r.canvasConfirmedAt, kits: r.kitsConfirmedAt }}
+              needsAttention={needsAttention}
+            />
           </div>
           <p className="text-sm text-slate-400 mt-0.5">
             {new Date(r.startsAt).toLocaleDateString(undefined, {
@@ -278,13 +284,27 @@ function Stat({ label, value, tone = "text-white" }: { label: string; value: num
   );
 }
 
-function StateBadge({ state, confirmedAt, needsAttention }: { state: string; confirmedAt: string | null; needsAttention: boolean }) {
+function StateBadge({ state, confirmedAt, parts, needsAttention }: {
+  state: string; confirmedAt: string | null; parts: PartTimes<string>; needsAttention: boolean;
+}) {
   // "Deducted" wins over everything: once stock has moved, that is the single
   // most important thing to know about an event.
-  if (state === "confirmed") {
+  if (allDeducted(parts)) {
     return (
       <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-900/60 text-emerald-300">
         Deducted{confirmedAt ? ` ${new Date(confirmedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}
+      </span>
+    );
+  }
+  // Half of it. Badging this "Deducted" is how the other half gets forgotten,
+  // and it outranks "needs attention" for the same reason the full state does.
+  if (anyDeducted(parts)) {
+    const done = isDeducted(parts, "canvas") ? "Canvases" : "Kits";
+    const left = isDeducted(parts, "canvas") ? "kits" : "canvases";
+    return (
+      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-900/60 text-amber-200"
+            title={`${done} are off the shelf; the ${left} are not.`}>
+        {done} only
       </span>
     );
   }

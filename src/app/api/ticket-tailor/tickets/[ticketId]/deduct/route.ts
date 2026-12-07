@@ -4,17 +4,24 @@ import { isAuthenticated } from "@/lib/session";
 import { lockOrder, lockDesigns } from "@/lib/order-lock";
 import { deductKits, lockKitGroups } from "@/lib/kit-group";
 import { deductCanvas } from "@/lib/canvas-stock";
+import { STOCK_PARTS, anyDeducted, isDeducted, partTimes, rowIsPart, type StockPart } from "@/lib/ticket-tailor/parts";
 
 export const dynamic = "force-dynamic";
 
 /**
  * POST /api/ticket-tailor/tickets/[ticketId]/deduct
  *
- * Deduct one ticket that arrived after the event was confirmed — a late signup,
- * or a ticket whose canvas was identified only afterwards.
+ * Deduct one ticket that arrived after the event's stock came off — a late
+ * signup, or a ticket whose canvas was identified only afterwards.
  *
  * Uses the options the event was confirmed with, so a late ticket comes out of
  * the same place as the rest rather than wherever the defaults currently point.
+ *
+ * It also matches the event HALF FOR HALF. An event whose canvases have gone
+ * but whose kits have not gives this ticket a canvas and no bag; when the kits
+ * half is deducted later, the event-level pass picks this ticket up with
+ * everyone else. Deducting a bag here that the rest of the event has not yet
+ * taken would leave one attendee's thread missing from the count.
  */
 export async function POST(_request: NextRequest, { params }: { params: Promise<{ ticketId: string }> }) {
   if (!(await isAuthenticated())) {
@@ -28,7 +35,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
       resolvedDesign: { select: { id: true, name: true } },
       overrideDesign: { select: { id: true, name: true } },
       order: { select: { status: true } },
-      event: { select: { state: true, confirmLocation: true, confirmDeductKits: true } },
+      event: { select: { id: true, confirmLocation: true, canvasConfirmedAt: true, kitsConfirmedAt: true } },
     },
   });
   if (!ticket) return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
@@ -43,46 +50,82 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   if ((ticket.order?.status ?? "").toLowerCase() === "cancelled") {
     return NextResponse.json({ error: "This ticket's order was cancelled." }, { status: 409 });
   }
-  if (ticket.event.state !== "confirmed") {
+  // Cheap pre-check so the common "nothing deducted yet" case does not open a
+  // transaction. The decision is RE-TAKEN inside the lock below.
+  if (!anyDeducted(partTimes(ticket.event))) {
     return NextResponse.json(
-      { error: "This event has not been confirmed yet — deduct the whole event instead of one ticket." },
+      { error: "Nothing has been deducted for this event yet — deduct the whole event instead of one ticket." },
       { status: 409 },
     );
   }
 
-  // The options the event was confirmed with, so a late ticket matches the rest.
-  const location = ticket.event.confirmLocation === "market" ? "market" : "home";
-  const wantKits = ticket.event.confirmDeductKits && ticket.resolvedNeedsKit ? 1 : 0;
-
   const result = await prisma.$transaction(async (tx) => {
     await lockOrder(tx, `tt-event:${ticket.ttEventId}`);
 
-    // Already deducted? Another tab, or a double press.
-    const existing = await tx.ticketTailorDeduction.findFirst({
+    /**
+     * Which halves the event has taken — re-read inside the lock.
+     *
+     * The copy fetched above is a race: someone putting a half back while this
+     * request is in flight would leave a live row for a half the event says is
+     * not deducted, which no discrepancy check looks for and no event-level
+     * undo reverses, because that undo only sweeps the halves it holds.
+     */
+    const fresh = await tx.ticketTailorEvent.findUnique({
+      where: { id: ticket.event.id },
+      select: { confirmLocation: true, canvasConfirmedAt: true, kitsConfirmedAt: true },
+    });
+    if (!fresh || !anyDeducted(partTimes(fresh))) return { notConfirmed: true as const };
+
+    // The options the event was confirmed with, so a late ticket comes out of
+    // the same place as the rest rather than wherever the defaults point.
+    const location = fresh.confirmLocation === "market" ? "market" : "home";
+    /** The halves this ticket should have, given what the event has taken. */
+    const wanted = (part: StockPart) =>
+      isDeducted(partTimes(fresh), part) && (part === "canvas" || ticket.resolvedNeedsKit);
+
+    // Already deducted? Another tab, or a double press. Checked per half: a
+    // ticket that got its canvas while the kits were still on the shelf is
+    // not "already deducted" once the kits go too.
+    const existing = await tx.ticketTailorDeduction.findMany({
       where: { ttTicketId: ticket.ttTicketId, reversedAt: null },
     });
-    if (existing) return { already: true as const };
+    const todo = STOCK_PARTS.filter(
+      (part) => wanted(part) && !existing.some((r) => rowIsPart(r, part)),
+    );
+    if (todo.length === 0) return { already: true as const };
 
     await lockDesigns(tx, [design.id]);
     const group = await tx.design.findUnique({ where: { id: design.id }, select: { kitGroupId: true } });
     await lockKitGroups(tx, group?.kitGroupId ? [group.kitGroupId] : []);
 
-    const canvas = await deductCanvas(tx, design.id, location, 1);
-    const kit = wantKits > 0 ? await deductKits(tx, design.id, location, wantKits) : { deducted: 0, fromAndover: 0 };
+    let canvas = 0, kits = 0;
+    for (const part of todo) {
+      const moved = part === "canvas"
+        ? await deductCanvas(tx, design.id, location, 1)
+        : await deductKits(tx, design.id, location, 1);
+      if (part === "canvas") canvas = moved.deducted; else kits = moved.deducted;
+      await tx.ticketTailorDeduction.create({
+        data: {
+          part,
+          ttTicketId: ticket.ttTicketId, ttEventId: ticket.ttEventId,
+          designId: design.id, designName: design.name, location,
+          ...(part === "canvas"
+            ? { canvasRequested: 1, canvasDeducted: moved.deducted, canvasFromAndover: moved.fromAndover }
+            : { kitsRequested: 1, kitsDeducted: moved.deducted, kitsFromAndover: moved.fromAndover }),
+          skippedForPos: false,
+        },
+      });
+    }
 
-    await tx.ticketTailorDeduction.create({
-      data: {
-        ttTicketId: ticket.ttTicketId, ttEventId: ticket.ttEventId,
-        designId: design.id, designName: design.name, location,
-        canvasRequested: 1, canvasDeducted: canvas.deducted, canvasFromAndover: canvas.fromAndover,
-        kitsRequested: wantKits, kitsDeducted: kit.deducted, kitsFromAndover: kit.fromAndover,
-        skippedForPos: false,
-      },
-    });
-
-    return { already: false as const, canvas: canvas.deducted, kits: kit.deducted, short: canvas.short, designName: design.name };
+    return { already: false as const, canvas, kits, parts: todo, designName: design.name };
   }, { timeout: 30000 });
 
+  if ("notConfirmed" in result) {
+    return NextResponse.json(
+      { error: "This event's stock was put back while you were looking at it — nothing to deduct for one ticket." },
+      { status: 409 },
+    );
+  }
   if (result.already) {
     return NextResponse.json({ error: "This ticket has already been deducted." }, { status: 409 });
   }

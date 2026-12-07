@@ -4,6 +4,7 @@ import { isAuthenticated } from "@/lib/session";
 import { kitStockOf, KIT_GROUP_INCLUDE } from "@/lib/kit-pool";
 import { posDayKey } from "@/lib/pos-events";
 import { buildDeductionPlan, posOverlap, eventDiscrepancies, type PlanTicket } from "@/lib/ticket-tailor/plan";
+import { partTimes } from "@/lib/ticket-tailor/parts";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +59,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     };
   });
 
-  const plan = buildDeductionPlan(planTickets, { deductKits: event.confirmDeductKits });
+  // Always with kits. This plan is what the page SHOWS — "what to bring", and
+  // the headline canvas and kit counts — not what it deducts, and the kit
+  // column has to read the same whether or not the kits have already gone.
+  const plan = buildDeductionPlan(planTickets, { deductKits: true });
 
   // Current stock for every design in the plan, kits read through kit-pool so a
   // shared pool is reported once rather than per member.
@@ -118,6 +122,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     event: {
       ttEventId: event.ttEventId, name: event.name, state: event.state,
       confirmedAt: event.confirmedAt, allowHistoricalConfirm: event.allowHistoricalConfirm,
+      parts: partTimes(event),
     },
     tickets: planTickets,
     deductions,
@@ -141,7 +146,9 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       timezone: event.timezone, ttStatus: event.ttStatus, state: event.state,
       allowHistoricalConfirm: event.allowHistoricalConfirm,
       confirmedAt: event.confirmedAt?.toISOString() ?? null,
-      confirmLocation: event.confirmLocation, confirmDeductKits: event.confirmDeductKits,
+      confirmLocation: event.confirmLocation,
+      canvasConfirmedAt: event.canvasConfirmedAt?.toISOString() ?? null,
+      kitsConfirmedAt: event.kitsConfirmedAt?.toISOString() ?? null,
       lastSyncedAt: event.lastSyncedAt?.toISOString() ?? null,
       posDay: day,
     },
@@ -180,7 +187,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     discrepancies,
     deductions: deductions.map((d) => ({
       id: d.id, ttTicketId: d.ttTicketId, designId: d.designId, designName: d.designName,
-      location: d.location,
+      part: d.part, location: d.location,
       kitsRequested: d.kitsRequested, kitsDeducted: d.kitsDeducted,
       canvasRequested: d.canvasRequested, canvasDeducted: d.canvasDeducted,
       canvasFromAndover: d.canvasFromAndover, kitsFromAndover: d.kitsFromAndover,

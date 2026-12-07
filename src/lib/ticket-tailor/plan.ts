@@ -9,6 +9,7 @@
  */
 
 import type { ResolveStatus } from "./resolve";
+import { STOCK_PARTS, anyDeducted, isDeducted, partNoun, rowIsPart, type PartTimes, type StockPart } from "./parts";
 
 /* -------------------------------------------------------------------------- */
 /* The plan                                                                   */
@@ -213,6 +214,10 @@ export interface EventLike {
   state: string; // "open" | "historical" | "confirmed"
   confirmedAt?: Date | null;
   allowHistoricalConfirm?: boolean;
+  /** Which halves have been deducted. Required, not derived from `state`:
+   *  "confirmed" only says SOMETHING moved, and a canvas-only event must not
+   *  be told its kits are missing. */
+  parts: PartTimes;
 }
 
 export interface DeductionRowLike {
@@ -225,6 +230,42 @@ export interface DeductionRowLike {
   canvasDeducted: number;
   skippedForPos: boolean;
   reversedAt: Date | null;
+}
+
+/** One ticket's live rows added together, for the checks that ask what has
+ *  already come off the shelf for it. Canvas and kit rows are separate rows
+ *  (see TicketTailorDeduction.part), so every check that compares a ticket
+ *  with "its deduction" has to look at both. */
+interface TicketDeductions {
+  designId: string | null;
+  designName: string | null;
+  canvasRequested: number;
+  canvasDeducted: number;
+  kitsRequested: number;
+  kitsDeducted: number;
+  /** Which halves this ticket already has a row for. */
+  hasPart: Record<StockPart, boolean>;
+}
+
+function byTicket(rows: DeductionRowLike[]): Map<string, TicketDeductions> {
+  const out = new Map<string, TicketDeductions>();
+  for (const r of rows) {
+    if (r.reversedAt) continue;
+    const e = out.get(r.ttTicketId) ?? {
+      designId: r.designId, designName: r.designName,
+      canvasRequested: 0, canvasDeducted: 0, kitsRequested: 0, kitsDeducted: 0,
+      hasPart: { canvas: false, kits: false },
+    };
+    e.canvasRequested += r.canvasRequested; e.canvasDeducted += r.canvasDeducted;
+    e.kitsRequested += r.kitsRequested; e.kitsDeducted += r.kitsDeducted;
+    for (const part of STOCK_PARTS) if (rowIsPart(r, part)) e.hasPart[part] = true;
+    // The design is the same on every row of one ticket; keep the first name
+    // we see rather than letting a null on a later row erase it.
+    if (!e.designId && r.designId) e.designId = r.designId;
+    if (!e.designName && r.designName) e.designName = r.designName;
+    out.set(r.ttTicketId, e);
+  }
+  return out;
 }
 
 export interface PosEventLike {
@@ -245,8 +286,11 @@ const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? o
 export function eventDiscrepancies(input: DiscrepancyInput): Discrepancy[] {
   const { event, tickets, deductions, posEvent } = input;
   const out: Discrepancy[] = [];
-  const confirmed = event.state === "confirmed";
-  const deducted = new Map(deductions.filter((d) => !d.reversedAt).map((d) => [d.ttTicketId, d]));
+  // "Confirmed" means at least one half has come off the shelf — not both.
+  // Everything below is about stock that has already moved, and a canvas
+  // deducted without its kit has already moved.
+  const confirmed = anyDeducted(event.parts);
+  const deducted = byTicket(deductions);
   // "Live" means still in play. An excluded ticket is not a problem waiting to
   // be solved, so it drops out of every check below.
   const live = tickets.filter((t) => !t.voided && !t.orderCancelled && !t.manuallyExcluded);
@@ -308,15 +352,38 @@ export function eventDiscrepancies(input: DiscrepancyInput): Discrepancy[] {
       });
     }
 
-    const added = live.filter((t) => !deducted.has(t.ttTicketId) && t.designId);
+    /**
+     * A ticket is "missing" a half when that half has been deducted for the
+     * event but not for this ticket.
+     *
+     * Keyed per half, not per ticket, because of the obvious trap: on an event
+     * confirmed for canvases only, EVERY ticket is missing its kit row, and a
+     * per-ticket check would report all of them as un-deducted late signups.
+     * A ticket that needs no kit is never missing one.
+     */
+    const missingPart = (t: PlanTicket, part: StockPart): boolean => {
+      if (!isDeducted(event.parts, part)) return false;
+      if (part === "kits" && !t.needsKit) return false;
+      return !deducted.get(t.ttTicketId)?.hasPart[part];
+    };
+    const added = live.filter((t) => t.designId && STOCK_PARTS.some((p) => missingPart(t, p)));
     if (added.length) {
+      // What is actually missing, across the listed tickets. A mix is real:
+      // one genuine late signup needs both halves while everyone else is only
+      // waiting on a kit, and saying "no stock deducted" for all of them would
+      // send someone looking for canvases that are already pulled.
+      const missing = STOCK_PARTS.filter((p) => added.some((t) => missingPart(t, p)));
+      const what = missing.length === STOCK_PARTS.length
+        ? "stock"
+        : missing.map((p) => partNoun(p, 2)).join(" or ");
       out.push({
         kind: "new_ticket_after_confirm",
         count: added.length,
         ttTicketIds: added.map((t) => t.ttTicketId),
         message:
-          `${plural(added.length, "ticket")} sold after this event was confirmed and ${added.length === 1 ? "has" : "have"} ` +
-          `not been deducted. Deduct ${added.length === 1 ? "it" : "them"} individually.`,
+          `${plural(added.length, "ticket")} ${added.length === 1 ? "is" : "are"} missing ` +
+          `${what}, although this event's stock has already come off. ` +
+          `Deduct ${added.length === 1 ? "it" : "them"} individually.`,
       });
     }
 
@@ -342,6 +409,9 @@ export function eventDiscrepancies(input: DiscrepancyInput): Discrepancy[] {
     (d) => !d.reversedAt && !d.skippedForPos &&
       (d.canvasDeducted < d.canvasRequested || d.kitsDeducted < d.kitsRequested),
   );
+  // Rows are single-purpose, so a short canvas and a short kit on the same
+  // ticket are two rows and two messages — which is what you want: they ran
+  // out at different moments and are fixed separately.
   for (const d of clamped) {
     const shortCanvas = d.canvasRequested - d.canvasDeducted;
     const shortKits = d.kitsRequested - d.kitsDeducted;

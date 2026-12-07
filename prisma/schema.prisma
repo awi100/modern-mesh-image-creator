@@ -988,11 +988,27 @@ model TicketTailorEvent {
   /// draws on home stock and falls back to Andover, never the market tote,
   /// which is physically reserved for craft markets.
   confirmLocation   String?
-  /// Every sip-and-stitch canvas goes out kitted, so this is true in practice.
-  /// Kept as a field rather than assumed, because a future event might sell a
-  /// bare canvas and silently deducting a kit that was never handed over would
-  /// be worse than an explicit toggle.
+  /// Mirrors `kitsConfirmedAt != null`, kept so an older reader of this table
+  /// is not silently wrong. Nothing decides anything on it any more — the two
+  /// columns below are the authority.
   confirmDeductKits Boolean   @default(true)
+
+  /// The two halves of an event's stock, deducted INDEPENDENTLY.
+  ///
+  /// Canvases and kits leave the shelf at different moments: the canvases are
+  /// pulled and printed days ahead, the bags of thread are often made the night
+  /// before. One all-or-nothing confirmation forced a choice between deducting
+  /// kits that had not been made and never deducting them at all — the only way
+  /// forward from a canvas-only confirmation used to be undoing the whole thing.
+  ///
+  /// Each column is the moment that half came off, or null while it is still on
+  /// the shelf. `state` stays the coarse flag: "confirmed" means SOMETHING has
+  /// been deducted, which is what every check about voids and late signups
+  /// hangs off. Nothing was migrated into these columns because nothing needed
+  /// to be — no event had ever been confirmed and the deduction table was empty
+  /// when they were added (verified against the live database, 7 Dec 2026).
+  canvasConfirmedAt DateTime?
+  kitsConfirmedAt   DateTime?
 
   lastSyncedAt DateTime?
   createdAt    DateTime  @default(now())
@@ -1169,6 +1185,14 @@ model TicketTailorDeduction {
   ttTicketId String
   ttEventId  String
 
+  /// Which half this row moved: "canvas" or "kits". A row is single-purpose —
+  /// a canvas row carries zero in every kits column and the other way round —
+  /// so undoing one half is a row filter rather than arithmetic on a shared
+  /// row. Deliberately required with no default: every writer must say which
+  /// half it is, and TypeScript enforces that because an unlabelled row would
+  /// be reversed by the wrong undo.
+  part String
+
   designId   String?
   designName String?
 
@@ -1195,6 +1219,7 @@ model TicketTailorDeduction {
   @@index([ttEventId])
   @@index([ttTicketId])
   @@index([designId])
+  @@index([ttEventId, part])
   @@map("ticket_tailor_deductions")
 }
 

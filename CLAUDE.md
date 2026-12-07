@@ -281,6 +281,57 @@ reporting only what was synced made a partial sync read as a clean one. A
 failed order or ticket list used to throw straight out of the loop and discard
 every event already synced; it is now carried per event like any other failure.
 
+### Deducting an event's canvases and kits separately
+
+They leave the shelf at different moments — canvases are pulled and printed
+days ahead, bags of thread are often made the night before — so each half is
+confirmed, and undone, **on its own**. One all-or-nothing press meant either
+deducting bags that did not exist yet or never deducting them: the only way
+forward from a canvas-only confirmation was undoing the whole event.
+
+- `TicketTailorEvent.canvasConfirmedAt` / `kitsConfirmedAt` are the authority.
+  `state` stays the coarse flag: **"confirmed" means SOMETHING moved**, not
+  everything, which is what the void / late-signup / override checks hang off.
+  `confirmDeductKits` is now only a mirror of `kitsConfirmedAt != null`;
+  nothing decides anything on it.
+- `TicketTailorDeduction.part` is `"canvas"` or `"kits"` and a row is
+  **single-purpose** — every column of the other half is zero. That is what
+  makes undoing one half a row filter instead of arithmetic on a row two
+  passes wrote to. The column is required with no default so TypeScript forces
+  every writer to say which half it is.
+- `src/lib/ticket-tailor/parts.ts` is the pure half of it (`partTimes`,
+  `isDeducted`, `stateFor`, `firstDeductedAt`, `rowIsPart`). `POST
+  …/confirm` takes `{ part }` with **no default**; `DELETE …/confirm?part=`
+  undoes one half, no `part` undoes both.
+- Nothing was migrated: no event had ever been confirmed and the deduction
+  table was empty when this shipped (checked live, 7 Dec 2026), so there is no
+  legacy "both" row shape to handle.
+
+Three traps, all of which the split walks straight into:
+
+1. **Every ticket is missing its kit on a canvas-only event.** A per-ticket
+   "has this been deducted" check therefore reports the whole event as
+   un-deducted late signups. `missingPart` in `eventDiscrepancies` is keyed per
+   half, and a ticket that needs no kit is never missing one.
+2. **A late signup must match the event half for half.** The per-ticket deduct
+   route gives a ticket only the halves the event has taken; the kits pass
+   picks it up later with everyone else. It re-reads the event's halves
+   **inside** the lock, because a half put back mid-flight would otherwise
+   leave a live row no undo reverses.
+3. **"Already rung up through POS" is answered once per half.** The till sells
+   the two separately — 18 of the 33 POS units across the sip-and-stitch days
+   were canvas-only — so one shared skip list would skip a bag no sale ever
+   took. The kits half only offers designs with `posKits > 0`, and the POS list
+   is built from a plan with **no** skips so ticking a box does not remove the
+   box.
+
+The plan route previews **both** halves every time and reports each one's
+shortfall separately. Its kit draws walk a running balance per **pool**, not
+per design: `kitStockOf` reports the whole pool to every member, so two designs
+each wanting 2 bags from a pool of 3 were each told there was enough. The
+deduction itself always clamped correctly because it writes as it goes — only
+the warning was wrong.
+
 ### Voided and cancelled sip-and-stitch tickets
 
 A cancelled Ticket Tailor order has `status: "cancelled"`, and **every one of
@@ -672,13 +723,21 @@ One row per colour+size is enforced in the seed script and the PATCH route
 instead. A second row would split the retail count in half with neither half
 looking wrong.
 
-**The Shopify token cannot write inventory.** Its six scopes are `read_orders`,
-`read_all_orders`, `read_products`, `write_products`, `read_draft_orders` and
-`read_customers` — no `write_inventory`, and not even `read_locations`, so a
-quantity write has no location id to target. Thread variants are created
-tracked with a DENY policy and 0 on hand, and the opening numbers are set by
-hand in the admin. That is the safe failure: on publish they read "sold out"
-rather than overselling thread that is sitting in kit inventory.
+**Shopify thread stock is set by `scripts/set-thread-stock.ts`.** The token
+gained `read_inventory`, `write_inventory` and `read_locations` on 3 Dec 2026
+(app version `internal-tracker-4`; `scripts/check-shopify-scopes.ts` confirms
+it). Before that it could not write inventory at all, so `create-thread-product.ts`
+still creates variants tracked with a DENY policy and 0 on hand. That is the
+safe failure: until a count is set, a variant reads "sold out" rather than
+overselling thread that is sitting in kit inventory.
+
+The script sets each colour's Shopify count to the home retail bin plus Andover,
+which is what an online order can draw on. The market tote is left out. It
+refuses unless Supply rows and variants match 1:1 by SKU, needs an explicit
+`--location`, and skips any variant whose Shopify count is not 0, because a
+number someone typed in the admin wins until a person decides otherwise. It is
+an opening-stock tool, not a sync: after the first sale, Shopify and the app
+each deduct on their own. The store has one location, 591 Tremont St.
 
 ### Shared kit pools
 
