@@ -6,6 +6,7 @@ import SectionNav from "@/components/SectionNav";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { mutApi } from "@/lib/mut-api";
 import DesignPicker from "@/components/events/DesignPicker";
+import { sortAttendees, type AttendeeOrder } from "@/lib/ticket-tailor/attendee-sort";
 
 interface DesignRef { id: string; name: string; meshCount: number }
 interface Attendee {
@@ -15,6 +16,7 @@ interface Attendee {
   overrideNote: string | null; needsKit: boolean; voidedAt: string | null;
   orderCancelled: boolean; ticketTypeName: string | null; listedPriceCents: number | null;
   excludedAt: string | null; excludedReason: string | null;
+  signedUpAt: string | null;
 }
 interface Stock {
   canvasHome: number; canvasMarket: number; canvasAndover: number;
@@ -54,6 +56,12 @@ interface PlanResp {
 }
 
 const money = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+
+/** Signup stamps are minutes apart within one booking rush, so the time shows. */
+const signupStamp = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, {
+    day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
+  });
 
 export default function EventDetailPage() {
   const id = useParams().id as string;
@@ -240,6 +248,32 @@ export default function EventDetailPage() {
 
   const live = useMemo(() => (d?.attendees ?? []).filter((a) => !a.voidedAt && !a.orderCancelled), [d]);
 
+  // Alphabetical at the door, signup order to see who booked first.
+  const [attendeeOrder, setAttendeeOrder] = useState<AttendeeOrder>("name");
+  const attendees = useMemo(
+    () => sortAttendees(d?.attendees ?? [], attendeeOrder),
+    [d, attendeeOrder],
+  );
+  /**
+   * Place in the signup queue, counted over LIVE tickets only.
+   *
+   * Voided and cancelled bookings stay on the list (greyed out) because they
+   * are part of the record, but they did not take a place — numbering the rows
+   * as rendered would tell the 12th person who actually signed up that three
+   * cancellations came before them. Those rows get no number rather than a
+   * wrong one. An excluded ticket still counts: it is a real signup whose
+   * canvas simply cannot be known.
+   */
+  const signupPlace = useMemo(() => {
+    const m = new Map<string, number>();
+    let n = 0;
+    for (const a of attendees) {
+      if (a.voidedAt || a.orderCancelled) continue;
+      m.set(a.ttTicketId, ++n);
+    }
+    return m;
+  }, [attendees]);
+
   if (loading) return <Shell><p className="text-slate-500">Loading…</p></Shell>;
   if (!d) return <Shell><p className="text-red-400">{error ?? "Not found"}</p></Shell>;
 
@@ -399,14 +433,38 @@ export default function EventDetailPage() {
           />
         )}
 
-        <Card title={`Attendees (${d.attendees.length})`}>
+        <Card
+          title={`Attendees (${d.attendees.length})`}
+          right={
+            <div className="flex items-center gap-1 text-xs">
+              <span className="text-slate-500 mr-1">Sort</span>
+              {([["name", "A-Z"], ["signup", "Signup order"]] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setAttendeeOrder(value)}
+                  aria-pressed={attendeeOrder === value}
+                  className={`px-2 py-1 rounded-lg border transition-colors ${
+                    attendeeOrder === value
+                      ? "bg-sky-900/60 border-sky-500 text-sky-200"
+                      : "bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-400 hover:text-white"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          }
+        >
           <div className="space-y-1">
-            {d.attendees.map((a) => (
+            {attendees.map((a) => (
               <div key={a.ttTicketId}
                    className={`flex flex-col sm:flex-row sm:items-center gap-2 py-2 border-b border-slate-700 last:border-0 ${
                      a.voidedAt || a.orderCancelled || a.excludedAt ? "opacity-50" : ""}`}>
                 <div className="flex-1 min-w-0">
                   <p className="text-white text-sm">
+                    {attendeeOrder === "signup" && signupPlace.has(a.ttTicketId) && (
+                      <span className="text-slate-500 tabular-nums mr-2">{signupPlace.get(a.ttTicketId)}.</span>
+                    )}
                     {a.attendeeName ?? "(no name)"}
                     {(a.voidedAt || a.orderCancelled) && (
                       <span className="ml-2 text-xs text-slate-400">{a.voidedAt ? "voided" : "order cancelled"}</span>
@@ -417,6 +475,9 @@ export default function EventDetailPage() {
                   </p>
                   <p className="text-xs text-slate-500">
                     {a.orderNumber ?? "—"}
+                    {attendeeOrder === "signup" && (
+                      <> · signed up {a.signedUpAt ? signupStamp(a.signedUpAt) : "unknown"}</>
+                    )}
                     {a.canvasAnswer ? ` · picked “${a.canvasAnswer}”` : " · no canvas picked"}
                     {a.overrideDesignId ? " · overridden" : ""}
                   </p>
@@ -607,12 +668,15 @@ function Shell({ children, crumb, right }: { children: React.ReactNode; crumb?: 
   );
 }
 
-function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+function Card({ title, subtitle, right, children }: { title: string; subtitle?: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="bg-slate-800 border border-slate-700 rounded-xl">
-      <div className="p-4 border-b border-slate-700">
-        <h2 className="text-white font-semibold">{title}</h2>
-        {subtitle && <p className="text-sm text-slate-400 mt-1">{subtitle}</p>}
+      <div className="p-4 border-b border-slate-700 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-white font-semibold">{title}</h2>
+          {subtitle && <p className="text-sm text-slate-400 mt-1">{subtitle}</p>}
+        </div>
+        {right}
       </div>
       <div className="p-4">{children}</div>
     </div>

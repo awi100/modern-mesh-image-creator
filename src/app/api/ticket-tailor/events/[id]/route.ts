@@ -163,6 +163,11 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       excludedReason: t.excludedReason,
       ticketTypeName: t.ticketTypeName,
       listedPriceCents: t.listedPriceCents,
+      // When they signed up, for the page's signup-order toggle. Ticket
+      // Tailor's own timestamp, NOT our row's createdAt — every ticket of a
+      // backfilled event was inserted here within the same second, so
+      // createdAt would order an event by nothing at all.
+      signedUpAt: t.ttCreatedAt?.toISOString() ?? null,
     })),
     toBring: plan.totals.map((t) => ({ ...t, stock: stockById.get(t.designId) ?? null })),
     plan: {
