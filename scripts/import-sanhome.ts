@@ -20,6 +20,7 @@ import { allocateCosts, landedUnitCost, round2 } from "../src/lib/costing";
 
 const WRITE = process.argv.includes("--write");
 const UNDO = process.argv.includes("--undo");
+const RECONCILE = process.argv.includes("--reconcile");
 
 /** Supplier style names vs what we call the design. Only where a normalised
  *  comparison cannot get there on its own — each one is a judgement, so each
@@ -51,7 +52,42 @@ const ALIASES: Record<string, string> = {
   "après ski": "Apres Ski",
   "main st": "Main Street",
   "halloween cat": "Spooky Cat",
-  "christmas kitty": "Christmas Kitty Ornament",
+  // Points at a design that does not exist; corrected 13 Dec 2026 after the
+  // live list was checked. It had been falling through to the loose matcher
+  // and failing outright, so 50 canvases carried no cost.
+  "christmas kitty": "Christmas Cat Ornament",
+  "christmas lights dog": "Holiday Pup",
+  // Sanhome bills the 18ct reprint under the retired 14ct design's name. The
+  // 14ct row is archived and holds nothing, so the cost belongs on the 18ct
+  // one that is actually selling. (This is the "Winter Weiner Dog PO line"
+  // that looked like 50 uncounted canvases.)
+  "winter weiner dog": "Winter Pup",
+  // Without this it norm-matches "Elephant with flowers (Draft)" — parentheses
+  // are stripped, so an archived draft holding 0 canvases wins over the live
+  // design holding 99.
+  "elephant with flowers": "Elephant with Bouquet",
+  "goose with flower": "Goose with Sunflower",
+  "jet lagged": "Jet Lagged Bag Tag",
+  "emotional baggage": "Emotional Baggage Bag Tag",
+  "gingerbread house ornament": "Gingerbread Ornament",
+  "boylston street": "Boylston St",
+};
+
+/** Supplier wording vs the Supply row we hold it under. Same reasoning as the
+ *  design aliases: each is a judgement, so each is written down.
+ *
+ *  These five lines used to resolve to NOTHING. The importer only ever looked
+ *  up designs, so a supply line wrote a cost layer with supplyId = null — a
+ *  layer keyed to "supply:" that priced nothing and left 336 ornament blanks
+ *  and luggage tags reading as uncovered stock. */
+const SUPPLY_ALIASES: Record<string, string> = {
+  "ornament blank — white": "White Self-Finishing Ornament",
+  "ornament blank — green": "Green Self-Finishing Ornament",
+  "ornament blank — red": "Red Self-Finishing Ornament",
+  "luggage tag — white": "White Self-Finishing Luggage Tag",
+  // The invoice says navy and the shelf label says blue. There are exactly two
+  // tag lines and exactly two tag rows, so this is the only pairing that works.
+  "luggage tag — navy": "Blue Self-Finishing Luggage Tag",
 };
 
 const norm = (s: string) =>
@@ -102,6 +138,14 @@ async function main() {
     return { design: null, how: "none" as const };
   };
 
+  const supplies = await prisma.supply.findMany({ select: { id: true, name: true } });
+  const supplyByNorm = new Map(supplies.map((x) => [norm(x.name), x]));
+  const resolveSupplyRow = (name: string) => {
+    const alias = SUPPLY_ALIASES[name.toLowerCase().trim()];
+    const hit = supplyByNorm.get(norm(alias ?? name));
+    return hit ?? null;
+  };
+
   let matched = 0;
   const unmatched: { invoice: string; name: string; qty: number; value: number }[] = [];
   const plans: any[] = [];
@@ -125,17 +169,20 @@ async function main() {
 
     const lines = inv.lines.map((l, i) => {
       const kind = (l as any).kind ?? "canvas";
-      const r = kind === "supply" ? { design: null, how: "supply" as const }
+      const supplyRow = kind === "supply" ? resolveSupplyRow(l.name) : null;
+      const supplyHow: "supply" | "supply!" = supplyRow ? "supply" : "supply!";
+      const r = kind === "supply" ? { design: null, how: supplyHow }
                                   : resolve(l.name, (l as any).mesh);
-      if (r.design) matched++;
-      else if (kind !== "supply")
+      if (r.design || supplyRow) matched++;
+      else
         unmatched.push({ invoice: inv.number, name: l.name, qty: l.qty, value: round2(l.qty * l.unit) });
       const allocated = alloc.get(String(i)) ?? 0;
       return {
         kind,
         name: l.name,
         designId: r.design?.id ?? null,
-        designName: r.design?.name ?? null,
+        designName: r.design?.name ?? supplyRow?.name ?? null,
+        supplyId: supplyRow?.id ?? null,
         how: r.how,
         qty: l.qty,
         unit: l.unit,
@@ -156,6 +203,20 @@ async function main() {
     console.log(`${p.inv.number}  ${p.inv.date}  goods $${p.goods.toLocaleString()}  freight $${p.inv.freight}  fee $${p.fee}  -> allocating $${p.toAllocate}`);
   }
 
+  // Every match, not just the failures. A line that resolved to the WRONG
+  // design is the expensive mistake and it is invisible in a pass/fail count:
+  // "Elephant with Flowers" matched an archived draft holding 0 canvases and
+  // reported itself as matched.
+  if (process.argv.includes("--matches")) {
+    console.log(`\nEVERY MATCH (invoice line -> design, how):`);
+    for (const p of plans)
+      for (const l of p.lines)
+        console.log(
+          `  ${p.inv.number.padEnd(11)} ${l.name.padEnd(28)} x${String(l.qty).padStart(4)} ` +
+          `${l.kind.padEnd(7)} -> ${(l.designName ?? "(UNRESOLVED)").padEnd(28)} [${l.how}]`,
+        );
+  }
+
   if (unmatched.length) {
     console.log(`\nNOT MATCHED — these need an alias or a design:`);
     for (const u of unmatched)
@@ -167,6 +228,62 @@ async function main() {
   for (const p of plans.slice(0, 3))
     for (const l of p.lines.slice(0, 3))
       console.log(`  ${p.inv.number} ${l.name.padEnd(30)} ${l.qty} @ $${l.unit} + $${l.allocated} alloc = $${l.landed}/unit`);
+
+  if (RECONCILE) {
+    // Re-point ALREADY-IMPORTED lines and layers at what the plan now says,
+    // in place. This exists because the obvious route — --undo then --write —
+    // deletes 101 cost layers to recreate 101 cost layers, and the thing being
+    // corrected (a wrong designId, a kind that should be "canvas", a supplyId
+    // that was never set) is a column, not a row. Updating the column touches
+    // no row's existence, keeps every layer id, and cannot fail halfway into
+    // a state with less data in it than it started with.
+    //
+    // It deliberately does NOT touch quantity, remaining, receivedAt or
+    // landedUnitCost: a correction to WHICH item a cost belongs to must not
+    // quietly become a correction to how much it was.
+    const sup = await prisma.supplier.findUnique({ where: { name: invoiceData.supplier.name } });
+    if (!sup) { console.log("nothing imported yet — run --write first"); return; }
+
+    const changes: string[] = [];
+    const ops: any[] = [];
+
+    for (const p of plans) {
+      const po = await prisma.purchaseOrder.findFirst({
+        where: { supplierId: sup.id, invoiceNumber: p.inv.number, orderDate: new Date(p.inv.date) },
+        include: { lines: { include: { costLayers: true } } },
+      });
+      if (!po) { changes.push(`  ${p.inv.number} ${p.inv.date}: NOT IMPORTED — --write would add it`); continue; }
+
+      for (const l of p.lines) {
+        const hits = po.lines.filter((x) => x.supplierDescription === l.name);
+        if (hits.length !== 1) {
+          changes.push(`  ${p.inv.number} ${l.name}: ${hits.length} stored lines match this description — SKIPPED`);
+          continue;
+        }
+        const line = hits[0];
+        const want = { kind: l.kind, designId: l.designId, supplyId: l.supplyId };
+        const diff = (Object.keys(want) as (keyof typeof want)[]).filter(
+          (k) => (line as any)[k] !== want[k],
+        );
+        if (!diff.length) continue;
+
+        const was = diff.map((k) => `${k} ${JSON.stringify((line as any)[k])} -> ${JSON.stringify(want[k])}`).join(", ");
+        changes.push(`  ${p.inv.number.padEnd(11)} ${l.name.padEnd(28)} -> ${(l.designName ?? "?").padEnd(28)} ${was}`);
+        ops.push(prisma.purchaseOrderLine.update({ where: { id: line.id }, data: want }));
+        for (const cl of line.costLayers)
+          ops.push(prisma.costLayer.update({ where: { id: cl.id }, data: want }));
+      }
+    }
+
+    console.log(`\nRECONCILE — ${changes.length} line(s) to correct, ${ops.length} row update(s):`);
+    for (const c of changes) console.log(c);
+    if (!changes.length) console.log("  (nothing to correct — stored data already matches the plan)");
+
+    if (!WRITE) { console.log(`\nDRY RUN — nothing written. Re-run with --reconcile --write.`); return; }
+    if (ops.length) await prisma.$transaction(ops);
+    console.log(`\nupdated ${ops.length} rows in place. No row was created or deleted.`);
+    return;
+  }
 
   if (UNDO) {
     // Safe reversal of this import: cost layers and lines cascade from the
@@ -254,6 +371,7 @@ async function main() {
             purchaseOrderId: po.id,
             kind: l.kind,
             designId: l.designId,
+            supplyId: l.supplyId,
             supplierDescription: l.name,
             quantity: l.qty,
             unitCost: l.unit,
@@ -271,6 +389,7 @@ async function main() {
             lineId: line.id,
             kind: l.kind,
             designId: l.designId,
+            supplyId: l.supplyId,
             quantity: l.qty,
             remaining: l.qty,
             landedUnitCost: l.landed,

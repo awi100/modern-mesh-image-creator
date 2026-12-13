@@ -29,7 +29,6 @@ import {
   defaultOpeningUnitCost,
   keyOf,
   round2,
-  sourcedCarriesCanvas,
   valueFifo,
   valueNewestFirst,
   weightedAverage,
@@ -77,11 +76,6 @@ export interface ValuationRow {
 
   /** What "apply the default rate" would write. null = somebody must type one. */
   defaultUnitCost: number | null;
-  /**
-   * True for a 13ct canvas: the kit arrived finished, so this canvas's cost is
-   * already inside the kit row. Valuing it again would double-count it.
-   */
-  costInKit: boolean;
   note: string | null;
 }
 
@@ -134,13 +128,7 @@ const CATEGORIES: ValuationCategory[] = ["canvas", "kit", "thread", "supply"];
 
 /**
  * Roll rows up by category and overall.
- *
- * A row with `costInKit` contributes its UNITS but no value and no uncovered
- * count: the units are real and worth seeing on the page, the cost is counted
- * once, on the kit row. Counting it as uncovered instead would put 1,047 intro
- * canvases at the top of the "needs a cost" list and invite somebody to price
- * them a second time.
- */
+ * */
 export function summarise(rows: ValuationRow[]): {
   byCategory: CategoryTotal[];
   total: number;
@@ -177,7 +165,7 @@ export function toCsv(report: ValuationReport): string {
   const head = [
     "category", "item", "detail", "home", "market", "andover", "on_hand",
     "covered", "uncovered", "fifo_value", "value_newest_first",
-    "avg_unit_cost", "estimated", "cost_in_kit", "note",
+    "avg_unit_cost", "estimated", "note",
   ];
   const lines = [head.join(",")];
   for (const r of report.rows) {
@@ -185,7 +173,7 @@ export function toCsv(report: ValuationReport): string {
       r.kind, r.label, r.detail ?? "", r.home, r.market, r.andover, r.onHand,
       r.covered, r.uncovered, r.value.toFixed(2), r.valueNewestFirst.toFixed(2),
       r.avgUnitCost == null ? "" : r.avgUnitCost.toFixed(4),
-      r.estimated ? "yes" : "", r.costInKit ? "yes" : "", r.note ?? "",
+      r.estimated ? "yes" : "", r.note ?? "",
     ].map(esc).join(","));
   }
   lines.push("");
@@ -248,25 +236,12 @@ interface RowInput {
   market: number;
   andover: number;
   defaultUnitCost?: number | null;
-  costInKit?: boolean;
   note?: string | null;
 }
 
 function buildRow(input: RowInput, layers: Layer[]): ValuationRow {
   const onHand = input.home + input.market + input.andover;
   const k = input.itemKey;
-
-  if (input.costInKit) {
-    return {
-      key: keyOf(k), kind: k.kind, label: input.label, detail: input.detail ?? null,
-      designId: k.designId ?? null, kitGroupId: k.kitGroupId ?? null,
-      supplyId: k.supplyId ?? null, threadKey: k.threadKey ?? null,
-      home: input.home, market: input.market, andover: input.andover, onHand,
-      covered: onHand, uncovered: 0,
-      value: 0, valueNewestFirst: 0, avgUnitCost: null, estimated: false,
-      defaultUnitCost: null, costInKit: true, note: input.note ?? null,
-    };
-  }
 
   const fifo = valueFifo(onHand, layers);
   const newest = valueNewestFirst(onHand, layers);
@@ -280,7 +255,6 @@ function buildRow(input: RowInput, layers: Layer[]): ValuationRow {
     avgUnitCost: weightedAverage(layers),
     estimated: fifo.estimated,
     defaultUnitCost: input.defaultUnitCost ?? null,
-    costInKit: false,
     note: input.note ?? null,
   };
 }
@@ -335,19 +309,6 @@ export async function buildValuation(db: Db, asOf: Date): Promise<ValuationRepor
       const layers = layersOf(key);
       const area =
         d.widthInches > 0 && d.heightInches > 0 ? d.widthInches * d.heightInches : null;
-      const sourced = sourcedCarriesCanvas(mesh);
-
-      // A sourced design with its OWN canvas layers is a real purchase of bare
-      // canvas, so it is valued like any other — but it also means the "arrives
-      // finished" assumption no longer holds for it, and saying so is cheaper
-      // than silently picking one of the two readings.
-      const sourcedButInvoiced = sourced && layers.length > 0;
-      if (sourcedButInvoiced) {
-        warnings.push(
-          `${d.name} is 13ct (kits arrive finished) but has ${layers.length} canvas cost layer(s) of its own. Its canvases are valued here AND its kits are valued separately — check the invoice before trusting the total.`,
-        );
-      }
-
       rows.push(
         buildRow(
           {
@@ -358,11 +319,6 @@ export async function buildValuation(db: Db, asOf: Date): Promise<ValuationRepor
             market: d.marketCanvasPrinted,
             andover: d.canvasAndover,
             defaultUnitCost: defaultOpeningUnitCost({ kind: "canvas", areaSqIn: area }, rates),
-            costInKit: sourced && !sourcedButInvoiced,
-            note:
-              sourced && !sourcedButInvoiced
-                ? "Cost is inside the finished intro kit — counted on the kit row, not here"
-                : null,
           },
           layers,
         ),
@@ -383,29 +339,11 @@ export async function buildValuation(db: Db, asOf: Date): Promise<ValuationRepor
           home: kits.home,
           market: kits.market,
           andover: kits.andover,
-          defaultUnitCost: sourcedCarriesCanvas(mesh)
-            ? null
-            : defaultOpeningUnitCost({ kind: "kit", skeinCount: d.kitSkeinCount }, rates),
-          note: sourcedCarriesCanvas(mesh)
-            ? "Finished intro kit bought as one unit — canvas included"
-            : null,
+          defaultUnitCost: defaultOpeningUnitCost({ kind: "kit", skeinCount: d.kitSkeinCount }, rates),
         },
         layersOf(key),
       ),
     );
-  }
-
-  /* --- 13ct count drift: the two columns are the same physical bag -------- */
-
-  for (const d of designs) {
-    if (!sourcedCarriesCanvas(d.meshCount)) continue;
-    const canvas = d.canvasPrinted + d.marketCanvasPrinted + d.canvasAndover;
-    const kits = d.kitsReady + d.marketKitsReady + d.kitsAndover;
-    if (canvas !== kits) {
-      warnings.push(
-        `${d.name}: ${canvas} canvases vs ${kits} kits. A 13ct intro kit is one object counted in both columns, so they should agree — the kit count is the one valued here, and the difference of ${Math.abs(canvas - kits)} is worth a physical check.`,
-      );
-    }
   }
 
   /* --- shared kit pools --------------------------------------------------- */

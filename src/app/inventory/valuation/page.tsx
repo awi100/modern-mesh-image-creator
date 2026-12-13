@@ -28,7 +28,6 @@ interface Row {
   avgUnitCost: number | null;
   estimated: boolean;
   defaultUnitCost: number | null;
-  costInKit: boolean;
   note: string | null;
 }
 
@@ -436,11 +435,7 @@ export default function ValuationPage() {
                         {r.avgUnitCost == null ? "—" : `$${r.avgUnitCost.toFixed(2)}`}
                       </td>
                       <td className="text-right px-2 py-2 text-white">
-                        {r.costInKit ? (
-                          <span className="text-slate-500 text-xs">in kit</span>
-                        ) : (
-                          money(r.value)
-                        )}
+                        {money(r.value)}
                       </td>
                       <td className="px-3 py-2">
                         {r.uncovered > 0 ? (

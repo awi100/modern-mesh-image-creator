@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
   if (body.applyDefaultsTo) {
     const want = body.applyDefaultsTo;
     requested = report.rows
-      .filter((r) => r.uncovered > 0 && !r.costInKit && (want === "all" || r.kind === want))
+      .filter((r) => r.uncovered > 0 && (want === "all" || r.kind === want))
       .map((r) => ({
         kind: r.kind,
         designId: r.designId,
@@ -114,13 +114,6 @@ export async function POST(request: NextRequest) {
 
     if (!row) {
       skipped.push({ key: id, reason: "no stock on hand as of this date — nothing to value" });
-      continue;
-    }
-    if (row.costInKit) {
-      skipped.push({
-        key: id,
-        reason: "13ct canvas: its cost is inside the finished kit, so pricing it here would double-count it",
-      });
       continue;
     }
     if (row.uncovered <= 0) {

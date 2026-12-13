@@ -33,18 +33,36 @@ The app supports three canvas mesh counts. Each has a specific thread size:
 
 | Mesh | Thread | Usage |
 |------|--------|-------|
-| 13ct | **none — sourced** | Intro kits. Arrive FINISHED from the supplier (canvas + thread already packed), so we buy no thread for them at all. |
+| 13ct | **none — sourced** | Intro kits. We buy no DMC skeins for them: DFS packs the thread bag. Canvas and bag arrive SEPARATELY, from two suppliers — see below. |
 | 14ct | Size 5 Pearl Cotton, 27 yd | RETIRED — original intro kits, archived designs only |
 | 18ct | Size 5 Pearl Cotton, 27 yd | Main design line (all canvases) — everything we actually buy thread for |
 
-**Size 3 is retired.** It existed only for in-house 13ct intro kits. Those are
-now bought finished, so there is no Size 3 stock and `threadSizeForMesh()`
-always returns 5.
+**Size 3 is retired.** It existed only for in-house 13ct intro kits. Their
+thread is now packed by DFS, so there is no Size 3 stock and
+`threadSizeForMesh()` always returns 5.
+
+**A 13ct intro kit is two purchases, not one finished product.** Sanhome prints
+and invoices the canvas (9 lines on SH20260622, 150-200 units each at $3.17, so
+$3.44 landed); DFS packs and invoices the thread bag (invoices 18281 and 18299,
+same designs, same quantities). They ship from two suppliers on two dates and
+are received, held and counted separately, exactly like an 18ct design:
+`canvasPrinted` is Sanhome's canvas, `kitsReady` is DFS's bag.
+
+So **both columns carry cost, and both are valued** — the canvas at the Sanhome
+rate, the bag at the DFS rate. Nothing is double-counted by doing so, and the
+two counts need not agree: you can print canvas without packing thread, and
+Pretzel currently sits at 120 canvases against 74 bags. This note used to say
+the kits "arrive FINISHED (canvas + thread already packed)", and the valuation
+believed it — intro canvases were reported "in kit, $0" on the theory that
+their cost was inside the bag. That understated the intro line by its whole
+canvas cost and left 1,047 canvases unpriced.
 
 **Sourced vs made** is the distinction that matters for thread: see
 `src/lib/sourcing.ts`. A sourced design still tracks kits and canvases (you
 receive, hold and sell them) but contributes NO thread demand — it must not
 appear in stock alerts, the Order Builder, bobbin analysis or colour usage.
+Sourced is a statement about **skeins we buy**, not about costing: a sourced
+design's bag still cost money, DFS's rather than DMC's.
 
 The active mesh counts are **18ct** (canvases) and **13ct** (intro kits). 14ct intro
 kits are retired; those designs are kept as archives but dropped from the active

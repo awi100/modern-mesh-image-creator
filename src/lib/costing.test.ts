@@ -4,7 +4,6 @@ import {
   canvasTierFor,
   canvasTierCost,
   defaultOpeningUnitCost,
-  sourcedCarriesCanvas,
   splitUnitsEvenly,
   valueNewestFirst,
   landedUnitCost,
@@ -249,14 +248,16 @@ describe("end-to-end: the worked example from the spec", () => {
     expect(round2(0 + received * unit - consumed.cost)).toBe(ending.value);
   });
 
-  it("a 13ct intro kit is costed as one bought unit, not as components", () => {
-    // Intro kits arrive finished from the supplier, so their landed cost IS
-    // the kit. Adding canvas + thread + hardware on top would count the same
-    // money twice.
-    const kitUnit = landedUnitCost(50, 18.5, 75);
-    expect(kitUnit).toBeCloseTo(20, 2);
-    const v = valueFifo(50, [layer("k", 50, kitUnit, "2026-09-01")]);
-    expect(v.value).toBeCloseTo(1000, 2);
+  it("a 13ct intro kit's two halves are costed from their own invoices", () => {
+    // The canvas comes from Sanhome and the thread bag from DFS, so the design
+    // carries two layers of two kinds at two prices. Neither is derived from
+    // the other, and valuing both is not double-counting: they are two objects.
+    const canvasUnit = landedUnitCost(200, 3.17, 54.17);
+    const bagUnit = landedUnitCost(200, 4.1, 0);
+    const canvases = valueFifo(200, [layer("c", 200, canvasUnit, "2026-06-22")]);
+    const bags = valueFifo(200, [layer("k", 200, bagUnit, "2026-05-18")]);
+    expect(canvases.value).toBeCloseTo(688, 2); // 200 x $3.44, the rounded landed unit
+    expect(bags.value).toBeCloseTo(820, 2);
   });
 });
 
@@ -388,15 +389,6 @@ describe("defaultOpeningUnitCost", () => {
   });
 });
 
-describe("sourcedCarriesCanvas", () => {
-  it("is true only for 13ct, whose kits arrive finished", () => {
-    expect(sourcedCarriesCanvas(13)).toBe(true);
-    expect(sourcedCarriesCanvas(18)).toBe(false);
-    expect(sourcedCarriesCanvas(14)).toBe(false);
-    expect(sourcedCarriesCanvas(null)).toBe(false);
-    expect(sourcedCarriesCanvas(undefined)).toBe(false);
-  });
-});
 
 describe("valueNewestFirst", () => {
   it("agrees with FIFO when one layer covers everything", () => {

@@ -204,9 +204,9 @@ export type CanvasTier = "XS" | "Small" | "Medium" | "Large" | "XL";
 /**
  * Size tier by finished area, the same cutoffs the pricing page uses.
  *
- * Unlike the pricing route this takes no mesh count: there is no "Intro" tier
- * here, because a 13ct intro canvas is never costed on its own — it arrives
- * inside a finished kit and its cost is the kit's. See sourcedCarriesCanvas().
+ * Unlike the pricing route this takes no mesh count. A 13ct intro canvas is
+ * printed and invoiced by Sanhome like any other canvas, so it is tiered on
+ * area like any other; its thread bag is a separate DFS purchase.
  */
 export function canvasTierFor(areaSqIn: number, s: OpeningRateSettings): CanvasTier {
   if (areaSqIn <= s.xsMaxArea) return "XS";
@@ -274,19 +274,6 @@ export function defaultOpeningUnitCost(
     case "supply":
       return target.looseThread ? round2(s.skeinCost) : null;
   }
-}
-
-/**
- * Does this design's canvas count already have its cost inside a finished kit?
- *
- * 13ct intro kits arrive packed (see lib/sourcing.ts), so one physical bag is
- * counted BOTH as a canvas and as a kit on the design. The invoice bought one
- * thing at one price. Valuing the canvas column as well would count the same
- * $3.44 twice, and giving those canvases an opening layer would do it with a
- * made-up number on top.
- */
-export function sourcedCarriesCanvas(meshCount: number | null | undefined): boolean {
-  return meshCount === 13;
 }
 
 /* -------------------------------------------------------------------------- */
