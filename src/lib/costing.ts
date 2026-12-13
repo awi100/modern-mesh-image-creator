@@ -31,12 +31,19 @@ export type Costed = "canvas" | "kit" | "supply" | "thread";
 export interface ItemKey {
   kind: Costed;
   designId?: string | null;
+  /**
+   * Set instead of designId for a kit bag that serves a shared pool. A
+   * member's own kit columns are held at 0, so a layer keyed to one member
+   * would price stock it does not hold; keyed to every member it would
+   * multiply one purchase by five. See kit-pool.ts.
+   */
+  kitGroupId?: string | null;
   supplyId?: string | null;
   threadKey?: string | null;
 }
 
 export const keyOf = (k: ItemKey) =>
-  `${k.kind}:${k.designId ?? k.supplyId ?? k.threadKey ?? ""}`;
+  `${k.kind}:${k.designId ?? k.kitGroupId ?? k.supplyId ?? k.threadKey ?? ""}`;
 
 /* -------------------------------------------------------------------------- */
 /* Landed cost allocation                                                     */
@@ -134,6 +141,155 @@ export function poolReplacementCost(
 }
 
 /* -------------------------------------------------------------------------- */
+/* One invoice line, many stock rows                                          */
+/* -------------------------------------------------------------------------- */
+
+export interface SplitShare {
+  id: string;
+  quantity: number;
+}
+
+/**
+ * One invoice line, several stock rows.
+ *
+ * Suppliers bill "needle minders x 300" or "snip scissors x 120" as a single
+ * line, but we hold them per design and per colour. The invoice says nothing
+ * about how the 300 divided up, so there is no honest way to derive it — the
+ * cost per unit is the one thing the invoice does pin down, so that is what is
+ * preserved, and the units are spread evenly across the rows that matched.
+ *
+ * Both totals are conserved exactly: the quantities sum to `quantity` (the
+ * remainder goes to the earliest rows, one each, rather than being rounded
+ * away) and every unit carries the same rate, so quantity x rate reconciles
+ * against the line. A row that ends up with 0 units is still returned, so a
+ * caller can tell "matched but got nothing" from "did not match".
+ *
+ * This is a guess about WHERE the units sit, never about WHAT they cost. It is
+ * wrong in detail — the real order was probably not 25 of each — and any
+ * report that cares about a single colour's cost should say so.
+ */
+export function splitUnitsEvenly(quantity: number, targetIds: string[]): SplitShare[] {
+  const n = targetIds.length;
+  if (n === 0) return [];
+  const base = Math.floor(Math.max(0, quantity) / n);
+  let remainder = Math.max(0, quantity) - base * n;
+  return targetIds.map((id) => {
+    const extra = remainder > 0 ? 1 : 0;
+    remainder -= extra;
+    return { id, quantity: base + extra };
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Opening layers: stock that predates any invoice                            */
+/* -------------------------------------------------------------------------- */
+
+/** The slice of PricingSettings an opening rate is derived from. */
+export interface OpeningRateSettings {
+  skeinCost: number;
+  kitHardwareCost: number;
+  canvasCostXS: number;
+  canvasCostSmall: number;
+  canvasCostMedium: number;
+  canvasCostLarge: number;
+  canvasCostXL: number;
+  xsMaxArea: number;
+  smallMaxArea: number;
+  mediumMaxArea: number;
+  largeMaxArea: number;
+}
+
+export type CanvasTier = "XS" | "Small" | "Medium" | "Large" | "XL";
+
+/**
+ * Size tier by finished area, the same cutoffs the pricing page uses.
+ *
+ * Unlike the pricing route this takes no mesh count: there is no "Intro" tier
+ * here, because a 13ct intro canvas is never costed on its own — it arrives
+ * inside a finished kit and its cost is the kit's. See sourcedCarriesCanvas().
+ */
+export function canvasTierFor(areaSqIn: number, s: OpeningRateSettings): CanvasTier {
+  if (areaSqIn <= s.xsMaxArea) return "XS";
+  if (areaSqIn <= s.smallMaxArea) return "Small";
+  if (areaSqIn <= s.mediumMaxArea) return "Medium";
+  if (areaSqIn <= s.largeMaxArea) return "Large";
+  return "XL";
+}
+
+export function canvasTierCost(tier: CanvasTier, s: OpeningRateSettings): number {
+  switch (tier) {
+    case "XS":
+      return s.canvasCostXS;
+    case "Small":
+      return s.canvasCostSmall;
+    case "Medium":
+      return s.canvasCostMedium;
+    case "Large":
+      return s.canvasCostLarge;
+    case "XL":
+      return s.canvasCostXL;
+  }
+}
+
+export type OpeningTarget =
+  /** A canvas we printed ourselves, priced off its finished size. */
+  | { kind: "canvas"; areaSqIn: number | null }
+  /** A bag of thread we packed: the skeins in it, plus the hardware. */
+  | { kind: "kit"; skeinCount: number | null }
+  /** Loose skeins, in InventoryItem or in the retail bin. */
+  | { kind: "thread" }
+  /** Anything else bought in. Only loose thread has a derivable rate. */
+  | { kind: "supply"; looseThread: boolean };
+
+/**
+ * What an "opening" layer should cost per unit when there is no invoice.
+ *
+ * Returns null when the rate cannot be derived rather than falling back to
+ * something plausible: a wrong opening rate is indistinguishable from a right
+ * one once it is written, and it values stock on the tax return. A null means
+ * somebody has to type a number.
+ *
+ * These are OUR costs, not a supplier's. A canvas we printed cost us the blank
+ * and the ink, which is what the pricing tiers model; a bag we packed cost us
+ * its skeins plus the needles, threader and bag.
+ */
+export function defaultOpeningUnitCost(
+  target: OpeningTarget,
+  s: OpeningRateSettings,
+): number | null {
+  switch (target.kind) {
+    case "canvas": {
+      if (target.areaSqIn == null || !(target.areaSqIn > 0)) return null;
+      return round2(canvasTierCost(canvasTierFor(target.areaSqIn, s), s));
+    }
+    case "kit": {
+      // 0 skeins is not a free kit, it is a design whose summary was never
+      // computed. The hardware alone would understate it by the whole thread
+      // cost, which is most of a bag.
+      if (target.skeinCount == null || target.skeinCount <= 0) return null;
+      return round2(target.skeinCount * s.skeinCost + s.kitHardwareCost);
+    }
+    case "thread":
+      return round2(s.skeinCost);
+    case "supply":
+      return target.looseThread ? round2(s.skeinCost) : null;
+  }
+}
+
+/**
+ * Does this design's canvas count already have its cost inside a finished kit?
+ *
+ * 13ct intro kits arrive packed (see lib/sourcing.ts), so one physical bag is
+ * counted BOTH as a canvas and as a kit on the design. The invoice bought one
+ * thing at one price. Valuing the canvas column as well would count the same
+ * $3.44 twice, and giving those canvases an opening layer would do it with a
+ * made-up number on top.
+ */
+export function sourcedCarriesCanvas(meshCount: number | null | undefined): boolean {
+  return meshCount === 13;
+}
+
+/* -------------------------------------------------------------------------- */
 /* FIFO valuation                                                             */
 /* -------------------------------------------------------------------------- */
 
@@ -197,6 +353,39 @@ export function valueFifo(onHand: number, layers: Layer[]): Valuation {
  * Returns which layers to decrement so the caller can do it in its own
  * transaction — this function does not write.
  */
+/**
+ * The same stock priced from the NEWEST layers instead of the oldest.
+ *
+ * Not an alternative accounting method — it is a check on this one. `valueFifo`
+ * walks layers oldest-first, which is only the FIFO ending value once
+ * consumption has been applied to the early layers; until something decrements
+ * `remaining`, every layer is still full and the oldest prices win. Where
+ * costs have risen since, that understates what is on the shelf.
+ *
+ * Reporting both says how much the answer depends on that, which is worth
+ * knowing before a number goes on a tax return. The two agree exactly when one
+ * layer covers everything, or when every layer carries the same rate.
+ */
+export function valueNewestFirst(onHand: number, layers: Layer[]): Valuation {
+  if (onHand <= 0) return { coveredUnits: 0, uncoveredUnits: 0, value: 0, estimated: false };
+
+  const ordered = [...layers].sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime());
+  let left = onHand;
+  let value = 0;
+  let estimated = false;
+
+  for (const l of ordered) {
+    if (left <= 0) break;
+    const take = Math.min(left, l.remaining);
+    if (take <= 0) continue;
+    value += take * l.landedUnitCost;
+    if (l.estimated) estimated = true;
+    left -= take;
+  }
+
+  return { coveredUnits: onHand - left, uncoveredUnits: left, value: round2(value), estimated };
+}
+
 export function consumeFifo(
   units: number,
   layers: Layer[],
@@ -286,6 +475,7 @@ export async function layersFor(db: Db, key: ItemKey, asOf?: Date): Promise<Laye
     where: {
       kind: key.kind,
       designId: key.designId ?? undefined,
+      kitGroupId: key.kitGroupId ?? undefined,
       supplyId: key.supplyId ?? undefined,
       threadKey: key.threadKey ?? undefined,
       ...(asOf ? { receivedAt: { lte: asOf } } : {}),

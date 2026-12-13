@@ -65,6 +65,13 @@ model KitGroup {
 
   designs Design[]
 
+  /// Cost sits on the GROUP for a pooled bag, not on its members. A member's
+  /// own kit columns are held at 0 (see kit-pool.ts), so a layer keyed to a
+  /// member would value stock that member does not hold, and keying it to all
+  /// five would multiply one purchase by five.
+  purchaseLines PurchaseOrderLine[]
+  costLayers    CostLayer[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -811,13 +818,18 @@ model PurchaseOrderLine {
   //            are added on top, which is what stops double-counting.
   kind                String
   designId            String?
-  design              Design? @relation(fields: [designId], references: [id])
+  design              Design?   @relation(fields: [designId], references: [id])
   supplyId            String?
-  supply              Supply? @relation(fields: [supplyId], references: [id])
+  supply              Supply?   @relation(fields: [supplyId], references: [id])
+  /// Set instead of designId when kind = kit and the bag serves a shared pool
+  /// (the street signs). The supplier bills "Street Sign - Small", one bag that
+  /// fits any member, so the cost belongs to the pool.
+  kitGroupId          String?
+  kitGroup            KitGroup? @relation(fields: [kitGroupId], references: [id])
   threadKey           String? // "<dmcNumber>-<size>" when kind = thread
   // What the supplier called it, kept verbatim for reconciliation against the
   // invoice even after we rename the design.
-  supplierDescription String? @map("supplier_description")
+  supplierDescription String?   @map("supplier_description")
 
   quantity       Int
   unitCost       Float // ex-freight, as invoiced
@@ -849,6 +861,7 @@ model PurchaseOrderLine {
   @@index([purchaseOrderId])
   @@index([designId])
   @@index([supplyId])
+  @@index([kitGroupId])
   @@map("purchase_order_lines")
 }
 
@@ -904,12 +917,15 @@ model CostLayer {
   line   PurchaseOrderLine? @relation(fields: [lineId], references: [id], onDelete: Cascade)
 
   // Same shape as the PO line: exactly one target, plus the form it takes.
-  kind      String // "canvas" | "kit" | "supply" | "thread"
-  designId  String?
-  design    Design? @relation(fields: [designId], references: [id])
-  supplyId  String?
-  supply    Supply? @relation(fields: [supplyId], references: [id])
-  threadKey String?
+  kind       String // "canvas" | "kit" | "supply" | "thread"
+  designId   String?
+  design     Design?   @relation(fields: [designId], references: [id])
+  supplyId   String?
+  supply     Supply?   @relation(fields: [supplyId], references: [id])
+  /// A pooled kit bag's cost (see PurchaseOrderLine.kitGroupId).
+  kitGroupId String?
+  kitGroup   KitGroup? @relation(fields: [kitGroupId], references: [id])
+  threadKey  String?
 
   quantity       Int // as received
   remaining      Int // decremented as consumption is applied
@@ -931,6 +947,7 @@ model CostLayer {
 
   @@index([kind, designId, receivedAt])
   @@index([kind, supplyId, receivedAt])
+  @@index([kind, kitGroupId, receivedAt])
   @@index([threadKey, receivedAt])
   @@map("cost_layers")
 }
@@ -1279,4 +1296,74 @@ model SupplyDeduction {
   @@index([supplyId])
   @@index([createdAt])
   @@map("supply_deductions")
+}
+
+/// A frozen inventory-at-cost count. The live columns keep moving — January
+/// sales change what is on hand — but the figure a tax return was filed on
+/// must not, so the quantities and values are copied here rather than
+/// recomputed on demand.
+model InventorySnapshot {
+  id    String   @id @default(cuid())
+  /// The date the count speaks for. Layers received after it were excluded.
+  asOf  DateTime
+  label String?
+  note  String?
+
+  /// "fifo" today. Stored so a later change of method cannot silently
+  /// re-describe a count that was taken under the old one.
+  method String @default("fifo")
+
+  canvasValue Float @default(0)
+  kitValue    Float @default(0)
+  threadValue Float @default(0)
+  supplyValue Float @default(0)
+  totalValue  Float @default(0)
+
+  canvasUnits Int @default(0)
+  kitUnits    Int @default(0)
+  threadUnits Int @default(0)
+  supplyUnits Int @default(0)
+
+  /// Units on hand that no cost layer covered, carried forward verbatim. A
+  /// snapshot that hides them would read as a complete valuation when it is
+  /// not.
+  uncoveredItems Int @default(0)
+  uncoveredUnits Int @default(0)
+
+  createdAt DateTime @default(now())
+
+  lines InventorySnapshotLine[]
+
+  @@index([asOf])
+  @@map("inventory_snapshots")
+}
+
+model InventorySnapshotLine {
+  id         String            @id @default(cuid())
+  snapshotId String
+  snapshot   InventorySnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+
+  /// "canvas" | "kit" | "supply" | "thread"
+  kind String
+
+  /// Ids are plain columns with NO foreign key, deliberately. A snapshot has
+  /// to outlive the row it describes: deleting a design must not cascade away
+  /// the count a return was filed on, nor be blocked by it. `label` is the
+  /// name as it stood on the day, so a later rename cannot rewrite history.
+  designId   String?
+  kitGroupId String?
+  supplyId   String?
+  threadKey  String?
+  label      String
+
+  onHand    Int
+  covered   Int
+  uncovered Int
+
+  value       Float
+  avgUnitCost Float?
+  estimated   Boolean @default(false)
+
+  @@index([snapshotId])
+  @@map("inventory_snapshot_lines")
 }

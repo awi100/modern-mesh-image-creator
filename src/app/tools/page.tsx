@@ -94,6 +94,14 @@ const TOOLS: Tool[] = [
     accent: "text-rose-300",
   },
   {
+    href: "/inventory/valuation",
+    group: "Ordering & planning",
+    title: "Inventory at cost",
+    description: "Quantity x cost for everything on the shelf — the ending-inventory figure the tax return asks for. Save the 31 December count so January sales can't move it.",
+    icon: icon("M9 7h6m-6 4h6m-6 4h4M5 3h14a1 1 0 011 1v16l-3-2-3 2-3-2-3 2V4a1 1 0 011-1z"),
+    accent: "text-emerald-300",
+  },
+  {
     href: "/inventory/pricing",
     group: "Ordering & planning",
     title: "Pricing",

@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
   allocateCosts,
+  canvasTierFor,
+  canvasTierCost,
+  defaultOpeningUnitCost,
+  sourcedCarriesCanvas,
+  splitUnitsEvenly,
+  valueNewestFirst,
   landedUnitCost,
   poolReplacementCost,
   valueFifo,
@@ -251,5 +257,170 @@ describe("end-to-end: the worked example from the spec", () => {
     expect(kitUnit).toBeCloseTo(20, 2);
     const v = valueFifo(50, [layer("k", 50, kitUnit, "2026-09-01")]);
     expect(v.value).toBeCloseTo(1000, 2);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* One invoice line, many stock rows                                          */
+/* -------------------------------------------------------------------------- */
+
+describe("splitUnitsEvenly", () => {
+  it("conserves the quantity when it divides evenly", () => {
+    const shares = splitUnitsEvenly(300, ["a", "b", "c"]);
+    expect(shares.map((s) => s.quantity)).toEqual([100, 100, 100]);
+    expect(shares.reduce((t, s) => t + s.quantity, 0)).toBe(300);
+  });
+
+  it("gives the remainder away one unit at a time rather than rounding it off", () => {
+    // 100 across 3 rows is 33.33 each. Rounding each independently loses a
+    // unit, and a lost unit is a unit of stock nothing values.
+    const shares = splitUnitsEvenly(100, ["a", "b", "c"]);
+    expect(shares.map((s) => s.quantity)).toEqual([34, 33, 33]);
+    expect(shares.reduce((t, s) => t + s.quantity, 0)).toBe(100);
+  });
+
+  it("keeps the rate intact: quantity x rate reconciles against the line", () => {
+    // 120 snips at $142.80 landed. However the units are split, every unit
+    // carries $1.19 and the line still totals $142.80.
+    const quantity = 120;
+    const landed = 142.8;
+    const rate = landed / quantity;
+    const shares = splitUnitsEvenly(quantity, ["red", "blue", "gold", "mint", "sage", "navy", "plum"]);
+    const total = shares.reduce((t, s) => t + s.quantity * rate, 0);
+    expect(round2(total)).toBe(landed);
+  });
+
+  it("returns a row that got nothing, so 'matched but empty' is visible", () => {
+    const shares = splitUnitsEvenly(2, ["a", "b", "c"]);
+    expect(shares).toHaveLength(3);
+    expect(shares.map((s) => s.quantity)).toEqual([1, 1, 0]);
+  });
+
+  it("has nothing to say when nothing matched", () => {
+    expect(splitUnitsEvenly(300, [])).toEqual([]);
+  });
+
+  it("treats a negative quantity as zero rather than inventing stock", () => {
+    expect(splitUnitsEvenly(-5, ["a", "b"]).map((s) => s.quantity)).toEqual([0, 0]);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* Opening layers                                                             */
+/* -------------------------------------------------------------------------- */
+
+const RATES = {
+  skeinCost: 1.25,
+  kitHardwareCost: 0.75,
+  canvasCostXS: 3,
+  canvasCostSmall: 4,
+  canvasCostMedium: 5,
+  canvasCostLarge: 6,
+  canvasCostXL: 6,
+  xsMaxArea: 9,
+  smallMaxArea: 12,
+  mediumMaxArea: 20,
+  largeMaxArea: 30,
+};
+
+describe("canvas size tiers", () => {
+  it("puts each area in the tier the pricing page would", () => {
+    expect(canvasTierFor(6.25, RATES)).toBe("XS"); // 2.5 x 2.5
+    expect(canvasTierFor(9, RATES)).toBe("XS"); // on the cutoff, inclusive
+    expect(canvasTierFor(12, RATES)).toBe("Small");
+    expect(canvasTierFor(17.5, RATES)).toBe("Medium"); // 2.5 x 7, Comm Ave
+    expect(canvasTierFor(30, RATES)).toBe("Large");
+    expect(canvasTierFor(93.5, RATES)).toBe("XL"); // 8.5 x 11, the 14ct signs
+  });
+
+  it("prices each tier from settings", () => {
+    expect(canvasTierCost("XS", RATES)).toBe(3);
+    expect(canvasTierCost("XL", RATES)).toBe(6);
+  });
+});
+
+describe("defaultOpeningUnitCost", () => {
+  it("prices a canvas we printed off its finished size", () => {
+    expect(defaultOpeningUnitCost({ kind: "canvas", areaSqIn: 93.5 }, RATES)).toBe(6);
+    expect(defaultOpeningUnitCost({ kind: "canvas", areaSqIn: 6.25 }, RATES)).toBe(3);
+  });
+
+  it("prices a bag we packed as its skeins plus the hardware", () => {
+    // 2 skeins of 909 + 1 BLANC = 3 x $1.25, plus needles/threader/bag.
+    expect(defaultOpeningUnitCost({ kind: "kit", skeinCount: 3 }, RATES)).toBe(4.5);
+  });
+
+  it("prices loose thread at one skein", () => {
+    expect(defaultOpeningUnitCost({ kind: "thread" }, RATES)).toBe(1.25);
+    expect(defaultOpeningUnitCost({ kind: "supply", looseThread: true }, RATES)).toBe(1.25);
+  });
+
+  it("refuses to guess rather than returning something plausible", () => {
+    // A design whose kit summary was never computed reads 0 skeins. The
+    // hardware alone would understate a bag by the whole thread cost, and
+    // once written it is indistinguishable from a real figure.
+    expect(defaultOpeningUnitCost({ kind: "kit", skeinCount: 0 }, RATES)).toBeNull();
+    expect(defaultOpeningUnitCost({ kind: "kit", skeinCount: null }, RATES)).toBeNull();
+    // No dimensions, no tier, no rate.
+    expect(defaultOpeningUnitCost({ kind: "canvas", areaSqIn: null }, RATES)).toBeNull();
+    expect(defaultOpeningUnitCost({ kind: "canvas", areaSqIn: 0 }, RATES)).toBeNull();
+    // A bought-in supply's cost comes off an invoice; there is nothing to
+    // derive it from.
+    expect(defaultOpeningUnitCost({ kind: "supply", looseThread: false }, RATES)).toBeNull();
+  });
+
+  it("an opening layer values the units it covers and nothing else", () => {
+    // 60 uncovered 8.5x11 canvases at the XL rate, written as one layer.
+    const rate = defaultOpeningUnitCost({ kind: "canvas", areaSqIn: 93.5 }, RATES)!;
+    const opening = layer("open", 60, rate, "2026-12-31", true);
+    const v = valueFifo(60, [opening]);
+    expect(v.value).toBe(360);
+    expect(v.uncoveredUnits).toBe(0);
+    expect(v.estimated).toBe(true); // never passes as an invoiced figure
+  });
+
+  it("a second application finds nothing left to cover", () => {
+    // The route re-derives the uncovered count, so pressing twice writes 0
+    // units the second time instead of doubling the value.
+    const opening = layer("open", 60, 6, "2026-12-31", true);
+    const first = valueFifo(60, [opening]);
+    expect(first.uncoveredUnits).toBe(0);
+  });
+});
+
+describe("sourcedCarriesCanvas", () => {
+  it("is true only for 13ct, whose kits arrive finished", () => {
+    expect(sourcedCarriesCanvas(13)).toBe(true);
+    expect(sourcedCarriesCanvas(18)).toBe(false);
+    expect(sourcedCarriesCanvas(14)).toBe(false);
+    expect(sourcedCarriesCanvas(null)).toBe(false);
+    expect(sourcedCarriesCanvas(undefined)).toBe(false);
+  });
+});
+
+describe("valueNewestFirst", () => {
+  it("agrees with FIFO when one layer covers everything", () => {
+    const only = [layer("a", 100, 3.44, "2026-06-22")];
+    expect(valueNewestFirst(80, only).value).toBe(valueFifo(80, only).value);
+  });
+
+  it("agrees with FIFO when every layer carries the same rate", () => {
+    const flat = [layer("a", 50, 4, "2026-04-23"), layer("b", 50, 4, "2026-11-06")];
+    expect(valueNewestFirst(70, flat).value).toBe(valueFifo(70, flat).value);
+  });
+
+  it("reaches for the other end when rates have moved", () => {
+    // Nothing has consumed either layer, so FIFO prices the stock at April's
+    // rate and this prices it at November's. The spread is what the page
+    // reports, because on a tax return the difference is the exposure.
+    const layers = [layer("apr", 60, 3.2, "2026-04-23"), layer("nov", 60, 4.1, "2026-11-06")];
+    expect(valueFifo(60, layers).value).toBe(192);
+    expect(valueNewestFirst(60, layers).value).toBe(246);
+  });
+
+  it("reports the same uncovered count as FIFO", () => {
+    const layers = [layer("a", 10, 5, "2026-01-01")];
+    expect(valueNewestFirst(25, layers).uncoveredUnits).toBe(15);
+    expect(valueFifo(25, layers).uncoveredUnits).toBe(15);
   });
 });
