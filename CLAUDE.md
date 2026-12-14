@@ -522,6 +522,24 @@ That is not hypothetical: the 68 loose-thread opening layers written just after
 Tests assert absolute UTC instants, never `getHours()`: a local-time assertion
 passes in Boston and fails in UTC while testing nothing.
 
+**A statically prerendered page must not render a clock at all.** Most pages
+here are `○` in the build output, so their HTML is generated once, at build
+time — anything derived from a date during render is the date of the DEPLOY, not
+of the visit. `/inventory/valuation` seeded its date picker with today and
+shipped `value="2026-12-13"` inside
+`.next/server/app/inventory/valuation.html`; every visitor from the next day on
+got that frozen date while their browser rendered the real one, which React
+reports as hydration #418. Making the cutoff timezone-aware did not fix it and
+could not: both sides then agreed about the zone, but the server's answer was
+still a snapshot of the last deploy. Seed such state **empty and fill it in from
+`useEffect`**, which also means the page opens on today rather than on the build
+date — on a year-end count, the difference between right and quietly stale.
+
+To check: `TZ=UTC npm run build`, keep `.next/server/app/**/*.html`, rebuild with
+`TZ=America/New_York`, and diff the markup with script tags and Next's random
+build ids stripped. It should be identical, and as of 13 Dec 2026 all 31
+prerendered pages are.
+
 ### Print colour history
 
 `Design.printColorOverrides` is only ever the CURRENT print-colour mix. What was

@@ -75,17 +75,6 @@ const KIND_LABEL: Record<Kind, string> = {
   supply: "Supplies & retail thread",
 };
 
-/**
- * Today in Boston — the same function the API's cutoff uses.
- *
- * This used to read the host clock, which is a hydration bug as well as a
- * wrong date: the server renders in UTC and the browser renders in Eastern, so
- * after 7pm the two put different days into the date input and React reported
- * the mismatch as error #418. Asking for the business's day gives both sides
- * the same answer.
- */
-const today = () => businessToday();
-
 const money = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 
@@ -95,7 +84,26 @@ const count = (n: number) => n.toLocaleString("en-US");
 
 export default function ValuationPage() {
   const { showToast } = useToast();
-  const [asOf, setAsOf] = useState(today);
+  /**
+   * Empty until the BROWSER says what day it is.
+   *
+   * This page is statically prerendered (`○ /inventory/valuation` in the build
+   * output), so anything rendered from a clock is the clock of the BUILD, not
+   * of the visit. Seeding this with today's date stamped the build date into
+   * the HTML — `value="2026-12-13"` and "Save count as of 2026-12-13" were
+   * literally in `.next/server/app/inventory/valuation.html` — and every
+   * visitor from the next day on got that frozen date while their browser
+   * rendered the real one. React reports the difference as hydration error
+   * #418, which reads as a rendering bug rather than as the stale date it is.
+   *
+   * Making the cutoff timezone-aware did not fix this and could not: the two
+   * sides now agree about the ZONE but the server's answer is still a snapshot
+   * taken whenever the last deploy happened. The only fix is to render no date
+   * at all until there is a browser to ask, which also means the page finally
+   * opens on today instead of on the build date — the difference between the
+   * year-end count being right and being quietly a few days stale.
+   */
+  const [asOf, setAsOf] = useState("");
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +113,14 @@ export default function ValuationPage() {
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [rates, setRates] = useState<Record<string, string>>({});
 
+  // After mount, never during render: see the note on `asOf` above.
+  useEffect(() => {
+    setAsOf((current) => current || businessToday());
+  }, []);
+
   const load = useCallback(async () => {
+    // Nothing to ask for until the browser has told us the date.
+    if (!asOf) return;
     setLoading(true);
     setError(null);
     try {
@@ -253,17 +268,22 @@ export default function ValuationPage() {
               />
             </label>
             <a
-              href={`/api/inventory/valuation?asOf=${asOf}&format=csv`}
-              className="px-3 py-1.5 text-sm font-medium bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg"
+              href={asOf ? `/api/inventory/valuation?asOf=${asOf}&format=csv` : undefined}
+              aria-disabled={!asOf}
+              className={`px-3 py-1.5 text-sm font-medium text-white rounded-lg ${
+                asOf
+                  ? "bg-emerald-700 hover:bg-emerald-600"
+                  : "bg-emerald-900 opacity-40 pointer-events-none"
+              }`}
             >
               Export CSV
             </a>
             <button
               onClick={saveSnapshot}
-              disabled={busy || !report}
+              disabled={busy || !report || !asOf}
               className="px-3 py-1.5 text-sm font-medium bg-indigo-700 hover:bg-indigo-600 disabled:opacity-40 text-white rounded-lg"
             >
-              Save count as of {asOf}
+              Save count{asOf ? ` as of ${asOf}` : ""}
             </button>
             <Link href="/inventory" className="text-sm text-slate-400 hover:text-white">
               ← Inventory
