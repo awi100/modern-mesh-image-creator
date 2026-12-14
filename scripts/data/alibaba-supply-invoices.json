@@ -1,0 +1,272 @@
+{
+  "_comment": [
+    "Non-Sanhome Alibaba purchase history: needle minders, project bags, snips and scissors.",
+    "One supplier per invoice (unlike the DFS and Sanhome files, which are single-supplier).",
+    "A line with splitAcross was ONE invoice line covering several Supply rows. The importer",
+    "divides it with splitUnitsEvenly, giving each row its own PO line and cost layer at the",
+    "same unit rate. The dead 0-stock rows (Project Bag (retired), Embroidery Scissors",
+    "(retired), Silver Embroidery Scissors) are deliberately NOT in any split list.",
+    "Payment fee is DERIVED as paid - (goods + freight + duties + other), never assumed.",
+    "expectedGoods / expectedTotal / expectedFee are generated and asserted, not transcribed.",
+    "Cost-only history: these goods are already counted. The importer must never move a quantity column.",
+    "Deliberately excluded: the 31 Aug needle-minder order with no quantity on record; Sanhome",
+    "order 321196383501028654 (vending machines, equipment); Henan Arlany seam rippers (not",
+    "shipped); Shenzhen Fu Kang Da ziplock bags (packaging)."
+  ],
+  "invoices": [
+    {
+      "number": "AliBaba-3-12",
+      "date": "2026-03-12",
+      "supplier": {
+        "name": "Zhongshan Magotan Hardware Co., Ltd.",
+        "contact": "via Alibaba",
+        "currency": "USD"
+      },
+      "freight": 268.0,
+      "otherCost": 270.0,
+      "freightNote": "$268 shipping + $270 one-off mold fees. The molds are tooling bought to make these minders, so they are capitalised into the units they produced rather than expensed.",
+      "note": "Payment includes an estimated 2.99% Alibaba fee.",
+      "paid": {
+        "date": "2026-03-12",
+        "amount": 2136.01
+      },
+      "expectedGoods": 1536.0,
+      "expectedTotal": 2074.0,
+      "expectedFee": 62.01,
+      "lines": [
+        {
+          "name": "Needle minders, first batch",
+          "qty": 2400,
+          "unit": 0.64,
+          "kind": "supply",
+          "splitAcross": [
+            "Avocado Needle Minder",
+            "Balloon Dog Needle Minder",
+            "Hot Cocoa Bear Needle Minder",
+            "Hydrangea Needle Minder",
+            "Matcha Needle Minder",
+            "Needlepoint Bear Needle Minder",
+            "Pearl Shell Needle Minder"
+          ],
+          "note": "FLAG: the invoice shows 6 molds for 7 designs, so the even split is an assumption. One design's minders were probably made on a shared or pre-existing mold, which would make its true unit cost differ. Correct per design if the mold list ever turns up."
+        }
+      ]
+    },
+    {
+      "number": "314026866001028654",
+      "date": "2026-08-31",
+      "supplier": {
+        "name": "Zhongshan Kimis Clothing Co., Ltd.",
+        "contact": "via Alibaba",
+        "currency": "USD"
+      },
+      "freight": 0.0,
+      "freightNote": "No separate freight line.",
+      "note": "4,000 minders + paper cards at $2,968.50; Alibaba fee $88.76. Unit price 0.742125 is the invoice total divided by the units, so it carries four decimals on purpose.",
+      "paid": {
+        "date": "2026-08-31",
+        "amount": 3057.26
+      },
+      "expectedGoods": 2968.5,
+      "expectedTotal": 2968.5,
+      "expectedFee": 88.76,
+      "lines": [
+        {
+          "name": "Needle minder + paper card",
+          "qty": 400,
+          "unit": 0.742125,
+          "kind": "supply",
+          "supply": "Bowtie Pasta Needle Minder"
+        },
+        {
+          "name": "Needle minder + paper card",
+          "qty": 400,
+          "unit": 0.742125,
+          "kind": "supply",
+          "supply": "Cowgirl Boots Needle Minder"
+        },
+        {
+          "name": "Needle minder + paper card",
+          "qty": 400,
+          "unit": 0.742125,
+          "kind": "supply",
+          "supply": "Hot Dog Needle Minder"
+        },
+        {
+          "name": "Needle minder + paper card",
+          "qty": 400,
+          "unit": 0.742125,
+          "kind": "supply",
+          "supply": "Lemon Needle Minder"
+        },
+        {
+          "name": "Needle minder + paper card",
+          "qty": 400,
+          "unit": 0.742125,
+          "kind": "supply",
+          "supply": "Martini Olives Needle Minder"
+        },
+        {
+          "name": "Needle minder + paper card",
+          "qty": 400,
+          "unit": 0.742125,
+          "kind": "supply",
+          "supply": "NDLPT Tote Needle Minder"
+        },
+        {
+          "name": "Needle minder + paper card",
+          "qty": 400,
+          "unit": 0.742125,
+          "kind": "supply",
+          "supply": "Pink Jeep Needle Minder"
+        },
+        {
+          "name": "Needle minder + paper card",
+          "qty": 400,
+          "unit": 0.742125,
+          "kind": "supply",
+          "supply": "Polar Bear Needle Minder"
+        },
+        {
+          "name": "Needle minder + paper card",
+          "qty": 400,
+          "unit": 0.742125,
+          "kind": "supply",
+          "supply": "Rubber Duck Needle Minder"
+        },
+        {
+          "name": "Needle minder + paper card",
+          "qty": 400,
+          "unit": 0.742125,
+          "kind": "supply",
+          "supply": "Shamrock Needle Minder"
+        }
+      ]
+    },
+    {
+      "number": "311836575001028654",
+      "date": "2026-08-20",
+      "supplier": {
+        "name": "Shantou Chaonan Chengtian Startrichest Stationery Factory",
+        "contact": "via Alibaba",
+        "currency": "USD"
+      },
+      "freight": 348.0,
+      "freightNote": "Shipping, invoiced separately.",
+      "note": "Ordered 20 Aug, paid 8 Oct.",
+      "paid": {
+        "date": "2026-10-08",
+        "amount": 5147.46
+      },
+      "expectedGoods": 4650.0,
+      "expectedTotal": 4998.0,
+      "expectedFee": 149.46,
+      "lines": [
+        {
+          "name": "Custom project bag, white L (printed)",
+          "qty": 750,
+          "unit": 4.55,
+          "kind": "supply",
+          "splitAcross": [
+            "Burgundy Polka Dots NEW! Project Bag",
+            "Green Gingham NEW! Project Bag",
+            "Navy Dashes NEW! Project Bag"
+          ]
+        },
+        {
+          "name": "Floral clear PVC project bag 14x18",
+          "qty": 250,
+          "unit": 4.95,
+          "kind": "supply",
+          "supply": "Large Project Bag",
+          "note": "A separate product from the three printed colourways, not a fourth colour."
+        }
+      ]
+    },
+    {
+      "number": "310184207001028654",
+      "date": "2026-08-06",
+      "supplier": {
+        "name": "NINGBO JINYUE CRAFT CO.,LTD",
+        "contact": "via Alibaba",
+        "currency": "USD"
+      },
+      "freight": 0.0,
+      "freightNote": "No separate freight line.",
+      "paid": {
+        "date": "2026-08-06",
+        "amount": 1347.11
+      },
+      "expectedGoods": 1308.0,
+      "expectedTotal": 1308.0,
+      "expectedFee": 39.11,
+      "lines": [
+        {
+          "name": "Super Snips",
+          "qty": 300,
+          "unit": 1.09,
+          "kind": "supply",
+          "supply": "Blue Super Snip Scissors"
+        },
+        {
+          "name": "Super Snips",
+          "qty": 300,
+          "unit": 1.09,
+          "kind": "supply",
+          "supply": "Navy Super Snip Scissors"
+        },
+        {
+          "name": "Super Snips",
+          "qty": 300,
+          "unit": 1.09,
+          "kind": "supply",
+          "supply": "Pink Super Snip Scissors"
+        },
+        {
+          "name": "Super Snips",
+          "qty": 300,
+          "unit": 1.09,
+          "kind": "supply",
+          "supply": "Purple Super Snip Scissors"
+        }
+      ]
+    },
+    {
+      "number": "Alibaba-2-7-scissors",
+      "date": "2026-02-07",
+      "supplier": {
+        "name": "Yangjiang Songguo Network Technology Co., Ltd.",
+        "contact": "via Alibaba",
+        "currency": "USD"
+      },
+      "freight": 61.83,
+      "duties": 58.39,
+      "freightNote": "$61.83 shipping + $58.39 import charges.",
+      "note": "Paid exactly the invoiced total: no Alibaba fee on this one.",
+      "paid": {
+        "date": "2026-02-07",
+        "amount": 356.22
+      },
+      "expectedGoods": 236.0,
+      "expectedTotal": 356.22,
+      "expectedFee": 0.0,
+      "lines": [
+        {
+          "name": "Embroidery scissors, gold",
+          "qty": 200,
+          "unit": 0.59,
+          "kind": "supply",
+          "supply": "Gold Embroidery Scissors"
+        },
+        {
+          "name": "Embroidery scissors, silver",
+          "qty": 200,
+          "unit": 0.59,
+          "kind": "supply",
+          "supply": null,
+          "note": "No Supply row holds these. A 'Silver Embroidery Scissors' row exists but is dead at 0 in every location, so pointing the cost at it would price stock that is not there. Loaded unmatched and deliberately carries NO cost layer."
+        }
+      ]
+    }
+  ]
+}

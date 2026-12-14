@@ -1,0 +1,494 @@
+{
+  "_comment": [
+    "Diversified Fulfillment Services invoices, transcribed 2026-12-12 from Drive Receipts/DFS.",
+    "DFS packs THREAD bags (the bag of thread, per CLAUDE.md). Canvases come separately from Sanhome.",
+    "13ct intro lines are the thread bags for the intro designs: quantities match Sanhome SH20260622 line for line.",
+    "No payment fee: paid == expectedTotal on every invoice. Fee is still derived as paid.amount - expectedTotal.",
+    "'Street Sign-Small' and 'Street Sign Large' are kit-group POOLS, not designs.",
+    "Cost-only history: these goods are already counted. The importer must never move a quantity column.",
+    "expectedGoods and expectedTotal are generated and asserted, not transcribed."
+  ],
+  "supplier": {
+    "name": "Diversified Fulfillment Services Inc",
+    "contact": "diversejobs@gmail.com",
+    "currency": "USD",
+    "notes": "PO Box 321, Frederick, MD 21705. Packs our thread kits."
+  },
+  "invoices": [
+    {
+      "number": "18281",
+      "date": "2026-08-10",
+      "freight": 209.87,
+      "freightNote": "UPS Ground, invoiced as its own line",
+      "paid": {
+        "date": "2026-08-12",
+        "amount": 6747.37
+      },
+      "expectedGoods": 6537.5,
+      "expectedTotal": 6747.37,
+      "lines": [
+        {
+          "name": "Heart Intro",
+          "qty": 200,
+          "unit": 5.23,
+          "kind": "kit",
+          "mesh": 13
+        },
+        {
+          "name": "Whale Intro",
+          "qty": 200,
+          "unit": 5.23,
+          "kind": "kit",
+          "mesh": 13
+        },
+        {
+          "name": "Horseshoe Intro",
+          "qty": 200,
+          "unit": 5.23,
+          "kind": "kit",
+          "mesh": 13
+        },
+        {
+          "name": "Paw Print Intro",
+          "qty": 100,
+          "unit": 5.23,
+          "kind": "kit",
+          "mesh": 13
+        },
+        {
+          "name": "Lightning Intro",
+          "qty": 100,
+          "unit": 5.23,
+          "kind": "kit",
+          "mesh": 13
+        },
+        {
+          "name": "Pretzel Intro",
+          "qty": 150,
+          "unit": 5.23,
+          "kind": "kit",
+          "mesh": 13
+        },
+        {
+          "name": "Palm Tree Intro",
+          "qty": 150,
+          "unit": 5.23,
+          "kind": "kit",
+          "mesh": 13
+        },
+        {
+          "name": "Duck Intro",
+          "qty": 150,
+          "unit": 5.23,
+          "kind": "kit",
+          "mesh": 13
+        }
+      ]
+    },
+    {
+      "number": "18299",
+      "date": "2026-08-20",
+      "freight": 31.85,
+      "freightNote": "UPS Ground, invoiced as its own line",
+      "paid": {
+        "date": "2026-08-22",
+        "amount": 1077.85
+      },
+      "expectedGoods": 1046.0,
+      "expectedTotal": 1077.85,
+      "lines": [
+        {
+          "name": "Shamrock Intro",
+          "qty": 200,
+          "unit": 5.23,
+          "kind": "kit",
+          "mesh": 13,
+          "note": "SHAM code at $5.23 = the intro-kit price; matches the 200 Shamrock Intro canvases on Sanhome SH20260622."
+        }
+      ]
+    },
+    {
+      "number": "18394",
+      "date": "2026-11-19",
+      "freight": 77.82,
+      "freightNote": "UPS Ground, invoiced as its own line",
+      "paid": {
+        "date": "2026-11-20",
+        "amount": 5356.42
+      },
+      "expectedGoods": 5278.6,
+      "expectedTotal": 5356.42,
+      "lines": [
+        {
+          "name": "Tell Your Dog I Say Hi",
+          "qty": 30,
+          "unit": 8.73,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Sailboat",
+          "qty": 30,
+          "unit": 4.41,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Menorah",
+          "qty": 25,
+          "unit": 4.04,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Watermelon",
+          "qty": 25,
+          "unit": 3.69,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Surfs Up",
+          "qty": 25,
+          "unit": 13.16,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Good Times and Tan Lines",
+          "qty": 30,
+          "unit": 17.09,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Spiderweb Ornament",
+          "qty": 25,
+          "unit": 5.73,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Pats #10 Jersey",
+          "qty": 40,
+          "unit": 4.04,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Tequila Made Me Do It",
+          "qty": 30,
+          "unit": 21.24,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Cowboy Pup",
+          "qty": 70,
+          "unit": 4.33,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Summer Should Be Fun",
+          "qty": 70,
+          "unit": 12.34,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Street Sign-Small",
+          "qty": 100,
+          "unit": 5.59,
+          "kind": "kit",
+          "mesh": 18,
+          "note": "Kit-group pool, not a design. One bag serves Comm Ave, Main Street or Mass Ave, so the cost keys to the pool; keying it to a member would price stock that member does not hold."
+        },
+        {
+          "name": "Patriot Place",
+          "qty": 100,
+          "unit": 6.39,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Raincoat Pup",
+          "qty": 175,
+          "unit": 3.1,
+          "kind": "kit",
+          "mesh": 18
+        }
+      ]
+    },
+    {
+      "number": "18396",
+      "date": "2026-11-24",
+      "freight": 43.76,
+      "freightNote": "UPS Ground, invoiced as its own line",
+      "paid": {
+        "date": "2026-11-27",
+        "amount": 3995.16
+      },
+      "expectedGoods": 3951.4,
+      "expectedTotal": 3995.16,
+      "lines": [
+        {
+          "name": "Cherry Stamp",
+          "qty": 40,
+          "unit": 3.06,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Anchor",
+          "qty": 50,
+          "unit": 9.05,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Seashell",
+          "qty": 30,
+          "unit": 6.2,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Lemon Key Fob",
+          "qty": 30,
+          "unit": 4.49,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Lucky",
+          "qty": 30,
+          "unit": 7.78,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Crab",
+          "qty": 40,
+          "unit": 4.58,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Lemon Stamp",
+          "qty": 40,
+          "unit": 3.02,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Easy Rider",
+          "qty": 40,
+          "unit": 5.7,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Experts Only",
+          "qty": 40,
+          "unit": 5.7,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Ciao Bella",
+          "qty": 40,
+          "unit": 6.52,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Margarita",
+          "qty": 50,
+          "unit": 9.03,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Jet Lagged",
+          "qty": 60,
+          "unit": 3.19,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Goose with Flower",
+          "qty": 70,
+          "unit": 3.06,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Boston Terrier",
+          "qty": 70,
+          "unit": 3.34,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Corgi",
+          "qty": 30,
+          "unit": 4.54,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Emotional Baggage",
+          "qty": 60,
+          "unit": 3.26,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Lobster",
+          "qty": 90,
+          "unit": 4.21,
+          "kind": "kit",
+          "mesh": 18
+        }
+      ]
+    },
+    {
+      "number": "18398",
+      "date": "2026-12-01",
+      "freight": 40.08,
+      "freightNote": "UPS Ground, invoiced as its own line",
+      "note": "Freight $40.08 verified against the invoice PDF. 18400 two days later carries the same figure; same weight band, not a slip.",
+      "paid": {
+        "date": "2026-12-03",
+        "amount": 3209.68
+      },
+      "expectedGoods": 3169.6,
+      "expectedTotal": 3209.68,
+      "lines": [
+        {
+          "name": "Heart Match Box",
+          "qty": 50,
+          "unit": 3.88,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Boston Marathon Bib",
+          "qty": 30,
+          "unit": 8.69,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Flamingo with Rose",
+          "qty": 70,
+          "unit": 2.57,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Gingerbread House Ornament",
+          "qty": 50,
+          "unit": 6.07,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Christmas Lights Dog",
+          "qty": 40,
+          "unit": 5.63,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Black & Gold Hockey Jersey",
+          "qty": 50,
+          "unit": 7.55,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Street Sign Large",
+          "qty": 90,
+          "unit": 5.22,
+          "kind": "kit",
+          "mesh": 18,
+          "note": "Kit-group pool, not a design. One bag serves Boylston St or Newbury Street."
+        },
+        {
+          "name": "Chill Vibes",
+          "qty": 40,
+          "unit": 5.7,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Shamrock",
+          "qty": 100,
+          "unit": 9.31,
+          "kind": "kit",
+          "mesh": 18,
+          "note": "BACK-ORDERED: 50 of the 100 billed were not shipped. The full 100 is recorded at the invoiced cost because the money was spent; DFS owes the other 50. Until they arrive this design's cost layer covers more units than the shelf holds."
+        }
+      ]
+    },
+    {
+      "number": "18400",
+      "date": "2026-12-03",
+      "freight": 40.08,
+      "freightNote": "UPS Ground, invoiced as its own line",
+      "note": "Paid 2026-12-03, $3,533.08, confirmed in QuickBooks. The PDF copy shows 'balance due' because it was sent before payment.",
+      "paid": {
+        "date": "2026-12-03",
+        "amount": 3533.08
+      },
+      "expectedGoods": 3493.0,
+      "expectedTotal": 3533.08,
+      "lines": [
+        {
+          "name": "Old Fashioned",
+          "qty": 40,
+          "unit": 10.1,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Pineapple Stamp",
+          "qty": 40,
+          "unit": 3.89,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Cosmopolitan",
+          "qty": 80,
+          "unit": 9.35,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Fenway Frank",
+          "qty": 250,
+          "unit": 5.35,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "French Bulldog",
+          "qty": 50,
+          "unit": 3.63,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Martini",
+          "qty": 70,
+          "unit": 9.52,
+          "kind": "kit",
+          "mesh": 18
+        }
+      ]
+    }
+  ]
+}

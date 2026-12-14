@@ -416,3 +416,72 @@ describe("valueNewestFirst", () => {
     expect(valueFifo(25, layers).uncoveredUnits).toBe(15);
   });
 });
+
+describe("splitting an invoice line, then allocating its freight", () => {
+  // scripts/import-suppliers.ts expands a split line into one row per Supply
+  // BEFORE running allocateCosts, so freight lands on the rows that will hold
+  // it and the rounding remainder is settled once over the final set. These
+  // guard that the expansion cannot leak quantity or money.
+  //
+  // The live case is Alibaba AliBaba-3-12: 2,400 needle minders at $0.64 on a
+  // single line, tracked as seven Supply rows, with $538 of shipping and mold
+  // fees plus a $62.01 payment fee to spread.
+  const QTY = 2400;
+  const UNIT = 0.64;
+  const TO_ALLOCATE = 600.01;
+  const TARGETS = ["avocado", "balloon", "cocoa", "hydrangea", "matcha", "bear", "shell"];
+
+  const expand = () =>
+    splitUnitsEvenly(QTY, TARGETS).map((s, i) => ({
+      id: String(i),
+      quantity: s.quantity,
+      unitCost: UNIT,
+    }));
+
+  it("conserves every unit of the invoice line", () => {
+    expect(expand().reduce((t, l) => t + l.quantity, 0)).toBe(QTY);
+  });
+
+  it("allocates the carried cost to the cent, with nothing stranded", () => {
+    const lines = expand();
+    const alloc = allocateCosts(lines, TO_ALLOCATE, "value");
+    const total = lines.reduce((t, l) => t + (alloc.get(l.id) ?? 0), 0);
+    expect(round2(total)).toBe(TO_ALLOCATE);
+  });
+
+  it("gives every share the same landed rate, because they are the same goods", () => {
+    const lines = expand();
+    const alloc = allocateCosts(lines, TO_ALLOCATE, "value");
+    const rates = lines.map((l) => landedUnitCost(l.quantity, l.unitCost, alloc.get(l.id) ?? 0));
+    expect(new Set(rates).size).toBe(1);
+    // $1,536 of goods + $600.01 carried over 2,400 units.
+    expect(rates[0]).toBeCloseTo((QTY * UNIT + TO_ALLOCATE) / QTY, 2);
+  });
+
+  it("values the same as the unsplit line would have", () => {
+    // Splitting is a bookkeeping choice about which row holds the stock. It
+    // must not change what the order cost, or the split becomes a way to
+    // quietly revalue inventory.
+    const whole = landedUnitCost(QTY, UNIT, TO_ALLOCATE) * QTY;
+    const lines = expand();
+    const alloc = allocateCosts(lines, TO_ALLOCATE, "value");
+    const parts = lines.reduce(
+      (t, l) => t + landedUnitCost(l.quantity, l.unitCost, alloc.get(l.id) ?? 0) * l.quantity,
+      0,
+    );
+    expect(round2(parts)).toBeCloseTo(round2(whole), 1);
+  });
+
+  it("does not strand freight when one target takes no units", () => {
+    // A split across more rows than there are units leaves empty shares. The
+    // money still has to land somewhere: a zero-quantity row cannot carry it.
+    const lines = splitUnitsEvenly(2, ["a", "b", "c"]).map((s, i) => ({
+      id: String(i),
+      quantity: s.quantity,
+      unitCost: UNIT,
+    }));
+    const alloc = allocateCosts(lines, 10, "value");
+    const total = lines.reduce((t, l) => t + (alloc.get(l.id) ?? 0), 0);
+    expect(round2(total)).toBe(10);
+  });
+});

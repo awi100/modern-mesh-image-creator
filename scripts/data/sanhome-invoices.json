@@ -223,6 +223,37 @@
       "expectedGoods": 975.0,
       "expectedTotal": 1235.0,
       "lines": [{ "name": "Raincoat Pup", "qty": 300, "unit": 3.25, "mesh": 18 }]
+    },
+    {
+      "number": "SH20261107",
+      "date": "2026-11-07",
+      "freight": 192.3,
+      "freightNote": "DDP sea freight.",
+      "received": false,
+      "receivedNote": "Shipped by sea around 9 Dec 2026 and NOT yet received. The order and its lines are loaded so the money is on record, but NO cost layers are created: a layer asserts the stock is here to be valued, and it is not. Receiving this is a MANUAL step and cannot be automated from this file, because Sanhome sends free extras (50 becomes 52, 100 becomes 105, 200 becomes 210) and only a physical count knows how many arrived. The landed unit cost is the invoice divided by what ARRIVED, not by what was billed, so the extras make every unit cheaper rather than adding free units at zero.",
+      "paid": { "date": "2026-11-06", "amount": 1919.88, "second": { "date": "2026-11-29", "amount": 4479.72 }, "note": "Deposit on 6 Nov, balance on 29 Nov." },
+      "expectedGoods": 6021.5,
+      "expectedTotal": 6213.8,
+      "lines": [
+        { "name": "Citgo Sign", "qty": 200, "unit": 3.58, "mesh": 18, "kind": "canvas" },
+        { "name": "Fenway Frank", "qty": 200, "unit": 3.15, "mesh": 18, "kind": "canvas" },
+        { "name": "Shamrock Intro Kit", "qty": 200, "unit": 3.4, "mesh": 13, "kind": "canvas" },
+        { "name": "Boston Terrier", "qty": 100, "unit": 3.25, "mesh": 18, "kind": "canvas" },
+        { "name": "Cowboy Pup", "qty": 100, "unit": 3.25, "mesh": 18, "kind": "canvas" },
+        { "name": "Cosmopolitan", "qty": 100, "unit": 3.52, "mesh": 18, "kind": "canvas" },
+        { "name": "Hugo Spritz", "qty": 100, "unit": 3.92, "mesh": 18, "kind": "canvas" },
+        { "name": "Shamrock Beer", "qty": 100, "unit": 3.06, "mesh": 18, "kind": "canvas" },
+        { "name": "Summer Should Be Fun", "qty": 100, "unit": 4.8, "mesh": 18, "kind": "canvas" },
+        { "name": "Anchor", "qty": 50, "unit": 3.68, "mesh": 18, "kind": "canvas" },
+        { "name": "Black & Gold Hockey Jersey", "qty": 50, "unit": 4.2, "mesh": 18, "kind": "canvas" },
+        { "name": "Comm Ave", "qty": 50, "unit": 3.92, "mesh": 18, "kind": "canvas" },
+        { "name": "Crab", "qty": 50, "unit": 4.02, "mesh": 18, "kind": "canvas" },
+        { "name": "Espresso Martini", "qty": 100, "unit": 3.52, "mesh": 18, "kind": "canvas" },
+        { "name": "French Bulldog", "qty": 50, "unit": 3.25, "mesh": 18, "kind": "canvas" },
+        { "name": "Heart Matchbox", "qty": 50, "unit": 2.96, "mesh": 18, "kind": "canvas" },
+        { "name": "Lighthouse", "qty": 50, "unit": 3.99, "mesh": 18, "kind": "canvas" },
+        { "name": "Pats Matchbox", "qty": 50, "unit": 3.25, "mesh": 18, "kind": "canvas" }
+      ]
     }
   ]
 }

@@ -404,6 +404,94 @@ Home · Orders · Events · Inventory · Kits · Market · Tools · Analytics
 - `/market-prep`, `/supplies` and `/inventory/restock` are **redirect stubs**
   forwarding to Inventory tabs. Don't list them in nav as if they were pages.
 
+### Loading a supplier's purchase history
+
+Three importers, one contract: **cost only**. They create purchase orders,
+lines and cost layers and never touch a quantity column, because the goods
+were received months ago and are already counted. Replaying them as receipts
+would double every canvas in the building.
+
+| Script | Data | Shape |
+|---|---|---|
+| `scripts/import-sanhome.ts` | `sanhome-invoices.json` | canvases; one supplier at the top |
+| `scripts/import-suppliers.ts` | `dfs-invoices.json` + `alibaba-supply-invoices.json` | thread bags and supplies; **a supplier per invoice** in the Alibaba file |
+
+All three take `--write`, `--undo`, `--reconcile` and `--matches`, identify an
+invoice by **supplier + number + date** (Sanhome has reused a number), and are
+safe to re-run. `--undo` on `import-suppliers.ts` is scoped to the suppliers
+named in its own two files, so it can never reach Sanhome's orders.
+
+**Read `--matches` before `--write`, every time.** A line that resolved to the
+WRONG design is the expensive mistake and it is invisible in a pass/fail count:
+"Elephant with Flowers" once matched an archived draft holding 0 canvases and
+reported itself as matched. The report prints the resolved mesh beside each
+line and flags a mismatch, which is what proves an 18ct bill did not land on a
+retired 14ct namesake.
+
+Four rules that are easy to get wrong:
+
+- **A pooled kit bag keys to the `KitGroup`, never to a member.** DFS bills
+  "Street Sign-Small" — one bag that fits Comm Ave, Main Street or Mass Ave —
+  and members' own kit columns are held at 0. Keying it to one member prices
+  stock that member does not hold; keying it to all three multiplies the
+  purchase by three. `POOL_ALIASES` is checked before the design matcher.
+- **A supply line can cover several `Supply` rows**, and the list is named
+  explicitly per line in the JSON — never a substring sweep. A sweep hands a
+  share of the cost to the dead 0-stock rows (`Project Bag (retired)`,
+  `Embroidery Scissors (retired)`, `Silver Embroidery Scissors`) and strands it
+  where no stock exists: the 18 Nov 2026 Project Bag failure wearing a
+  different hat. Splitting uses `splitUnitsEvenly`, and the expansion happens
+  **before** `allocateCosts` runs, so freight lands on the rows that will hold
+  it and the rounding remainder is settled once.
+- **An unresolved line gets a PO line and NO cost layer.** A layer with every
+  target column null prices nothing, values nothing, and reads as covered
+  stock — which is how five Sanhome supply lines left 336 units uncovered while
+  looking imported.
+- **`supplierDescription` is the key `--reconcile` matches on**, so it has to be
+  unique within an invoice. Supply lines are suffixed with the row they landed
+  on (`descFor`), because suppliers routinely bill ten identical "Needle minder
+  + paper card" lines. Ambiguous descriptions are reported rather than silently
+  skipped.
+
+**An invoice can be paid for and not yet in the building.** `"received": false`
+on a Sanhome invoice loads the order and its lines — the money is on record —
+and writes **no cost layers**, because a layer asserts the stock is here to be
+valued. SH20261107 ($6,399.60, shipped by sea ~9 Dec 2026) is the live case.
+Receiving it is a **manual** step and cannot be automated from the file:
+Sanhome sends free extras (50 becomes 52, 100 becomes 105, 200 becomes 210),
+so only a physical count knows how many arrived, and the landed unit cost is
+the invoice divided by what **arrived**, not by what was billed. The extras
+make every unit cheaper rather than arriving as free units at zero.
+
+Prefer `--reconcile` to `--undo` + `--write` when a target was wrong. The
+obvious route deletes rows to recreate them, when the thing being corrected is
+a **column**: updating it in place keeps every layer id and cannot fail halfway
+into a state holding less than it started with. It deliberately refuses to
+touch `quantity`, `remaining`, `receivedAt` or `landedUnitCost` — a correction
+to *which item* a cost belongs to must not quietly become a correction to *how
+much* it was.
+
+### Stock with no invoice
+
+Loose kit thread, in-house kits and retired canvases predate the costing
+tables, so the only way to value them is a rate someone chooses. That is never
+automatic: the valuation reports them as uncovered and someone presses a
+button. `POST /api/inventory/valuation/opening` does it from the page;
+`scripts/apply-opening-thread.ts` does the loose thread from the command line,
+which is how the 2,471 skeins were priced at **$1.25** (PricingSettings'
+`skeinCost`) on 13 Dec 2026.
+
+Both re-derive the **quantity** from the valuation at the moment of the call
+rather than trusting what they were handed, so running twice writes nothing the
+second time. An inflated inventory figure is the expensive direction on a tax
+return. Every layer is `source: "opening"`, `estimated: true` and carries a
+batch id, so it can be told from an invoiced cost and undone on its own —
+`DELETE ?batch=` and `--undo --batch=` only ever touch opening layers.
+
+Where no rate can be derived the row says so instead of guessing. Today that is
+9 Beer with Lime bags (no kit summary) and 130 needle minders beyond what the
+even split covered.
+
 ### Print colour history
 
 `Design.printColorOverrides` is only ever the CURRENT print-colour mix. What was

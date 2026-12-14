@@ -27,8 +27,10 @@ interface OpeningRequestItem {
  *   nothing the second time, because the first press covered them. Taking a
  *   quantity from the client would double the valuation on a double-click, and
  *   an inflated inventory figure is the expensive direction on a tax return.
- * - A 13ct canvas is REFUSED. Its cost is inside the finished kit it arrived
- *   in, so pricing it here would count the same bag twice.
+ * - A 13ct canvas is treated like any other. It is printed and invoiced by
+ *   Sanhome; its thread bag is a separate DFS purchase against the kit column.
+ *   This route used to refuse one, on the belief that the bag's cost already
+ *   contained it — which left 1,047 intro canvases permanently unpriceable.
  * - Every layer is `source: "opening"`, `estimated: true`, and tagged with a
  *   batch id, so the figure can always be told apart from an invoiced one and
  *   a mistaken run can be undone with DELETE ?batch=.

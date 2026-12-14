@@ -180,8 +180,10 @@ async function main() {
       return {
         kind,
         name: l.name,
+        mesh: (l as any).mesh ?? null,
         designId: r.design?.id ?? null,
         designName: r.design?.name ?? supplyRow?.name ?? null,
+        designMesh: r.design?.meshCount ?? null,
         supplyId: supplyRow?.id ?? null,
         how: r.how,
         qty: l.qty,
@@ -191,7 +193,13 @@ async function main() {
       };
     });
 
-    plans.push({ inv, goods, fee, invoiced, paidTotal, toAllocate, lines });
+    // An invoice can be paid for and not yet in the building. SH20261107 was
+    // still on the water when it was loaded. The order and its lines are
+    // recorded so the money is on the books, but NO cost layer is written:
+    // a layer is a claim that the stock exists, and FIFO would hand its
+    // cheaper units out to goods that have already been sold.
+    const received = (inv as any).received !== false;
+    plans.push({ inv, goods, fee, invoiced, paidTotal, toAllocate, lines, received });
   }
 
   // ---- report -------------------------------------------------------------
@@ -200,7 +208,10 @@ async function main() {
   console.log(`unmatched: ${unmatched.length}\n`);
 
   for (const p of plans) {
-    console.log(`${p.inv.number}  ${p.inv.date}  goods $${p.goods.toLocaleString()}  freight $${p.inv.freight}  fee $${p.fee}  -> allocating $${p.toAllocate}`);
+    console.log(
+      `${p.inv.number}  ${p.inv.date}  goods $${p.goods.toLocaleString()}  freight $${p.inv.freight}  fee $${p.fee}  -> allocating $${p.toAllocate}` +
+      (p.received ? "" : `  [NOT RECEIVED — order + lines only, no cost layers]`),
+    );
   }
 
   // Every match, not just the failures. A line that resolved to the WRONG
@@ -213,7 +224,9 @@ async function main() {
       for (const l of p.lines)
         console.log(
           `  ${p.inv.number.padEnd(11)} ${l.name.padEnd(28)} x${String(l.qty).padStart(4)} ` +
-          `${l.kind.padEnd(7)} -> ${(l.designName ?? "(UNRESOLVED)").padEnd(28)} [${l.how}]`,
+          `${l.kind.padEnd(7)} -> ${(l.designName ?? "(UNRESOLVED)").padEnd(28)} ` +
+          `${l.designMesh ? `${l.designMesh}ct` : "    "} [${l.how}]` +
+          `${l.mesh && l.designMesh && l.mesh !== l.designMesh ? "  <-- MESH MISMATCH" : ""}`,
         );
   }
 
@@ -343,7 +356,7 @@ async function main() {
         data: {
           supplierId: supplier.id,
           invoiceNumber: p.inv.number,
-          status: "received",
+          status: p.received ? "received" : "ordered",
           orderDate: new Date(p.inv.date),
           paidDate: new Date(p.inv.paid.date),
           shippingCost: p.inv.freight,
@@ -359,6 +372,7 @@ async function main() {
             (p.inv as any).discountNote,
             (p.inv as any).duplicateNumberNote,
             (p.inv as any).note,
+            (p.inv as any).receivedNote,
             (p.inv.paid as any).note,
             `Paid $${p.paidTotal.toFixed(2)} vs $${p.invoiced.toFixed(2)} invoiced (Alibaba fee).`,
           ].filter(Boolean).join(" "),
@@ -379,6 +393,10 @@ async function main() {
             landedUnitCost: l.landed,
           },
         });
+
+        // Goods still in transit get the line and nothing else. A cost layer
+        // asserts that the stock is here to be valued, and this stock is not.
+        if (!p.received) continue;
 
         // Cost layer WITHOUT a receipt. These goods arrived months ago and are
         // already in the quantity columns; creating receipts would re-add
