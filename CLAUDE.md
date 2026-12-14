@@ -492,6 +492,36 @@ Where no rate can be derived the row says so instead of guessing. Today that is
 9 Beer with Lime bags (no kit summary) and 130 needle minders beyond what the
 even split covered.
 
+An opening layer is dated **`OPENING_STOCK_DAY` (2026-01-01), not the day the
+button was pressed** — this stock was already on the shelf. Dating it "now" hid
+it from any count taken as of an earlier date, so a 31 December valuation run in
+January omitted the very stock it was run to include, and FIFO (which sorts by
+`receivedAt`) consumed the newest layer first. `--redate` corrects the column in
+place, like the importers' `--reconcile`, touching nothing but `receivedAt`.
+
+### Every date in this app is a Boston date
+
+`src/lib/business-day.ts` is the only place that decides what day it is. The
+production server keeps **UTC**, so `new Date(y, m, d, 23, 59, 59)` is 18:59:59
+Eastern there — a cutoff five hours early that silently drops an evening's work.
+That is not hypothetical: the 68 loose-thread opening layers written just after
+7pm on 13 Dec 2026 fell outside `asOf=2026-12-13` and the thread column read
+**$0**, with the total $3,088.75 light and nothing on the page saying so.
+
+- `endOfBusinessDay` / `startOfBusinessDay` build the cutoff; `parseAsOf` is the
+  single caller for the valuation API, the page and the snapshot route.
+- Turning a Date back into a date string goes through **`businessDayOf`, never
+  `toISOString().slice(0, 10)`** — the latter labels the end of 31 Dec Eastern
+  "2027-01-01", the right instant under the wrong tax year. That was live in the
+  report label, the CSV filename and the saved-snapshot list.
+- The page imports the same functions, because a date computed from the host
+  clock differs between the server render and the browser render. React reports
+  that as **hydration error #418**, which reads as a rendering bug rather than as
+  the wrong date it is.
+
+Tests assert absolute UTC instants, never `getHours()`: a local-time assertion
+passes in Boston and fails in UTC while testing nothing.
+
 ### Print colour history
 
 `Design.printColorOverrides` is only ever the CURRENT print-colour mix. What was
@@ -690,6 +720,16 @@ not a candidate for today's pick list either way.
 The headline counts are computed **server-side**, so the page refetches after a
 toggle rather than only ticking its local copy; otherwise the per-row figures and
 the totals she pulls against disagree.
+
+**A skip does not expire**, whatever the chip says. #4722 was unticked on Friday
+12 Dec 2026 and was still unticked on the Sunday, so its Burgundy Polka Dots bag
+never appeared on the Supplies tab she pulled from. It was the oldest order, so
+it was the first card she went to pack. The lists dropped it **silently**. Each
+of the three now names the parked orders it is not counting (`parkedOrders` in
+`src/lib/order-pull-list.ts`), and a chip older than today reads "Off since
+<date>" rather than "Not today". Skips were deliberately left sticky: making
+them lapse overnight would put a wholesale order waiting on a ship date back
+into the totals every morning, which is the failure skipping exists to prevent.
 
 ### Matching a line item to a supply
 

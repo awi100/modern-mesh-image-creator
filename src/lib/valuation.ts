@@ -24,6 +24,7 @@
  */
 
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { businessDayOf, businessToday, endOfBusinessDay } from "./business-day";
 import {
   canvasTierFor,
   defaultOpeningUnitCost,
@@ -102,22 +103,18 @@ export interface ValuationReport {
 }
 
 /**
- * End of the chosen day, in local time.
+ * End of the chosen day, where the business is.
  *
- * A bare `new Date("2026-12-31")` is midnight UTC, which is 31 Dec 19:00 in
- * Boston — it would drop anything received on the 31st itself, and on a tax
- * return that is the one day you cannot afford to lose.
+ * NOT in the host's local time, which is what this used to do. The production
+ * server keeps UTC, so "end of day" there was 18:59:59 Eastern and a count run
+ * in the evening lost everything written after 7pm — see the note at the top of
+ * lib/business-day.ts for the evening it actually cost.
+ *
+ * Defaults to today in Boston, so an empty date picker and a bare `?asOf=`
+ * agree with each other.
  */
 export function parseAsOf(raw: string | null): Date | null {
-  if (!raw) {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-  }
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
-  if (!m) return null;
-  const [, y, mo, d] = m;
-  const date = new Date(Number(y), Number(mo) - 1, Number(d), 23, 59, 59, 999);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return endOfBusinessDay(raw?.trim() ? raw : businessToday());
 }
 
 /* -------------------------------------------------------------------------- */
@@ -452,7 +449,7 @@ export async function buildValuation(db: Db, asOf: Date): Promise<ValuationRepor
   }
 
   return {
-    asOf: asOf.toISOString().slice(0, 10),
+    asOf: businessDayOf(asOf),
     rows,
     ...summary,
     exclusions,

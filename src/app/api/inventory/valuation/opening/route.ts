@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAuthenticated } from "@/lib/session";
-import { keyOf, type Costed, type ItemKey } from "@/lib/costing";
+import { keyOf, OPENING_STOCK_DAY, type Costed, type ItemKey } from "@/lib/costing";
+import { businessToday, startOfBusinessDay } from "@/lib/business-day";
 import { buildValuation, parseAsOf } from "@/lib/valuation";
 
 const KINDS: Costed[] = ["canvas", "kit", "supply", "thread"];
@@ -34,6 +35,10 @@ interface OpeningRequestItem {
  * - Every layer is `source: "opening"`, `estimated: true`, and tagged with a
  *   batch id, so the figure can always be told apart from an invoiced one and
  *   a mistaken run can be undone with DELETE ?batch=.
+ * - The layer is dated at the START OF THE BUSINESS, not at the moment of the
+ *   call. This stock was already on the shelf; dating it today hid it from
+ *   every count taken as of an earlier date and put it last in FIFO order
+ *   instead of first. Pass `receivedAt` to override.
  */
 export async function POST(request: NextRequest) {
   if (!(await isAuthenticated())) {
@@ -46,6 +51,8 @@ export async function POST(request: NextRequest) {
     note?: string | null;
     /** Apply each row's suggested rate to every uncovered row in a category. */
     applyDefaultsTo?: Costed | "all" | null;
+    /** When this stock arrived. Defaults to the start of the business. */
+    receivedAt?: string | null;
   };
   try {
     body = await request.json();
@@ -55,6 +62,19 @@ export async function POST(request: NextRequest) {
 
   const asOf = parseAsOf(body.asOf ?? null);
   if (!asOf) return NextResponse.json({ error: "asOf must be YYYY-MM-DD" }, { status: 400 });
+
+  const receivedAt = startOfBusinessDay(body.receivedAt?.trim() || OPENING_STOCK_DAY);
+  if (!receivedAt) {
+    return NextResponse.json({ error: "receivedAt must be YYYY-MM-DD" }, { status: 400 });
+  }
+  if (receivedAt > asOf) {
+    // Otherwise the run reports units written that the same valuation cannot
+    // see, and the next press writes them all over again.
+    return NextResponse.json(
+      { error: "receivedAt is after asOf — the layer would fall outside the count it is for" },
+      { status: 400 },
+    );
+  }
 
   const report = await buildValuation(prisma, asOf);
   const byKey = new Map(report.rows.map((r) => [r.key, r]));
@@ -81,7 +101,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const batch = `batch-${asOf.toISOString().slice(0, 10)}-${Math.random().toString(36).slice(2, 8)}`;
+  // Dated by the day the run happened, which is what an undo is looked up by.
+  const batch = `batch-${businessToday()}-${Math.random().toString(36).slice(2, 8)}`;
   const written: { key: string; label: string; quantity: number; unitCost: number }[] = [];
   const skipped: { key: string; reason: string }[] = [];
   const data: {
@@ -144,7 +165,7 @@ export async function POST(request: NextRequest) {
       quantity: row.uncovered,
       remaining: row.uncovered,
       landedUnitCost: unitCost,
-      receivedAt: asOf,
+      receivedAt,
       source: "opening",
       estimated: true,
       notes: `${batch} · opening cost for stock with no invoice${body.note ? ` · ${body.note}` : ""}`,
@@ -160,6 +181,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     batch: data.length > 0 ? batch : null,
+    receivedAt: receivedAt.toISOString(),
     written,
     skipped,
     totalUnits: written.reduce((s, w) => s + w.quantity, 0),

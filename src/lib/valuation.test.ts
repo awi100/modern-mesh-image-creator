@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildValuation, parseAsOf, summarise, toCsv, type ValuationRow } from "./valuation";
+import { businessToday } from "./business-day";
 
 const row = (over: Partial<ValuationRow>): ValuationRow => ({
   key: "canvas:x",
@@ -77,22 +78,36 @@ describe("summarise", () => {
 });
 
 describe("parseAsOf", () => {
-  it("takes the END of the chosen day in local time", () => {
-    // `new Date("2026-12-31")` is midnight UTC, which is 19:00 on the 30th in
-    // Boston — it would drop everything received on the 31st, the one day a
-    // year-end count cannot lose.
-    const d = parseAsOf("2026-12-31")!;
-    expect(d.getFullYear()).toBe(2026);
-    expect(d.getMonth()).toBe(11);
-    expect(d.getDate()).toBe(31);
-    expect(d.getHours()).toBe(23);
+  it("takes the END of the chosen day in Boston, wherever it runs", () => {
+    // Asserted as an absolute instant, because that is the whole bug: this
+    // used to build 23:59:59.999 on the HOST clock, which on the UTC
+    // production server is 18:59:59 Eastern.
+    expect(parseAsOf("2026-12-31")!.toISOString()).toBe("2027-01-01T04:59:59.999Z");
   });
 
-  it("defaults to the end of today", () => {
-    const d = parseAsOf(null)!;
-    const now = new Date();
-    expect(d.getDate()).toBe(now.getDate());
-    expect(d.getHours()).toBe(23);
+  it("includes a layer received late on the 31st and excludes one from 1 January", () => {
+    // The two instants a year-end count has to tell apart. `loadLayerIndex`
+    // filters `receivedAt <= asOf`, so these comparisons are the filter.
+    const asOf = parseAsOf("2026-12-31")!;
+    const lateOnTheThirtyFirst = new Date("2027-01-01T04:30:00.000Z"); // 23:30 Eastern, 31 Dec
+    const earlyOnNewYearsDay = new Date("2027-01-01T05:30:00.000Z"); //  00:30 Eastern, 1 Jan
+
+    expect(lateOnTheThirtyFirst <= asOf).toBe(true);
+    expect(earlyOnNewYearsDay <= asOf).toBe(false);
+  });
+
+  it("includes an opening layer written in the Boston evening", () => {
+    // The live failure: 68 loose-thread layers written just after 19:00
+    // Eastern on 13 Dec 2026 carried a 14 Dec UTC timestamp, fell outside
+    // asOf=2026-12-13, and took $3,088.75 of thread off the report.
+    const asOf = parseAsOf("2026-12-13")!;
+    expect(new Date("2026-12-14T00:05:00.000Z") <= asOf).toBe(true);
+  });
+
+  it("defaults to the end of today in Boston", () => {
+    expect(parseAsOf(null)!.getTime()).toBe(parseAsOf(businessToday())!.getTime());
+    expect(parseAsOf("")!.getTime()).toBe(parseAsOf(businessToday())!.getTime());
+    expect(parseAsOf("  ")!.getTime()).toBe(parseAsOf(businessToday())!.getTime());
   });
 
   it("refuses anything that is not a plain date", () => {

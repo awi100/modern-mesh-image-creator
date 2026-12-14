@@ -242,6 +242,24 @@ export type OpeningTarget =
   | { kind: "supply"; looseThread: boolean };
 
 /**
+ * The date opening stock is recorded as having arrived.
+ *
+ * Stock with no invoice is stock that was ALREADY THERE — canvases printed
+ * before the costing tables existed, bags packed in-house, loose thread. So it
+ * is dated at the start of the business rather than at the moment somebody
+ * happens to press the button, which is what this used to do.
+ *
+ * Two things went wrong with "now". A layer dated today is excluded from any
+ * count taken as of an earlier date, so a 31 December valuation run in January
+ * silently omitted the opening stock it was run to include. And FIFO sorts by
+ * `receivedAt`, so dating opening stock last made the newest cost layer the
+ * first one consumed — backwards for the oldest stock in the building.
+ *
+ * Callers may pass their own date. This is only the default.
+ */
+export const OPENING_STOCK_DAY = "2026-01-01";
+
+/**
  * What an "opening" layer should cost per unit when there is no invoice.
  *
  * Returns null when the rate cannot be derived rather than falling back to

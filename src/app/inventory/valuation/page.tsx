@@ -5,6 +5,7 @@ import Link from "next/link";
 import SectionNav from "@/components/SectionNav";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { useToast } from "@/components/Toast";
+import { businessDayOf, businessToday } from "@/lib/business-day";
 
 type Kind = "canvas" | "kit" | "thread" | "supply";
 
@@ -74,14 +75,23 @@ const KIND_LABEL: Record<Kind, string> = {
   supply: "Supplies & retail thread",
 };
 
-const today = () => {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
+/**
+ * Today in Boston — the same function the API's cutoff uses.
+ *
+ * This used to read the host clock, which is a hydration bug as well as a
+ * wrong date: the server renders in UTC and the browser renders in Eastern, so
+ * after 7pm the two put different days into the date input and React reported
+ * the mismatch as error #418. Asking for the business's day gives both sides
+ * the same answer.
+ */
+const today = () => businessToday();
 
 const money = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+
+/** Always en-US. A bare toLocaleString() takes the runtime's locale, which is
+ *  not the same on the server as in the browser — the same hydration trap. */
+const count = (n: number) => n.toLocaleString("en-US");
 
 export default function ValuationPage() {
   const { showToast } = useToast();
@@ -308,7 +318,7 @@ export default function ValuationPage() {
                   <div className="text-xs text-slate-400">{KIND_LABEL[c.kind]}</div>
                   <div className="text-xl font-semibold text-white">{money(c.value)}</div>
                   <div className="text-xs text-slate-500">
-                    {c.units.toLocaleString()} units
+                    {count(c.units)} units
                     {c.uncoveredUnits > 0 && (
                       <span className="text-amber-400"> · {c.uncoveredUnits} no cost</span>
                     )}
@@ -328,7 +338,7 @@ export default function ValuationPage() {
                 <div className="flex flex-wrap items-center gap-3">
                   <span>
                     <strong>{uncoveredCount} item(s)</strong> holding{" "}
-                    <strong>{report.uncoveredUnits.toLocaleString()} units</strong> have no cost
+                    <strong>{count(report.uncoveredUnits)} units</strong> have no cost
                     behind them, so they count as $0. The total is an understatement until they do.
                   </span>
                   <button
@@ -510,7 +520,7 @@ export default function ValuationPage() {
                   <tbody>
                     {snapshots.map((s) => (
                       <tr key={s.id} className="border-b border-slate-700/60 last:border-0">
-                        <td className="px-4 py-2 text-white">{s.asOf.slice(0, 10)}</td>
+                        <td className="px-4 py-2 text-white">{businessDayOf(new Date(s.asOf))}</td>
                         <td className="px-2 py-2 text-slate-300">
                           {s.label ?? "—"}
                           {s.uncoveredUnits > 0 && (
