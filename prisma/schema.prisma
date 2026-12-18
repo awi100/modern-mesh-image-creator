@@ -882,7 +882,8 @@ model Receipt {
   reversedReason  String?
   createdAt       DateTime      @default(now())
 
-  lines ReceiptLine[]
+  lines      ReceiptLine[]
+  costLayers CostLayer[]
 
   @@index([purchaseOrderId])
   @@map("receipts")
@@ -909,12 +910,25 @@ model ReceiptLine {
 // Never edited once consumed — a supplier correction creates an adjusting
 // layer so historical valuation stays reproducible.
 model CostLayer {
-  id     String             @id @default(cuid())
+  id     String  @id @default(cuid())
   lineId String?
+
+  /// The receipt that created this layer, when one did.
+  ///
+  /// Without it a receipt cannot be reversed: the layers it wrote are
+  /// indistinguishable from any other layer on the same purchase line, and a
+  /// partial shipment means one line can legitimately have several. Nullable
+  /// because opening, adjustment and import layers are not created by a
+  /// receipt and never will be.
+  ///
+  /// No cascade. Reversing a receipt zeroes its layers and leaves them in
+  /// place; deleting a financial record loses the fact that it happened.
+  receiptId String?
+  receipt   Receipt?           @relation(fields: [receiptId], references: [id])
   // A layer created by a purchase line dies with it. Without the cascade,
   // rolling back an import only set lineId to null and left the layers
   // behind, so the next import doubled every one of them.
-  line   PurchaseOrderLine? @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  line      PurchaseOrderLine? @relation(fields: [lineId], references: [id], onDelete: Cascade)
 
   // Same shape as the PO line: exactly one target, plus the form it takes.
   kind       String // "canvas" | "kit" | "supply" | "thread"
@@ -949,6 +963,7 @@ model CostLayer {
   @@index([kind, supplyId, receivedAt])
   @@index([kind, kitGroupId, receivedAt])
   @@index([threadKey, receivedAt])
+  @@index([receiptId])
   @@map("cost_layers")
 }
 

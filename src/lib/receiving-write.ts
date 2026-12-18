@@ -12,7 +12,20 @@
  */
 
 import type { Prisma } from "@prisma/client";
-import { parseThreadKey, type ReceiptLocation, type ReceiptPlan } from "./receiving";
+import {
+  isReceiptLocation,
+  parseThreadKey,
+  purchaseOrderStatusAfter,
+  stockTargetFor,
+  type ReceiptLocation,
+  type ReceiptPlan,
+} from "./receiving";
+import {
+  planReversal,
+  stockKey,
+  type ReversibleLayer,
+  type StockReading,
+} from "./receipt-reversal";
 
 /** The purchase-order line a planned line came from, as stored. */
 export interface SourceLine {
@@ -92,6 +105,11 @@ export async function applyReceipt(
     await tx.costLayer.create({
       data: {
         lineId: p.lineId,
+        // Stamped so this layer can be found again by the receipt that made
+        // it. A partial shipment means one purchase line can carry several
+        // layers, so `lineId` alone cannot say which receipt wrote which —
+        // and without that a receipt cannot be reversed. See receipt-reversal.ts.
+        receiptId: receipt.id,
         kind: src.kind,
         designId: src.designId,
         kitGroupId: src.kitGroupId,
@@ -152,4 +170,222 @@ export async function applyReceipt(
   });
 
   return { receiptId: receipt.id };
+}
+
+/** Thrown when the plan it was handed is no longer safe to apply. */
+export class ReversalRefused extends Error {
+  constructor(public readonly problems: string[]) {
+    super(`Refusing to reverse: ${problems.join(" ")}`);
+    this.name = "ReversalRefused";
+  }
+}
+
+/**
+ * Undo a receipt: zero the layers it created, take its units back out of the
+ * stock columns, mark it reversed, and reset the order's status.
+ *
+ * Takes a transaction client, like `applyReceipt`, so the whole thing moves at
+ * once or not at all. Half a reversal is strictly worse than none: stock put
+ * back with its layer still live doubles the valuation, and a zeroed layer
+ * with the stock still counted reads as free inventory.
+ *
+ * It re-plans INSIDE the transaction from rows it reads itself, and refuses on
+ * any problem. The caller's dry-run plan may have been on screen for ten
+ * minutes, and a sale in that window is exactly the thing being guarded
+ * against.
+ */
+export async function reverseReceipt(
+  tx: Prisma.TransactionClient,
+  args: { receiptId: string; reason: string; reversedAt: Date },
+): Promise<{ layersZeroed: number; unitsRemoved: number; costRemoved: number; statusAfter: string }> {
+  const receipt = await tx.receipt.findUnique({
+    where: { id: args.receiptId },
+    select: {
+      id: true,
+      reversedAt: true,
+      location: true,
+      purchaseOrderId: true,
+      lines: { select: { quantity: true } },
+    },
+  });
+  if (!receipt) throw new ReversalRefused([`No receipt ${args.receiptId}.`]);
+
+  const layers = await tx.costLayer.findMany({
+    where: { receiptId: receipt.id },
+    select: {
+      id: true,
+      quantity: true,
+      remaining: true,
+      landedUnitCost: true,
+      kind: true,
+      designId: true,
+      kitGroupId: true,
+      supplyId: true,
+      threadKey: true,
+      line: { select: { supplierDescription: true } },
+    },
+  });
+
+  if (!isReceiptLocation(receipt.location))
+    throw new ReversalRefused([`Receipt location "${receipt.location}" is not home or andover.`]);
+  // Pulled into a local: the narrowing above does not survive into the
+  // callback below.
+  const location: ReceiptLocation = receipt.location;
+
+  const reversible: ReversibleLayer[] = layers.map((l) => ({
+    id: l.id,
+    quantity: l.quantity,
+    remaining: l.remaining,
+    landedUnitCost: l.landedUnitCost,
+    label: l.line?.supplierDescription ?? l.id,
+    target: stockTargetFor(
+      {
+        kind: l.kind,
+        designId: l.designId,
+        kitGroupId: l.kitGroupId,
+        supplyId: l.supplyId,
+        threadKey: l.threadKey,
+      },
+      location,
+    ),
+  }));
+
+  // Read every affected row's current count, so the plan can refuse rather
+  // than drive a column negative.
+  const stock = await readStock(tx, reversible);
+
+  const plan = planReversal({
+    receiptId: receipt.id,
+    reversedAt: receipt.reversedAt,
+    layers: reversible,
+    stock,
+    receiptLineUnits: receipt.lines.reduce((s, l) => s + l.quantity, 0),
+  });
+  if (plan.problems.length) throw new ReversalRefused(plan.problems);
+
+  for (const row of plan.stock) {
+    switch (row.target.model) {
+      case "design":
+        await tx.design.update({
+          where: { id: row.target.id },
+          data: { [row.target.field]: { decrement: row.take } },
+        });
+        break;
+      case "kitGroup":
+        await tx.kitGroup.update({
+          where: { id: row.target.id },
+          data: { [row.target.field]: { decrement: row.take } },
+        });
+        break;
+      case "supply":
+        await tx.supply.update({
+          where: { id: row.target.id },
+          data: { [row.target.field]: { decrement: row.take } },
+        });
+        break;
+      case "inventoryItem": {
+        const key = parseThreadKey(row.target.id);
+        if (!key) throw new ReversalRefused([`unreadable thread key "${row.target.id}"`]);
+        await tx.inventoryItem.update({
+          where: { dmcNumber_size: { dmcNumber: key.dmcNumber, size: key.size } },
+          data: { skeins: { decrement: row.take } },
+        });
+        break;
+      }
+    }
+  }
+
+  // Zeroed, not deleted, and both columns — see receipt-reversal.ts on why
+  // `remaining` alone would leave a layer that still reports consumption.
+  for (const l of plan.layers)
+    await tx.costLayer.update({
+      where: { id: l.id },
+      data: {
+        quantity: 0,
+        remaining: 0,
+        notes: `Reversed ${args.reversedAt.toISOString().slice(0, 10)}: ${args.reason}`,
+      },
+    });
+
+  await tx.receipt.update({
+    where: { id: receipt.id },
+    data: { reversedAt: args.reversedAt, reversedReason: args.reason },
+  });
+
+  // The order owes goods again. Recomputed from the receipts that are still
+  // standing, not assumed to be "ordered": a partial shipment may have had
+  // several receipts and only one of them is coming off.
+  const poLines = await tx.purchaseOrderLine.findMany({
+    where: { purchaseOrderId: receipt.purchaseOrderId },
+    select: {
+      quantity: true,
+      receiptLines: {
+        where: { receipt: { reversedAt: null }, NOT: { receiptId: receipt.id } },
+        select: { quantity: true },
+      },
+    },
+  });
+  const statusAfter = purchaseOrderStatusAfter(
+    poLines.map((l) => ({
+      quantity: l.quantity,
+      receivedTotal: l.receiptLines.reduce((s, r) => s + r.quantity, 0),
+    })),
+  );
+  await tx.purchaseOrder.update({
+    where: { id: receipt.purchaseOrderId },
+    data: { status: statusAfter },
+  });
+
+  return {
+    layersZeroed: plan.layers.length,
+    unitsRemoved: plan.totalUnits,
+    costRemoved: plan.totalCost,
+    statusAfter,
+  };
+}
+
+/** Current counts for every row a reversal would touch. */
+async function readStock(
+  tx: Prisma.TransactionClient,
+  layers: ReversibleLayer[],
+): Promise<StockReading[]> {
+  const out: StockReading[] = [];
+  const seen = new Set<string>();
+  for (const l of layers) {
+    if (!l.target || seen.has(stockKey(l.target))) continue;
+    seen.add(stockKey(l.target));
+    const t = l.target;
+    let onHand: number | undefined;
+    switch (t.model) {
+      case "design": {
+        const r = await tx.design.findUnique({ where: { id: t.id } });
+        onHand = r ? (r as unknown as Record<string, number>)[t.field] : undefined;
+        break;
+      }
+      case "kitGroup": {
+        const r = await tx.kitGroup.findUnique({ where: { id: t.id } });
+        onHand = r ? (r as unknown as Record<string, number>)[t.field] : undefined;
+        break;
+      }
+      case "supply": {
+        const r = await tx.supply.findUnique({ where: { id: t.id } });
+        onHand = r ? (r as unknown as Record<string, number>)[t.field] : undefined;
+        break;
+      }
+      case "inventoryItem": {
+        const key = parseThreadKey(t.id);
+        const r = key
+          ? await tx.inventoryItem.findUnique({
+              where: { dmcNumber_size: { dmcNumber: key.dmcNumber, size: key.size } },
+            })
+          : null;
+        onHand = r?.skeins;
+        break;
+      }
+    }
+    // Left out entirely when the row cannot be read, so planReversal reports a
+    // missing count rather than being handed a zero it would treat as real.
+    if (onHand !== undefined) out.push({ target: t, onHand });
+  }
+  return out;
 }

@@ -549,10 +549,53 @@ schema inside a transaction it then rolls back**, so the first real receipt is
 not the first time the code has run. 106 checks pass on SH20261107 and 28 on
 18403, with nothing written. Run it after touching anything here.
 
-Not implemented: **reversing** a receipt. `Receipt.reversedAt` exists and the
-planner already ignores reversed receipts, but `CostLayer` has no `receiptId`,
-so there is no reliable way to find the layers one receipt created. That needs
-one more column.
+### Undoing a receipt
+
+`scripts/reverse-receipt.ts` (`--list`, dry run by default, `--write`), with
+the rules in `src/lib/receipt-reversal.ts` (pure, tested) and the write in
+`reverseReceipt`. `scripts/verify-reverse.ts` receives an outstanding order for
+real inside a transaction, reverses it, and rolls the lot back: 20 checks on
+18403 and on SH20261107, nothing written.
+
+**`CostLayer.receiptId` is what makes it possible at all.** `lineId` cannot say
+which receipt wrote which layer, because a partial shipment legitimately gives
+one purchase line several. The column is nullable and uncascaded — opening,
+adjustment and import layers have no receipt, and a reversal must not delete
+anything.
+
+**Reversal means "these goods were never here", not "they have gone".** Goods
+that arrived and then left are a sale or a write-off; reversing those erases
+the evidence they were ever in the building.
+
+Nothing is deleted. The receipt keeps its row and its lines and gains
+`reversedAt` + `reversedReason`; its layers keep their rows with **`quantity`
+and `remaining` both zeroed** and the reason in `notes`. Zeroing only one of
+that pair leaves a layer that either still prices stock nobody has or reports
+units consumed that were never received — the periodic figure is
+received-minus-remaining. `landedUnitCost` is deliberately left alone: the rate
+is a fact about what happened, not a quantity.
+
+**The "already sold" guard is the stock column, NOT `remaining`.** The obvious
+check — refuse if any layer has `remaining < quantity` — is today **vacuous**:
+nothing in this codebase ever decrements `remaining`. `consumeFifo` returns the
+draws and leaves the writing to a caller, and no caller writes them; all 250
+live layers have `remaining === quantity`. A guard that always passes is worse
+than none, because it reads as protection. So the real check compares what the
+receipt added against what the row holds now: a receipt that added 50 canvases
+to a design now holding 38 is refused, naming the 12 that went. The `remaining`
+check is kept beside it so that the day consumption starts being written this
+tightens rather than lies.
+
+Takes are **aggregated per stock row before being compared with the count** —
+the kit-pool failure in another hat. Two layers on one column (a design
+received twice, or two lines of the same design in one receipt) each pass
+individually against the same untouched count and then overdraw it together.
+
+The order's status is **recomputed from the receipts still standing**, not
+assumed to be `ordered`: a partial shipment may have had several receipts and
+only one is coming off. Everything is re-planned **inside** the transaction
+from rows it reads itself, because a dry run may have sat on screen while
+something sold.
 
 ### Stock with no invoice
 
@@ -1093,6 +1136,43 @@ per member. It is **not wrong today**: the Large pool has 1 market bag with one
 member on the list and the Small pool has 0, so the sums agree exactly. It will
 overstate as soon as a pool holds market stock with two members on the list.
 Fix by grouping the kit totals by `kitGroupId` before summing.
+
+### Where the restock targets come from
+
+`Design.restockTarget` / `Design.kitRestockTarget` / `KitGroup.kitRestockTarget`
+/ `Supply.restockTarget` used to be null on every row, so everything fell back
+to the flat house defaults in `src/lib/stock-targets.ts` — 30 for any canvas,
+10 for any kit. That number is wrong in both directions at once: Shamrock Intro
+Kit wants ~40 and sat at 2, Ciao Bella wants 4 and sat at 32.
+
+`scripts/suggest-home-targets.ts` sizes them from what actually sells (dry run
+by default; `--write` stores them, `--undo --write` clears them). 355 rows were
+written on 18 Dec 2026.
+
+- **Demand is every NON-POS order, of every `kind`.** A POS sale draws the
+  market tote and never touches home, so it is excluded. But wholesale and
+  donations are deliberately **included**, unlike `retailDemandWhere()`: that
+  fragment exists to stop a wholesale order reading as fresh retail demand when
+  *forecasting*, and a 30-unit wholesale order empties the shelf exactly like
+  30 retail ones. This is a shelf question.
+- **Target = 3 weeks of cover + 2σ**, the fortnightly Andover cycle plus a week
+  for a trip that slips. The rate is `max(last 4 weeks, 16-week average)`, so a
+  surge raises a target and never lowers one. σ has a Poisson floor
+  (`sqrt(mu)`), because a slow mover selling 0,0,1,0,2 has a tiny observed
+  spread and would otherwise get a target of 1.
+- **The stored number is the home target PLUS the tote**, because the column
+  means "home + market tote" (`stock-targets.ts`) and the alerts and pickup
+  pages compare against `home + tote`. Storing the bare home figure sets every
+  target short by the tote. A row wanting nothing stores a flat **0**, not
+  0 + tote, or a dead design reads "low" the moment its last market unit sells.
+- Only complete Monday-start Boston weeks are measured; four days of the
+  current week looks like a collapse in demand.
+- **The targets have no date on them and they expire.** December is a holiday
+  surge: the same run reports a `january_target` column about 40% lower. Re-run
+  the script rather than trusting a stored number into a new season.
+- Sip-and-stitch is **not** sized into any target — it draws home, in one
+  lump, and is pulled per event. The 14 Dec Aeronaut event took 52 canvases and
+  53 bags out of home in one night.
 
 ### Kit Features
 - View kit requirements for each design
