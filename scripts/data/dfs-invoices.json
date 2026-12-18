@@ -6,8 +6,10 @@
     "No payment fee: paid == expectedTotal on every invoice. Fee is still derived as paid.amount - expectedTotal.",
     "'Street Sign-Small' and 'Street Sign Large' are kit-group POOLS, not designs.",
     "Cost-only history: these goods are already counted. The importer must never move a quantity column.",
-    "expectedGoods and expectedTotal are generated and asserted, not transcribed."
+    "expectedGoods and expectedTotal are generated and asserted, not transcribed.",
+    "18403 and 18407 are paid and NOT YET RECEIVED: order + lines only, no cost layers."
   ],
+  "noPaymentFee": true,
   "supplier": {
     "name": "Diversified Fulfillment Services Inc",
     "contact": "diversejobs@gmail.com",
@@ -485,6 +487,124 @@
           "name": "Martini",
           "qty": 70,
           "unit": 9.52,
+          "kind": "kit",
+          "mesh": 18
+        }
+      ]
+    },
+    {
+      "number": "18403",
+      "date": "2026-12-09",
+      "freight": 35.81,
+      "freightNote": "UPS Ground, invoiced as its own line",
+      "received": false,
+      "receivedNote": "Paid but NOT YET PICKED UP. The order and its lines are on the books so the money is recorded; no cost layer is written, because a layer asserts the stock is here to be valued. Receive it with scripts/receive-invoice.ts.",
+      "note": "Paid 2026-12-11, $1,952.91. Goods not yet picked up.",
+      "paid": {
+        "date": "2026-12-11",
+        "amount": 1952.91
+      },
+      "expectedGoods": 1917.1,
+      "expectedTotal": 1952.91,
+      "lines": [
+        {
+          "name": "Tulips",
+          "qty": 25,
+          "unit": 4.83,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Winter Weiner Dog",
+          "qty": 40,
+          "unit": 3.39,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Pats Matchbox",
+          "qty": 50,
+          "unit": 5.63,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Hydrangea Bike",
+          "qty": 50,
+          "unit": 3.71,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Hugo Spritz",
+          "qty": 125,
+          "unit": 9.55,
+          "kind": "kit",
+          "mesh": 18
+        }
+      ]
+    },
+    {
+      "number": "18407",
+      "date": "2026-12-15",
+      "freight": 35.37,
+      "freightNote": "UPS Ground, invoiced as its own line",
+      "received": false,
+      "receivedNote": "Paid but NOT YET PICKED UP. The order and its lines are on the books so the money is recorded; no cost layer is written, because a layer asserts the stock is here to be valued. Receive it with scripts/receive-invoice.ts.",
+      "note": "Paid 2026-12-17, $1,678.97. Goods not yet picked up.",
+      "paid": {
+        "date": "2026-12-17",
+        "amount": 1678.97
+      },
+      "expectedGoods": 1643.6,
+      "expectedTotal": 1678.97,
+      "lines": [
+        {
+          "name": "Farmers Market Pup",
+          "qty": 25,
+          "unit": 4.66,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Spritzing Away",
+          "qty": 25,
+          "unit": 9.98,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Spooky Cat",
+          "qty": 25,
+          "unit": 5.68,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Green Shamrock Hoodie",
+          "qty": 30,
+          "unit": 7.63,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Apres Ski",
+          "qty": 40,
+          "unit": 7.63,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Boston Ornament",
+          "qty": 50,
+          "unit": 6.76,
+          "kind": "kit",
+          "mesh": 18
+        },
+        {
+          "name": "Lobster Matchbox",
+          "qty": 50,
+          "unit": 5.27,
           "kind": "kit",
           "mesh": 18
         }

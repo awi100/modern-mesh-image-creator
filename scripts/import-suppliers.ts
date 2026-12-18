@@ -70,6 +70,17 @@ const ALIASES: Record<string, string> = {
   "gingerbread house ornament": "Gingerbread Ornament",
   "christmas lights dog": "Holiday Pup",
   "heart match box": "Heart Matchbox",
+  // DFS's name for Winter Pup, confirmed by the owner. The alias is not a
+  // convenience here, it is the only thing stopping a wrong match: there IS a
+  // design called exactly "Winter Weiner Dog" — a 14ct archived draft holding
+  // 0 canvases — so without this the exact matcher books an 18ct bill against
+  // a retired namesake and reports itself as matched. The "Elephant with
+  // Flowers" failure, one more time.
+  "winter weiner dog": "Winter Pup",
+  // norm() strips the accent, so "Après Ski" becomes "aprsski" while DFS's
+  // "APRES SKI" becomes "apresski" — two strings that can never meet. The
+  // alias hands the matcher the exact stored name instead.
+  "apres ski": "Après Ski",
 };
 
 /** Supplier wording vs the shared kit pool. A pooled bag's cost belongs to the
@@ -78,6 +89,10 @@ const POOL_ALIASES: Record<string, string> = {
   "street sign-small": "Street Sign - Small",
   "street sign large": "Street Sign - Large",
 };
+
+/** Does this data file assert its supplier charges no payment fee? */
+const declaresNoPaymentFee = (file: object) =>
+  (file as { noPaymentFee?: boolean }).noPaymentFee === true;
 
 const norm = (s: string) =>
   s.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]/g, "").trim();
@@ -119,6 +134,19 @@ interface SrcInvoice {
   otherCost: number;
   paid: { date: string; amount: number; second?: { amount: number } };
   notes: string[];
+  /** False when the money has been paid and the goods are not in the building
+   *  yet. Such an invoice gets its purchase order and its lines — the money is
+   *  on record — and NO cost layer, because a layer asserts that the stock is
+   *  here to be valued. Receive it later with scripts/receive-invoice.ts. */
+  received: boolean;
+  /** Transcribed line totals, asserted against what the lines actually sum to. */
+  expectedGoods?: number;
+  expectedTotal?: number;
+  /** True when the file asserts this supplier charges no payment fee, so
+   *  `paid` must equal `expectedTotal` exactly. DFS invoices in dollars do;
+   *  the Alibaba orders carry a real ~2.99% fee, and asserting there would
+   *  reject four correct invoices. */
+  noPaymentFee?: boolean;
   lines: {
     name: string;
     qty: number;
@@ -146,7 +174,11 @@ function sources(): SrcInvoice[] {
       duties: 0,
       otherCost: 0,
       paid: inv.paid,
-      notes: [inv.freightNote, inv.note].filter(Boolean),
+      notes: [inv.freightNote, inv.receivedNote, inv.note].filter(Boolean),
+      received: inv.received !== false,
+      expectedGoods: inv.expectedGoods,
+      expectedTotal: inv.expectedTotal,
+      noPaymentFee: declaresNoPaymentFee(dfsData),
       lines: inv.lines,
     });
   }
@@ -160,7 +192,11 @@ function sources(): SrcInvoice[] {
       duties: inv.duties ?? 0,
       otherCost: inv.otherCost ?? 0,
       paid: inv.paid,
-      notes: [inv.freightNote, inv.note].filter(Boolean),
+      notes: [inv.freightNote, inv.receivedNote, inv.note].filter(Boolean),
+      received: inv.received !== false,
+      expectedGoods: inv.expectedGoods,
+      expectedTotal: inv.expectedTotal,
+      noPaymentFee: declaresNoPaymentFee(alibabaData),
       lines: inv.lines,
     });
   }
@@ -224,6 +260,11 @@ async function main() {
   const unresolved: { invoice: string; name: string; qty: number; value: number }[] = [];
   const flags: string[] = [];
   const ambiguous: string[] = [];
+  // A transcribed total that disagrees with its own lines means a typed
+  // quantity or rate is wrong, and every figure downstream of it — the
+  // allocation, the landed cost, the layer — is wrong with it. Collected and
+  // refused rather than warned about, because nothing later would notice.
+  const arithmetic: string[] = [];
   const plans: {
     src: SrcInvoice;
     goods: number;
@@ -264,6 +305,30 @@ async function main() {
     // 2.99% is a published number but the charge is what landed on the card.
     const fee = round2(paidTotal - invoiced);
     const toAllocate = round2(carried + fee);
+
+    // The file's own arithmetic, checked against the lines it was derived
+    // from. `expectedGoods` is what the lines must sum to and `expectedTotal`
+    // is that plus freight — so this catches a mistyped quantity or rate,
+    // which the paid/invoiced comparison alone does not: `fee` silently
+    // absorbs any difference and would book a transcription error as an
+    // Alibaba payment fee.
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
+    if (src.expectedGoods != null && !near(goods, src.expectedGoods))
+      arithmetic.push(
+        `  ${src.number}: lines sum to $${goods.toFixed(2)}, file says expectedGoods $${src.expectedGoods.toFixed(2)}`,
+      );
+    if (src.expectedTotal != null && !near(invoiced, src.expectedTotal))
+      arithmetic.push(
+        `  ${src.number}: goods + carried = $${invoiced.toFixed(2)}, file says expectedTotal $${src.expectedTotal.toFixed(2)}`,
+      );
+    // Only where the file states there is no payment fee. Asserting it
+    // everywhere would reject the four Alibaba invoices, whose ~2.99% fee is
+    // real and is exactly what `fee` exists to carry.
+    if (src.noPaymentFee && src.expectedTotal != null && !near(paidTotal, src.expectedTotal))
+      arithmetic.push(
+        `  ${src.number}: paid $${paidTotal.toFixed(2)} vs expectedTotal $${src.expectedTotal.toFixed(2)}` +
+          ` — this file declares noPaymentFee, so those two must agree`,
+      );
 
     const alloc = allocateCosts(
       expanded.map((e, i) => ({ id: String(i), quantity: e.qty, unitCost: e.src.unit })),
@@ -374,7 +439,8 @@ async function main() {
     console.log(
       `${p.src.number.padEnd(22)} ${p.src.date}  ${p.src.supplier.name.slice(0, 34).padEnd(34)} ` +
       `goods $${p.goods.toFixed(2).padStart(9)}  carried $${p.carried.toFixed(2).padStart(7)}  ` +
-      `fee $${p.fee.toFixed(2).padStart(6)}  -> allocating $${p.toAllocate.toFixed(2)}`,
+      `fee $${p.fee.toFixed(2).padStart(6)}  -> allocating $${p.toAllocate.toFixed(2)}` +
+      (p.src.received ? "" : `  [NOT RECEIVED — order + lines only, no cost layers]`),
     );
   }
 
@@ -412,6 +478,13 @@ async function main() {
   if (ambiguous.length) {
     console.log(`\nAMBIGUOUS DESCRIPTIONS — --reconcile cannot correct these lines:`);
     for (const a of ambiguous) console.log(a);
+  }
+
+  if (arithmetic.length) {
+    console.log(`\nARITHMETIC — the file disagrees with itself. NOTHING will be written:`);
+    for (const a of arithmetic) console.log(a);
+    process.exitCode = 1;
+    return;
   }
 
   if (RECONCILE) {
@@ -463,7 +536,10 @@ async function main() {
         data: {
           supplierId: supplier.id,
           invoiceNumber: p.src.number,
-          status: "received",
+          // "ordered" is the honest status for goods that are paid for and
+          // still at the supplier. It is also what scripts/receive-invoice.ts
+          // looks for.
+          status: p.src.received ? "received" : "ordered",
           orderDate: new Date(p.src.date),
           paidDate: new Date(p.src.paid.date),
           shippingCost: p.src.freight,
@@ -503,6 +579,12 @@ async function main() {
             notes: l.note ?? null,
           },
         });
+
+        // Goods still at the supplier get the line and nothing else. A cost
+        // layer asserts the stock is here to be valued, and these boxes have
+        // not been picked up. scripts/receive-invoice.ts writes the layer,
+        // against what actually ARRIVED, on the day it arrives.
+        if (!p.src.received) continue;
 
         // An unresolved line gets NO layer. A layer with every target column
         // null prices nothing, values nothing, and reads as covered stock —
