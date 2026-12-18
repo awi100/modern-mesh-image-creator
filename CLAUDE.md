@@ -454,14 +454,23 @@ Four rules that are easy to get wrong:
   skipped.
 
 **An invoice can be paid for and not yet in the building.** `"received": false`
-on a Sanhome invoice loads the order and its lines — the money is on record —
-and writes **no cost layers**, because a layer asserts the stock is here to be
-valued. SH20261107 ($6,399.60, shipped by sea ~9 Dec 2026) is the live case.
-Receiving it is a **manual** step and cannot be automated from the file:
-Sanhome sends free extras (50 becomes 52, 100 becomes 105, 200 becomes 210),
-so only a physical count knows how many arrived, and the landed unit cost is
-the invoice divided by what **arrived**, not by what was billed. The extras
-make every unit cheaper rather than arriving as free units at zero.
+works the same way in BOTH importers: the order (`status: "ordered"`) and its
+lines are loaded — the money is on record — and **no cost layers** are
+written, because a layer asserts the stock is here to be valued. Three are
+live: SH20261107 ($6,399.60, shipped by sea ~9 Dec 2026), and DFS 18403 and
+18407. Receiving one is its own step, through
+`scripts/receive-invoice.ts` — see "Receiving goods that were paid for in
+advance" below. It cannot be automated from the file: Sanhome sends free
+extras (50 becomes 52, 100 becomes 105, 200 becomes 210), so only a physical
+count knows how many arrived.
+
+The DFS file also carries `expectedGoods` / `expectedTotal` per invoice, and
+the importer now **asserts** them against what the lines actually sum to —
+refusing to write anything if they disagree. The paid-equals-total check runs
+only where the file sets `noPaymentFee` (DFS), because the four Alibaba orders
+carry a real ~2.99% fee, which is what `fee` exists to hold. Without the
+assertion a mistyped quantity or rate is invisible: `fee` silently absorbs the
+difference and books a transcription error as a payment fee.
 
 Prefer `--reconcile` to `--undo` + `--write` when a target was wrong. The
 obvious route deletes rows to recreate them, when the thing being corrected is
@@ -470,6 +479,80 @@ into a state holding less than it started with. It deliberately refuses to
 touch `quantity`, `remaining`, `receivedAt` or `landedUnitCost` — a correction
 to *which item* a cost belongs to must not quietly become a correction to *how
 much* it was.
+
+### Receiving goods that were paid for in advance
+
+An invoice can be paid for and not be in the building. Three are in that state
+today: Sanhome **SH20261107** ($6,399.60, by sea) and DFS **18403** and
+**18407** (kit bags, $1,952.91 and $1,678.97). Each carries a purchase order
+with `status: "ordered"` and its lines — the money is on record — and NO cost
+layer, because a layer asserts the stock is here to be valued.
+
+`scripts/receive-invoice.ts` is the only path that turns one into stock.
+`--list` shows what is outstanding; a dry run is the default and `--write`
+does it. The rules live in `src/lib/receiving.ts` (pure, tested) and the write
+in `src/lib/receiving-write.ts`, so a page or an API route would apply a
+receipt exactly as the script does rather than growing a second copy.
+
+**The physical count is load-bearing, and cannot be derived.** Sanhome sends
+free extras — 50 becomes 52, 100 becomes 105, 200 becomes 210 — so the invoice
+does not say what is in the box. The script therefore refuses to guess: it
+takes `--count="<line>=<units>"` per line (matched on `supplierDescription`,
+the same key `--reconcile` uses), or `--all-as-billed` when somebody has
+counted and it really did match.
+
+**The money is fixed, the units are whatever turned up, so the RATE moves.**
+Landed unit cost is the line's whole cost — goods plus its allocated share of
+freight and fees — divided by what ARRIVED. Extras make every unit cheaper
+rather than arriving as free units at zero, which is the same reasoning as
+`poolReplacementCost`: the first canvases off a batch and the extras are the
+same canvas and sell for the same price. A SHORT line is repriced the same way
+and so reads dearer, which is right while the rest is still coming and wrong
+once the supplier owes a credit — so a short line needs `--allow-short`, and a
+credit belongs in its own adjusting layer, never buried in the rate.
+
+That rate is kept to **six decimals, not cents**. A rate is multiplied by a
+quantity before anyone sees a dollar, and rounding it first throws the
+remainder away: $500 over 52 units is $9.6153…, and booking $9.62 values the
+lot at $500.24, so the inventory stops reconciling with the invoice that paid
+for it. Free extras are exactly the case that makes the division inexact.
+
+**The count and its cost move in one transaction.** Half of it applied is
+worse than none: stock with no layer reads as free inventory, and a layer with
+no stock inflates the valuation of goods nobody has.
+
+Four things it refuses outright, rather than doing something plausible:
+
+- **A line already received.** The `@@unique([receiptId, lineId])` on
+  `ReceiptLine` is NOT this guard — it is scoped to one receipt, and partial
+  shipments mean an order can legitimately have several. The real check is
+  `alreadyReceived`, summed over every un-reversed receipt and re-read
+  **inside** the transaction, because a dry run may have sat on screen for ten
+  minutes.
+- **A line with no target** (an unresolved import line, every target column
+  null). Point it at something with the importer's `--reconcile` first;
+  receiving it would move stock with no layer behind it, forever.
+- **A short line**, without `--allow-short`.
+- **Receiving into the market tote.** Only `home` and `andover`. Stock reaches
+  the tote as an explicit transfer out of home — that is what the tote means —
+  so a receive destination would let goods appear there having never been
+  home.
+
+A line where **0 arrived is left off the receipt entirely**, not booked at 0:
+a 0-unit `ReceiptLine` would trip the already-received guard and make the line
+unreceivable when the rest of the shipment turns up. The order then reads
+`partial` rather than `received`, which is the point — an order still owing
+goods should not look closed.
+
+**`scripts/verify-receive.ts` exercises the real write against the real
+schema inside a transaction it then rolls back**, so the first real receipt is
+not the first time the code has run. 106 checks pass on SH20261107 and 28 on
+18403, with nothing written. Run it after touching anything here.
+
+Not implemented: **reversing** a receipt. `Receipt.reversedAt` exists and the
+planner already ignores reversed receipts, but `CostLayer` has no `receiptId`,
+so there is no reliable way to find the layers one receipt created. That needs
+one more column.
 
 ### Stock with no invoice
 
