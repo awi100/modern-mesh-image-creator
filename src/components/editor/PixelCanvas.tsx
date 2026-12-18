@@ -12,6 +12,15 @@ import {
   resolveFillColor,
 } from "@/lib/editor-tools";
 
+/**
+ * Is this pending overlay one that is placed, dragged and confirmed with Done
+ * (a shape, text or an imported image), as opposed to a paste, which commits
+ * on the first click?
+ */
+function isPlaceable(p: { isShape?: boolean; isText?: boolean; isImage?: boolean } | null | undefined): boolean {
+  return !!p && !!(p.isShape || p.isText || p.isImage);
+}
+
 interface PixelCanvasProps {
   pendingText?: {
     pixels: (string | null)[][];
@@ -35,6 +44,7 @@ interface PixelCanvasProps {
       borderPadding: number;
     };
     isPaste?: boolean;
+    isImage?: boolean;
   } | null;
   onTextPlaced?: (x: number, y: number) => void;
   onCancelTextPlacement?: () => void;
@@ -452,7 +462,7 @@ export default function PixelCanvas({
         }
       } else if (e.key === "Enter") {
         // Confirm shape or text placement
-        if ((pendingText?.isShape || pendingText?.isText) && pendingText?.placedPosition && onConfirmPlacement) {
+        if (isPlaceable(pendingText) && pendingText?.placedPosition && onConfirmPlacement) {
           onConfirmPlacement();
         }
       } else if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -584,7 +594,7 @@ export default function PixelCanvas({
     if (!coords) return;
 
     // Handle shape dragging - if shape is already placed, start drag
-    if ((pendingText?.isShape || pendingText?.isText) && pendingText.placedPosition) {
+    if (isPlaceable(pendingText) && pendingText?.placedPosition) {
       // Check if clicking within the shape/text bounds
       const shapeMinX = pendingText.placedPosition.x;
       const shapeMaxX = pendingText.placedPosition.x + pendingText.width;
@@ -609,7 +619,7 @@ export default function PixelCanvas({
       onTextPlaced(coords.x, coords.y);
       // For shapes and text, keep the preview at the placed position (don't clear it)
       // For paste, clear the preview since it commits immediately
-      if (pendingText.isShape || pendingText.isText) {
+      if (isPlaceable(pendingText)) {
         setTextPlacementPos({ x: coords.x, y: coords.y });
       } else {
         setTextPlacementPos(null);
@@ -678,7 +688,7 @@ export default function PixelCanvas({
     const touch = e.touches[0];
 
     // Handle shape/text dragging - if already placed, start drag
-    if ((pendingText?.isShape || pendingText?.isText) && pendingText.placedPosition) {
+    if (isPlaceable(pendingText) && pendingText?.placedPosition) {
       // Check if touching within the shape/text bounds
       const shapeMinX = pendingText.placedPosition.x;
       const shapeMaxX = pendingText.placedPosition.x + pendingText.width;
@@ -703,7 +713,7 @@ export default function PixelCanvas({
       onTextPlaced(coords.x, coords.y);
       // For shapes and text, keep the preview at the placed position (don't clear it)
       // For paste, clear the preview since it commits immediately
-      if (pendingText.isShape || pendingText.isText) {
+      if (isPlaceable(pendingText)) {
         setTextPlacementPos({ x: coords.x, y: coords.y });
       } else {
         setTextPlacementPos(null);
@@ -843,7 +853,7 @@ export default function PixelCanvas({
 
   // Update placed shape/text position during drag
   const updateShapePosition = useCallback((newX: number, newY: number) => {
-    if ((pendingText?.isShape || pendingText?.isText) && pendingText.placedPosition && onTextPlaced) {
+    if (isPlaceable(pendingText) && pendingText?.placedPosition && onTextPlaced) {
       onTextPlaced(newX, newY);
     }
   }, [pendingText, onTextPlaced]);
@@ -852,7 +862,7 @@ export default function PixelCanvas({
     const coords = getMouseCoords(e);
 
     // Handle shape/text dragging
-    if (shapeDragRef.current?.isDragging && (pendingText?.isShape || pendingText?.isText)) {
+    if (shapeDragRef.current?.isDragging && pendingText && isPlaceable(pendingText)) {
       const canvas = canvasRef.current;
       if (!canvas) return;
 
@@ -974,7 +984,7 @@ export default function PixelCanvas({
     }
 
     // Handle shape/text dragging (single finger)
-    if (shapeDragRef.current?.isDragging && (pendingText?.isShape || pendingText?.isText) && e.touches.length === 1) {
+    if (shapeDragRef.current?.isDragging && pendingText && isPlaceable(pendingText) && e.touches.length === 1) {
       const touch = e.touches[0];
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -1332,10 +1342,12 @@ export default function PixelCanvas({
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-bold uppercase tracking-wide leading-tight">
-                    {pendingText.isPaste ? "Pasting" : pendingText.isShape ? "Placing Shape" : "Placing Text"}
+                    {pendingText.isPaste ? "Pasting" : pendingText.isImage ? "Placing Image" : pendingText.isShape ? "Placing Shape" : "Placing Text"}
                   </p>
                   <p className="text-xs text-blue-100 leading-tight">
-                    {pendingText.placedPosition
+                    {pendingText.isImage
+                      ? "Drag to move, − / + to resize, then press Done"
+                      : pendingText.placedPosition
                       ? "Click another spot to move, or press Done"
                       : "Click on the canvas where you want it"}
                   </p>
@@ -1343,7 +1355,7 @@ export default function PixelCanvas({
               </div>
 
               {/* Resize buttons for shapes and text */}
-              {(pendingText.isShape || pendingText.isText) && onResizePendingShape && (
+              {isPlaceable(pendingText) && onResizePendingShape && (
                 <div className="flex items-center gap-1 bg-blue-700/60 rounded-lg px-2 py-1">
                   <button
                     onClick={() => onResizePendingShape(-0.25)}
@@ -1397,7 +1409,7 @@ export default function PixelCanvas({
                 >
                   ✕ Cancel
                 </button>
-                {(pendingText.isShape || pendingText.isText) && pendingText.placedPosition && (
+                {isPlaceable(pendingText) && pendingText.placedPosition && (
                   <button
                     onClick={onConfirmPlacement}
                     className="px-5 py-2 bg-green-500 hover:bg-green-400 rounded text-sm font-bold shadow-lg ring-2 ring-green-300/50"

@@ -20,6 +20,21 @@ import DesignPreview from "./DesignPreview";
 import SessionExpiredModal, { useSessionMonitor } from "@/components/SessionExpiredModal";
 import type { MeshCount } from "@/lib/yarn-calculator";
 import Tooltip from "@/components/Tooltip";
+import { useToast } from "@/components/Toast";
+import { nextLayerName } from "@/lib/layer-import";
+import {
+  applyColorSwaps,
+  centredPosition,
+  clampPosition,
+  fitImageSize,
+  renderImageAtSize,
+  resizeAboutCentre,
+  scaledImageSize,
+  stampOnCanvas,
+  stepImageScale,
+  type ImageLayerSource,
+  type Size,
+} from "@/lib/image-layer";
 
 interface EditorProps {
   designId?: string;
@@ -68,6 +83,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
 
   // Session expiration monitoring
   const { isSessionExpired, handleSessionRestored, setIsSessionExpired } = useSessionMonitor();
+  const { showToast } = useToast();
   const [pendingText, setPendingText] = useState<{
     pixels: (string | null)[][];
     width: number;
@@ -98,6 +114,12 @@ export default function Editor({ designId, initialData }: EditorProps) {
     };
     // For paste with positioning
     isPaste?: boolean;
+    // An imported photo being placed as a new layer. Like a shape it is held as
+    // its source, not as stitches: resizing converts the photo again at the new
+    // size (see src/lib/image-layer.ts). `scale` is relative to `imageFit`.
+    isImage?: boolean;
+    imageSource?: ImageLayerSource;
+    imageFit?: Size;
   } | null>(null);
 
   // Enter paste placement mode - called from toolbar or keyboard shortcut
@@ -236,9 +258,60 @@ export default function Editor({ designId, initialData }: EditorProps) {
     setShowShapeDialog(false);
   }, []);
 
+  // Handle a photo the import dialog wants placed as a new layer. It starts at
+  // the size that fits the canvas, centred, which is exactly what importing used
+  // to produce — so pressing Done straight away changes nothing for anyone who
+  // never wanted it smaller.
+  const handleImagePlaced = useCallback((source: ImageLayerSource) => {
+    const { gridWidth, gridHeight } = useEditorStore.getState();
+    const fit = fitImageSize(source.image.width, source.image.height, gridWidth, gridHeight);
+    if (fit.width === 0 || fit.height === 0) return;
+    const pixels = applyColorSwaps(
+      renderImageAtSize(source.image, fit.width, fit.height, source.palette, source.treatWhiteAsEmpty),
+      source.swaps
+    );
+    setPendingText({
+      pixels,
+      width: fit.width,
+      height: fit.height,
+      isImage: true,
+      imageSource: source,
+      imageFit: fit,
+      scale: 1,
+      placedPosition: centredPosition(fit, gridWidth, gridHeight),
+    });
+  }, []);
+
   // Resize pending shape or text
   const handleResizePendingShape = useCallback((delta: number) => {
     if (!pendingText) return;
+
+    // Handle image resize: convert the photo again at the new size, from the
+    // palette the preview picked, and keep it centred where it was put.
+    if (pendingText.isImage && pendingText.imageSource && pendingText.imageFit) {
+      const { gridWidth, gridHeight } = useEditorStore.getState();
+      const from = pendingText.scale ?? 1;
+      const newScale = stepImageScale(from, delta);
+      if (newScale === from) return;
+      const size = scaledImageSize(pendingText.imageFit, newScale);
+      const source = pendingText.imageSource;
+      const pixels = applyColorSwaps(
+        renderImageAtSize(source.image, size.width, size.height, source.palette, source.treatWhiteAsEmpty),
+        source.swaps
+      );
+      const at = pendingText.placedPosition
+        ? resizeAboutCentre(pendingText.placedPosition, pendingText, size, gridWidth, gridHeight)
+        : centredPosition(size, gridWidth, gridHeight);
+      setPendingText({
+        ...pendingText,
+        pixels,
+        width: size.width,
+        height: size.height,
+        scale: newScale,
+        placedPosition: at,
+      });
+      return;
+    }
 
     // Handle shape resize
     if (pendingText.isShape && pendingText.shapeId && pendingText.dmcNumber) {
@@ -321,6 +394,18 @@ export default function Editor({ designId, initialData }: EditorProps) {
   const handleTextPlaced = useCallback((x: number, y: number) => {
     if (!pendingText) return;
 
+    // An image is placed from the start, so a click or drag only moves it —
+    // kept whole on the canvas, since it usually fills most of it and a stray
+    // click would otherwise push half the photo off the edge.
+    if (pendingText.isImage) {
+      const { gridWidth, gridHeight } = useEditorStore.getState();
+      setPendingText({
+        ...pendingText,
+        placedPosition: clampPosition({ x, y }, pendingText, gridWidth, gridHeight),
+      });
+      return;
+    }
+
     // For shapes and text: first click places, second click (or confirm button) commits
     if ((pendingText.isShape || pendingText.isText) && !pendingText.placedPosition) {
       // First click - place the shape/text but don't commit yet
@@ -347,6 +432,26 @@ export default function Editor({ designId, initialData }: EditorProps) {
 
   // Confirm shape/text placement
   const handleConfirmPlacement = useCallback(() => {
+    // An image becomes its OWN layer, never stitches on the active one: the
+    // point of importing it as a layer is that nothing already there is touched.
+    if (pendingText?.isImage && pendingText.placedPosition) {
+      const { layers, gridWidth, gridHeight, addLayerWithGrid } = useEditorStore.getState();
+      const grid = stampOnCanvas(
+        pendingText.pixels,
+        pendingText.placedPosition.x,
+        pendingText.placedPosition.y,
+        gridWidth,
+        gridHeight
+      );
+      const name = nextLayerName(layers.map((l) => l.name), "Imported image");
+      if (!addLayerWithGrid(name, grid)) {
+        // Layers can still be added while placing; keep the image so it is not lost.
+        showToast("There are already 10 layers. Merge or delete one, then press Done again.", "error");
+        return;
+      }
+      setPendingText(null);
+      return;
+    }
     if ((pendingText?.isShape || pendingText?.isText) && pendingText.placedPosition) {
       useEditorStore.getState().applyPixelOverlay(
         pendingText.pixels,
@@ -355,7 +460,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
       );
       setPendingText(null);
     }
-  }, [pendingText]);
+  }, [pendingText, showToast]);
 
   // Cancel text placement
   const handleCancelTextPlacement = useCallback(() => {
@@ -647,7 +752,10 @@ export default function Editor({ designId, initialData }: EditorProps) {
 
       {/* Modals */}
       {showImageImport && (
-        <ImageImport onClose={() => setShowImageImport(false)} />
+        <ImageImport
+          onClose={() => setShowImageImport(false)}
+          onPlaceImage={handleImagePlaced}
+        />
       )}
       {showCanvasResize && (
         <CanvasResize onClose={() => setShowCanvasResize(false)} />

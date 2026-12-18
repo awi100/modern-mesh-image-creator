@@ -6,9 +6,16 @@ import { isGridEmpty, nextLayerName } from "@/lib/layer-import";
 import { processImageToGrid, PixelGrid, getUsedColors } from "@/lib/color-utils";
 import { getDmcColorByNumber, searchDmcColors, DMC_PEARL_COTTON, DmcColor } from "@/lib/dmc-pearl-cotton";
 import { useToast } from "@/components/Toast";
+import { fitImageSize, type ImageLayerSource } from "@/lib/image-layer";
 
 interface ImageImportProps {
   onClose: () => void;
+  /**
+   * Place a "new layer" import on the canvas to be moved and resized before it
+   * becomes a layer, the way a shape is. Without it the image is added straight
+   * away, filling the canvas.
+   */
+  onPlaceImage?: (source: ImageLayerSource) => void;
 }
 
 interface DetectedColor {
@@ -16,7 +23,7 @@ interface DetectedColor {
   pixelCount: number;
 }
 
-export default function ImageImport({ onClose }: ImageImportProps) {
+export default function ImageImport({ onClose, onPlaceImage }: ImageImportProps) {
   const {
     gridWidth,
     gridHeight,
@@ -53,6 +60,9 @@ export default function ImageImport({ onClose }: ImageImportProps) {
   const [processing, setProcessing] = useState(false);
   const [previewGrid, setPreviewGrid] = useState<PixelGrid | null>(null);
   const [previewColors, setPreviewColors] = useState<DetectedColor[]>([]);
+  // The threads the preview picked. Placing an image converts it again at every
+  // size from exactly these, so resizing never changes its colours.
+  const [previewPalette, setPreviewPalette] = useState<DmcColor[]>([]);
   const [isGeneratingPreview, setIsGeneratingPreview] = useState(false);
   const [treatWhiteAsEmpty, setTreatWhiteAsEmpty] = useState(true);
   const [useExistingPalette, setUseExistingPalette] = useState(false);
@@ -128,6 +138,7 @@ export default function ImageImport({ onClose }: ImageImportProps) {
     if (!imageData) {
       setPreviewGrid(null);
       setPreviewColors([]);
+      setPreviewPalette([]);
       return;
     }
 
@@ -171,6 +182,7 @@ export default function ImageImport({ onClose }: ImageImportProps) {
 
       setPreviewGrid(grid);
       setPreviewColors(detectedColors);
+      setPreviewPalette(usedColors);
       setIsGeneratingPreview(false);
     }, 150);
 
@@ -285,6 +297,20 @@ export default function ImageImport({ onClose }: ImageImportProps) {
   const handleImport = useCallback(async () => {
     if (!imageData || !previewGrid) return;
 
+    // A new layer is placed first, so it can be made smaller and moved before
+    // it lands. Colours and swaps travel with it; the layer itself is only
+    // created when Done is pressed on the canvas.
+    if (effectiveMode === "layer" && onPlaceImage) {
+      onPlaceImage({
+        image: imageData,
+        palette: previewPalette,
+        swaps: new Map(colorMappings),
+        treatWhiteAsEmpty,
+      });
+      onClose();
+      return;
+    }
+
     setProcessing(true);
 
     try {
@@ -318,9 +344,12 @@ export default function ImageImport({ onClose }: ImageImportProps) {
     } finally {
       setProcessing(false);
     }
-  }, [imageData, previewGrid, colorMappings, gridWidth, gridHeight, saveToHistory, initializeGrid, addLayerWithGrid, effectiveMode, layers, onClose, showToast]);
+  }, [imageData, previewGrid, colorMappings, gridWidth, gridHeight, saveToHistory, initializeGrid, addLayerWithGrid, effectiveMode, layers, onClose, showToast, onPlaceImage, previewPalette, treatWhiteAsEmpty]);
 
   const mappedCount = colorMappings.size;
+  const placesOnCanvas = effectiveMode === "layer" && !!onPlaceImage;
+  // The size the image starts at when placed: as large as fits, proportions kept.
+  const startSize = imageData ? fitImageSize(imageData.width, imageData.height, gridWidth, gridHeight) : null;
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -439,9 +468,16 @@ export default function ImageImport({ onClose }: ImageImportProps) {
 
             {/* Output size info */}
             <div className="p-3 bg-slate-100 dark:bg-slate-700 rounded-lg">
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                Output size: <span className="text-slate-900 dark:text-white font-medium">{gridWidth} × {gridHeight}</span> stitches
-              </p>
+              {placesOnCanvas && startSize ? (
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  Starts at <span className="text-slate-900 dark:text-white font-medium">{startSize.width} × {startSize.height}</span> stitches
+                  {" "}(as large as fits the canvas). You can make it smaller and move it on the canvas before it&apos;s added.
+                </p>
+              ) : (
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  Output size: <span className="text-slate-900 dark:text-white font-medium">{gridWidth} × {gridHeight}</span> stitches
+                </p>
+              )}
             </div>
           </div>
 
@@ -621,6 +657,8 @@ export default function ImageImport({ onClose }: ImageImportProps) {
           <p className="text-xs text-slate-500 mt-2">
             {atLayerLimit
               ? "Layer limit reached (10) — this will replace the design."
+              : placesOnCanvas
+              ? "Adds the image on top as its own layer. Size and position it on the canvas, then press Done. Nothing already on the canvas is touched."
               : effectiveMode === "layer"
               ? "Adds the image on top. Nothing already on the canvas is touched."
               : canvasHasWork
@@ -639,10 +677,10 @@ export default function ImageImport({ onClose }: ImageImportProps) {
           </button>
           <button
             onClick={handleImport}
-            disabled={!imageData || processing || isGeneratingPreview}
+            disabled={!imageData || processing || isGeneratingPreview || (placesOnCanvas && previewPalette.length === 0)}
             className="flex-1 py-2 px-4 bg-rose-900 text-white rounded-lg hover:bg-rose-950 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {processing ? "Importing..." : isGeneratingPreview ? "Generating..." : "Import"}
+            {processing ? "Importing..." : isGeneratingPreview ? "Generating..." : placesOnCanvas ? "Place on canvas" : "Import"}
           </button>
         </div>
       </div>
