@@ -87,19 +87,30 @@ export interface PrepDesign {
 }
 export interface PrepSupply {
   id: string; name: string; marketQuantity: number; quantity: number;
+  /**
+   * Bulk stock at Andover. Reported for the same reason a design's is: a row
+   * that is short needs to say whether the units exist and have to be fetched,
+   * or do not exist and have to be made. Supplies answered neither, which made
+   * a sold-out supply and a retired one look identical.
+   */
+  andoverQuantity?: number;
 }
 
 export interface DesignStock {
   id: string;
   marketKits: number; marketCanvas: number;
-  /** Non-null when marketKits/homeKits are a pool shared with other designs. */
-  kitPool?: { name: string; members: number; contents: string | null } | null;
+  /**
+   * Non-null when marketKits/homeKits are a pool shared with other designs.
+   * The `id` is load-bearing, not decoration: it is what the kit totals group
+   * on so one pool's bags are counted once rather than once per member.
+   */
+  kitPool?: { id: string; name: string; members: number; contents: string | null } | null;
   homeKits: number; homeCanvas: number;
   // Bulk storage. Reported so a row with nothing at home can say whether the
   // stock exists at all or has to be made.
   andoverKits: number; andoverCanvas: number;
 }
-export interface SupplyStock { id: string; market: number; home: number; }
+export interface SupplyStock { id: string; market: number; home: number; andover: number; }
 
 export interface PrepRow {
   name: string;
@@ -205,7 +216,7 @@ export function buildMarketPrep(
       homeKits: kits.home, homeCanvas: d.canvasPrinted || 0,
       andoverKits: kits.andover, andoverCanvas: d.canvasAndover || 0,
       kitPool: kits.shared
-        ? { name: kits.groupName!, members: kits.memberCount, contents: kits.contents }
+        ? { id: kits.groupId!, name: kits.groupName!, members: kits.memberCount, contents: kits.contents }
         : null,
     });
   }
@@ -215,7 +226,7 @@ export function buildMarketPrep(
   for (const s of supplies) {
     supplyIdByTitle.set(normalizeTitle(s.name), s.id);
     supplyNameById.set(s.id, s.name);
-    supplyStock.set(s.id, { id: s.id, market: s.marketQuantity || 0, home: s.quantity || 0 });
+    supplyStock.set(s.id, { id: s.id, market: s.marketQuantity || 0, home: s.quantity || 0, andover: s.andoverQuantity || 0 });
   }
 
   // Cluster POS days into market events.
@@ -339,11 +350,32 @@ export function buildMarketPrep(
     // design rather than just the ones on this list.
     offPlan: sum(designs.filter((d) => !plannedDesignIds.has(d.id)), (d) => d.marketCanvasPrinted || 0),
   };
+  // Kit totals are grouped by POOL before anything is compared with stock.
+  //
+  // kitStockOf reports the whole pool to every member, so summing `toteKits`
+  // down the rows multiplies one set of bags by its membership. This was
+  // latent while no pool had two members on the list and went live the day
+  // Comm Ave and Mass Ave were both on it: Street Sign - Small's 3 tote bags
+  // were counted as 6, and `covered` with them, so the tote read 3 bags
+  // readier than it was. It is the same failure `totalKitStock` already
+  // guards `offPlan` against, one line down.
+  //
+  // Only the HELD figures are grouped. `required` stays a plain per-design
+  // sum because demand genuinely is per design: 4 canvases across two members
+  // need 4 bags, interchangeable or not.
+  const kitPools = new Map<string, { held: number; required: number }>();
+  for (const r of designRows) {
+    const key = r.design!.kitPool?.id ?? r.design!.id;
+    const pool = kitPools.get(key) ?? { held: r.toteKits ?? 0, required: 0 };
+    pool.required += r.recommendedKit;
+    kitPools.set(key, pool);
+  }
+  const pooledKits = [...kitPools.values()];
   const kit: KindTotals = {
-    inTote: sum(designRows, (r) => r.toteKits ?? 0),
-    required: sum(designRows, (r) => r.recommendedKit),
-    covered: sum(designRows, (r) => Math.min(r.toteKits ?? 0, r.recommendedKit)),
-    toPack: sum(designRows, (r) => Math.max(0, r.recommendedKit - (r.toteKits ?? 0))),
+    inTote: sum(pooledKits, (p) => p.held),
+    required: sum(pooledKits, (p) => p.required),
+    covered: sum(pooledKits, (p) => Math.min(p.held, p.required)),
+    toPack: sum(pooledKits, (p) => Math.max(0, p.required - p.held)),
     // totalKitStock, not a plain sum: a pooled count belongs to the pool, so
     // adding it once per member would multiply it by the membership.
     offPlan: totalKitStock(designs.filter((d) => !plannedDesignIds.has(d.id))).market,

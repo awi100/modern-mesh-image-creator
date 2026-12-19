@@ -657,7 +657,9 @@ export default function InventoryPage() {
   // POS sale or Andover pickup — and it re-fired on every tab switch whenever
   // there were genuinely 0 supplies.
   useEffect(() => {
-    if (activeTab === "supplies") fetchSupplies();
+    // Market as well as Supplies: the tote holds supplies, and the Tote counts
+    // view could not show them while they were only ever fetched here.
+    if (activeTab === "supplies" || activeTab === "market") fetchSupplies();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
@@ -1662,6 +1664,37 @@ export default function InventoryPage() {
       ? marketDesigns.filter((d) => d.marketCanvasPrinted === 0)
       : marketDesigns.filter((d) => d.marketCanvasPrinted > 0),
     [marketDesigns, marketSubTab]
+  );
+
+  // Supplies in the tote, split by the same sub-tab as the designs. The tote
+  // holds three things and this view used to show two, so a needle minder's
+  // tote count could only be reached from the Supplies tab — a different
+  // screen, with a different layout, for the same question.
+  // Search applied once, so the sub-tab counts and the list they label are
+  // counting the same rows. (The design half already worked this way, through
+  // filteredDesigns.)
+  const marketSearchedSupplies = useMemo(() => {
+    const terms = searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    return supplies.filter(
+      (s) =>
+        terms.length === 0 ||
+        terms.every((t) =>
+          `${s.name} ${s.sku ?? ""} ${s.description ?? ""}`.toLowerCase().includes(t),
+        ),
+    );
+  }, [supplies, searchQuery]);
+
+  const marketSupplies = useMemo(
+    () =>
+      marketSearchedSupplies
+        .filter((s) => (marketSubTab === "zero" ? s.marketQuantity === 0 : s.marketQuantity > 0))
+        .sort((a, b) => b.marketQuantity - a.marketQuantity || a.name.localeCompare(b.name)),
+    [marketSearchedSupplies, marketSubTab],
+  );
+
+  const marketSupplyUnits = useMemo(
+    () => supplies.reduce((sum, s) => sum + (s.marketQuantity || 0), 0),
+    [supplies],
   );
 
   // Designs whose market kit count doesn't yet match their market canvas count,
@@ -2879,7 +2912,7 @@ export default function InventoryPage() {
           <>
             {/* Stats + match all */}
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div className="grid grid-cols-3 gap-3 flex-1 min-w-[280px]">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 flex-1 min-w-[280px]">
                 <div className="bg-slate-800 rounded-lg p-3 border border-emerald-800/60">
                   <p className="text-xs text-emerald-400 uppercase tracking-wider">Market Canvases</p>
                   <p className="text-xl font-bold text-emerald-300">{marketCanvases}</p>
@@ -2887,6 +2920,13 @@ export default function InventoryPage() {
                 <div className="bg-slate-800 rounded-lg p-3 border border-emerald-800/60">
                   <p className="text-xs text-emerald-400 uppercase tracking-wider">Market Kits</p>
                   <p className="text-xl font-bold text-emerald-300">{marketKitsReady}</p>
+                </div>
+                {/* The third thing in the tote. Counted here because the tote
+                    totals and the packing list have to agree about what the
+                    tote contains. */}
+                <div className="bg-slate-800 rounded-lg p-3 border border-purple-800/60">
+                  <p className="text-xs text-purple-300 uppercase tracking-wider">Market Supplies</p>
+                  <p className="text-xl font-bold text-purple-200">{marketSupplyUnits}</p>
                 </div>
                 <div className={`rounded-lg p-3 border ${marketUnmatchedCount > 0 ? "bg-amber-900/30 border-amber-700" : "bg-slate-800 border-slate-700"}`}>
                   <p className={`text-xs uppercase tracking-wider ${marketUnmatchedCount > 0 ? "text-amber-400" : "text-slate-400"}`}>Unmatched</p>
@@ -2910,7 +2950,7 @@ export default function InventoryPage() {
 
             <div className="p-3 bg-slate-800 border border-slate-700 rounded-lg mb-4">
               <p className="text-sm text-slate-400">
-                Stock allocated to the craft-market tote. POS sales deduct from here. Adjust counts to load the tote (moves from your online stock), then <span className="text-emerald-400">Match kits to canvases</span> so every canvas in the tote has a kit to go with it.
+                Stock allocated to the craft-market tote — canvases, kits and supplies. POS sales deduct from here. Adjust counts to load the tote (moves from your online stock), then <span className="text-emerald-400">Match kits to canvases</span> so every canvas in the tote has a kit to go with it.
               </p>
             </div>
 
@@ -2921,14 +2961,14 @@ export default function InventoryPage() {
                 className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${marketSubTab === "current" ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"}`}
               >
                 Current Inventory
-                <span className="ml-1 text-xs opacity-75">({marketDesigns.filter((d) => d.marketCanvasPrinted > 0).length})</span>
+                <span className="ml-1 text-xs opacity-75">({marketDesigns.filter((d) => d.marketCanvasPrinted > 0).length + marketSearchedSupplies.filter((s) => s.marketQuantity > 0).length})</span>
               </button>
               <button
                 onClick={() => setMarketSubTab("zero")}
                 className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${marketSubTab === "zero" ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"}`}
               >
                 Out of Stock
-                <span className="ml-1 text-xs opacity-75">({marketDesigns.filter((d) => d.marketCanvasPrinted === 0).length})</span>
+                <span className="ml-1 text-xs opacity-75">({marketDesigns.filter((d) => d.marketCanvasPrinted === 0).length + marketSearchedSupplies.filter((s) => s.marketQuantity === 0).length})</span>
               </button>
             </div>
 
@@ -2938,7 +2978,7 @@ export default function InventoryPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search designs..."
+                placeholder="Search designs and supplies..."
                 className="w-full max-w-md px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-700"
               />
             </div>
@@ -3030,6 +3070,64 @@ export default function InventoryPage() {
               </div>
             );
             })()}
+
+            {/* ---- Supplies in the tote ---------------------------------
+                The same question as the design rows above — how many of this
+                are in the tote — so it is answered on the same screen, with
+                the same stepper. It was only on the Supplies tab before, which
+                meant "what is in the tote" had two different answers depending
+                on which tab you opened. */}
+            <div className="mt-6">
+              <div className="flex items-baseline gap-2 mb-3">
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-purple-300">Supplies</h3>
+                <span className="text-xs text-slate-500 tabular-nums">
+                  {marketSupplies.length} {marketSubTab === "zero" ? "not in the tote" : "in the tote"}
+                </span>
+              </div>
+              {marketSupplies.length === 0 ? (
+                <p className="text-slate-400 text-sm py-6 text-center bg-slate-800/50 rounded-xl border border-slate-700">
+                  {suppliesLoading
+                    ? "Loading supplies…"
+                    : marketSubTab === "zero"
+                      ? "Every supply has stock in the market tote."
+                      : "No supplies currently in the market tote."}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {marketSupplies.map((supply) => (
+                    <div
+                      key={supply.id}
+                      className="bg-slate-800 rounded-xl border border-slate-700 p-3 md:p-4 flex flex-wrap items-center gap-3 md:gap-4"
+                    >
+                      <div className="flex-1 min-w-[140px]">
+                        <p className="text-white font-medium truncate text-sm md:text-base">{supply.name}</p>
+                        <p className="text-xs text-slate-500 tabular-nums">
+                          {supply.quantity} at home
+                          {(supply.andoverQuantity || 0) > 0 && (
+                            <span className="text-sky-400"> · {supply.andoverQuantity} at Andover</span>
+                          )}
+                        </p>
+                      </div>
+                      {/* Market-scoped, exactly like the canvas and kit
+                          steppers above: + pulls from home, − removes from the
+                          tote entirely. */}
+                      <CountStepper
+                        value={supply.marketQuantity}
+                        onCommit={(next) => handleSetSupplyMarket(supply.id, next)}
+                        onDelta={(d) => handleSupplyMarketTransfer(supply.id, d)}
+                        label="Tote"
+                        tone="market"
+                        labelTitle="Units in the market tote. + moves one from Home into the tote; − removes it from the tote entirely (it does not go back Home)."
+                        ariaLabel={`${supply.name} in the market tote`}
+                        decrementTitle="Remove one from the tote (does not return Home)"
+                        incrementTitle={`Move one from Home into the tote (${supply.quantity} at Home)`}
+                        disableIncrement={supply.quantity <= 0}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </>
         )}
 

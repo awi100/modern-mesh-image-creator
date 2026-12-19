@@ -31,6 +31,20 @@ import BufferPicker, { type Buffer } from "./BufferPicker";
  *  - Buffer, past markets and day classification are configuration. They sit
  *    below the list in a panel you open, not stacked above the thing you came
  *    here to do.
+ *
+ * The tote holds THREE things, and all three are reported the same way.
+ * Supplies used to be a closed accordion under the designs, left out of the
+ * progress bars and out of the To pack / Ready / All counts — so the page
+ * said "28 still to pack" while 33 supply units were also short, and the only
+ * clue was one grey line below a 46-row list. They were reported as missing
+ * entirely. Supplies are now a peer section with their own bar and their own
+ * share of the filter counts.
+ *
+ * A row matched to NEITHER a design nor a supply is an unmatched sale, not a
+ * supply. Those used to render inside the supplies list as rows with no
+ * counts and no controls, which is how Mystery Mini — 35 units, the biggest
+ * single unmatched item — read as a supply nobody had stocked. They have
+ * their own section now, because the fix for them is matching, not packing.
  */
 
 type Kind = "kit" | "canvas" | "supply" | "other";
@@ -40,7 +54,7 @@ interface DesignStock {
   homeKits: number; homeCanvas: number;
   andoverKits: number; andoverCanvas: number;
 }
-interface SupplyStock { id: string; market: number; home: number; }
+interface SupplyStock { id: string; market: number; home: number; andover: number; }
 interface PrepRow {
   name: string; kind: Kind; total: number; max: number; marketsSold: number;
   perMarket: number[]; recommended: number; inTote: number | null;
@@ -93,7 +107,7 @@ export default function MarketPack({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("todo");
-  const [showSupplies, setShowSupplies] = useState(false);
+  const [showUnmatched, setShowUnmatched] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -117,7 +131,7 @@ export default function MarketPack({
   useEffect(() => { setLoading(true); load(); }, [load]);
   useRefetchOnFocus(load);
 
-  const { designs, supplies } = useMemo(() => {
+  const { designs, supplies, unmatched } = useMemo(() => {
     const toItem = (r: PrepRow): Item => {
       const isDesign = r.design !== null;
       if (isDesign) {
@@ -141,16 +155,23 @@ export default function MarketPack({
     const all = rows.map(toItem);
     return {
       designs: all.filter((i) => i.isDesign),
-      supplies: all.filter((i) => !i.isDesign),
+      // Keyed on `kind`, not on "has no design": a row matched to neither a
+      // design nor a supply is an unmatched SALE, and filing it under
+      // supplies made it look like stock that had never been packed.
+      supplies: all.filter((i) => !i.isDesign && i.row.kind === "supply"),
+      unmatched: all.filter((i) => !i.isDesign && i.row.kind !== "supply"),
     };
   }, [rows]);
 
-  const visible = designs.filter((i) =>
-    filter === "all" ? true : filter === "ready" ? i.ready : !i.ready,
-  );
-  const todoCount = designs.filter((i) => !i.ready).length;
-  const readyCount = designs.length - todoCount;
-  const suppliesTodo = supplies.filter((i) => !i.ready);
+  // One filter over everything you pack. Designs and supplies are both things
+  // that go in the tote, so "12 to pack" has to mean all twelve of them.
+  const matchesFilter = (i: Item) =>
+    filter === "all" ? true : filter === "ready" ? i.ready : !i.ready;
+  const packable = useMemo(() => [...designs, ...supplies], [designs, supplies]);
+  const visible = designs.filter(matchesFilter);
+  const visibleSupplies = supplies.filter(matchesFilter);
+  const todoCount = packable.filter((i) => !i.ready).length;
+  const readyCount = packable.length - todoCount;
 
   /** Move home → tote for one side of an item. */
   const move = async (item: Item, what: "canvas" | "kit" | "supply", qty: number) => {
@@ -242,9 +263,16 @@ export default function MarketPack({
   };
 
   const copyList = () => {
-    const text = designs
-      .map((i) => `${i.name}\t${i.canvas?.need ?? 0} canvas\t${i.kit?.need ?? 0} kits`)
-      .join("\n");
+    // Everything on the page, including supplies — a list that silently
+    // stopped at designs is how they went missing in the first place.
+    const lines = designs.map(
+      (i) => `${i.name}\t${i.canvas?.need ?? 0} canvas\t${i.kit?.need ?? 0} kits`,
+    );
+    if (supplies.length > 0) {
+      lines.push("", "Supplies");
+      for (const i of supplies) lines.push(`${i.name}\t${i.single?.need ?? 0}`);
+    }
+    const text = lines.join("\n");
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -258,10 +286,15 @@ export default function MarketPack({
           <ReadyBar label="Canvases" totals={summary.canvas} tone="sky" />
           <div className="h-3" />
           <ReadyBar label="Kits" totals={summary.kit} tone="rose" />
-          {(summary.canvas.offPlan > 0 || summary.kit.offPlan > 0) && (
+          <div className="h-3" />
+          {/* Third, and reported exactly like the other two. Leaving supplies
+              off this panel is what made 33 short units invisible. */}
+          <ReadyBar label="Supplies" totals={summary.supply} tone="purple" />
+          {(summary.canvas.offPlan > 0 || summary.kit.offPlan > 0 || summary.supply.offPlan > 0) && (
             <p className="text-[11px] text-slate-500 mt-3">
-              Plus {summary.canvas.offPlan} canvases and {summary.kit.offPlan} kits in the tote for
-              designs that have never sold at a market, so there is no target to size them against.
+              Plus {summary.canvas.offPlan} canvases, {summary.kit.offPlan} kits and{" "}
+              {summary.supply.offPlan} supply units in the tote for things that have never sold at a
+              market, so there is no target to size them against.
             </p>
           )}
         </div>
@@ -279,7 +312,7 @@ export default function MarketPack({
           {([
             ["todo", "To pack", todoCount],
             ["ready", "Ready", readyCount],
-            ["all", "All", designs.length],
+            ["all", "All", packable.length],
           ] as const).map(([v, label, n]) => (
             <button
               key={v}
@@ -295,7 +328,7 @@ export default function MarketPack({
         </div>
         <button
           onClick={copyList}
-          disabled={designs.length === 0}
+          disabled={packable.length === 0}
           className="px-3 py-2 text-sm font-medium text-slate-300 hover:text-white rounded-lg disabled:opacity-40"
         >
           {copied ? "Copied" : "Copy list"}
@@ -307,75 +340,117 @@ export default function MarketPack({
         <div className="flex items-center justify-center h-40">
           <div className="animate-spin rounded-full h-8 w-8 border-4 border-slate-600 border-t-rose-500" />
         </div>
-      ) : visible.length === 0 ? (
+      ) : visible.length === 0 && visibleSupplies.length === 0 ? (
         <div className="bg-slate-800 rounded-xl border border-slate-700 p-10 text-center">
           <p className="text-lg font-semibold text-emerald-400">
             {filter === "todo" ? "Nothing left to pack" : "Nothing here"}
           </p>
           <p className="text-slate-400 text-sm mt-1">
             {filter === "todo"
-              ? "Every design is at or above its target for the next market."
+              ? "Every design and supply is at or above its target for the next market."
               : "Try a different filter."}
           </p>
         </div>
       ) : (
-        <div className="rounded-xl border border-slate-700 overflow-hidden">
-          {/* Column labels, said once. */}
-          <div className="hidden md:flex items-center gap-3 px-3 py-2 bg-slate-900/60 border-b border-slate-700 text-[10px] uppercase tracking-wider text-slate-500">
-            <span className="flex-1">Design</span>
-            <span className="w-[92px] text-right">Canvases</span>
-            <span className="w-[92px] text-right">Kits</span>
-            <span className="w-[84px]" />
-          </div>
-
-          <div className="divide-y divide-slate-700/60">
-            {visible.map((item) => (
-              <ItemRow
-                key={item.name}
-                item={item}
-                busy={busy}
-                open={expanded === item.name}
-                onToggle={() => setExpanded(expanded === item.name ? null : item.name)}
-                onPack={() => packRow(item)}
-                onAdjust={(what, delta) => adjust(item, what, delta)}
+        <div className="space-y-4">
+          {/* -- Designs -------------------------------------------------- */}
+          {visible.length > 0 && (
+            <section className="rounded-xl border border-slate-700 overflow-hidden">
+              <SectionHead
+                title="Designs"
+                count={visible.length}
+                of={filter === "all" ? null : designs.length}
+                columns={
+                  <>
+                    <span className="w-[92px] text-right">Canvases</span>
+                    <span className="w-[92px] text-right">Kits</span>
+                    <span className="w-[84px]" />
+                  </>
+                }
               />
-            ))}
-          </div>
-        </div>
-      )}
+              <div className="divide-y divide-slate-700/60">
+                {visible.map((item) => (
+                  <ItemRow
+                    key={item.name}
+                    item={item}
+                    busy={busy}
+                    open={expanded === item.name}
+                    onToggle={() => setExpanded(expanded === item.name ? null : item.name)}
+                    onPack={() => packRow(item)}
+                    onAdjust={(what, delta) => adjust(item, what, delta)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
 
-      {/* ---- Supplies, separate and closed ------------------------------- */}
-      {supplies.length > 0 && (
-        <div className="mt-4 bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
-          <button
-            onClick={() => setShowSupplies((s) => !s)}
-            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-700/40 transition-colors"
-          >
-            <span className="text-sm text-slate-300">
-              Supplies
-              {suppliesTodo.length > 0 ? (
-                <span className="text-purple-300 font-medium"> · {summary?.supply.toPack ?? 0} to pack</span>
-              ) : (
-                <span className="text-emerald-400"> · all at target</span>
-              )}
-            </span>
-            <Chevron open={showSupplies} />
-          </button>
-          {showSupplies && (
-            <div className="border-t border-slate-700 divide-y divide-slate-700/60">
-              {supplies.map((item) => (
-                <SupplyRow
-                  key={item.name}
-                  item={item}
-                  busy={busy}
-                  onMove={(qty) => move(item, "supply", qty)}
-                />
-              ))}
-            </div>
+          {/* -- Supplies: a peer section, not a drawer ------------------- */}
+          {visibleSupplies.length > 0 && (
+            <section className="rounded-xl border border-slate-700 overflow-hidden">
+              <SectionHead
+                title="Supplies"
+                count={visibleSupplies.length}
+                of={filter === "all" ? null : supplies.length}
+                tone="purple"
+                columns={
+                  <>
+                    <span className="w-[92px] text-right">In tote</span>
+                    <span className="w-[84px]" />
+                  </>
+                }
+              />
+              <div className="divide-y divide-slate-700/60">
+                {visibleSupplies.map((item) => (
+                  <SupplyRow
+                    key={item.name}
+                    item={item}
+                    busy={busy}
+                    onMove={(qty) => move(item, "supply", qty)}
+                  />
+                ))}
+              </div>
+            </section>
           )}
         </div>
       )}
 
+      {/* ---- Unmatched sales: a matching problem, not a packing one ------ */}
+      {!loading && unmatched.length > 0 && (
+        <div className="mt-4 bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
+          <button
+            onClick={() => setShowUnmatched((u) => !u)}
+            aria-expanded={showUnmatched}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-700/40 transition-colors"
+          >
+            <span className="text-sm text-slate-300">
+              Sold at a market but matched to nothing
+              <span className="text-slate-500"> · {unmatched.length}</span>
+            </span>
+            <Chevron open={showUnmatched} />
+          </button>
+          {showUnmatched && (
+            <div className="border-t border-slate-700">
+              <p className="px-4 py-3 text-xs text-slate-400 border-b border-slate-700/60">
+                These POS lines matched no design and no supply, so there is nothing to count or
+                pack against them — they are left out of the targets above. Either the Shopify
+                product name no longer matches a row here, or it never had one. Fixing the name on
+                the <Link href="/inventory?tab=supplies" className="text-emerald-400 hover:underline">
+                Supplies tab</Link> brings its history back onto the list.
+              </p>
+              <div className="divide-y divide-slate-700/60">
+                {unmatched.map((item) => (
+                  <div key={item.name} className="px-4 py-2.5 flex items-center justify-between gap-3">
+                    <span className="text-slate-300 text-sm truncate">{item.name}</span>
+                    <span className="text-xs text-slate-500 tabular-nums flex-shrink-0">
+                      {item.row.total} sold · peak {item.row.max}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {/* ---- Configuration, below the work ------------------------------- */}
       <div className="mt-4 bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
         <button
@@ -420,6 +495,40 @@ export default function MarketPack({
 /* ------------------------------------------------------------------------ */
 
 /**
+ * A section's name and its column labels, said once at the top rather than
+ * repeated on every row. Designs and supplies get the same header so the two
+ * lists read as two halves of one job, not a list and a drawer.
+ */
+function SectionHead({
+  title, count, of, columns, tone = "slate",
+}: {
+  title: string;
+  count: number;
+  /** Total before filtering, so "6 of 22" explains what is being hidden. */
+  of: number | null;
+  columns: React.ReactNode;
+  tone?: "slate" | "purple";
+}) {
+  return (
+    <div className="flex items-center gap-3 px-3 py-2 bg-slate-900/60 border-b border-slate-700">
+      <span className="flex-1 min-w-0 flex items-baseline gap-2">
+        <span className={`text-xs font-semibold uppercase tracking-wider ${
+          tone === "purple" ? "text-purple-300" : "text-slate-300"
+        }`}>
+          {title}
+        </span>
+        <span className="text-[11px] text-slate-500 tabular-nums">
+          {of !== null && of !== count ? `${count} of ${of}` : count}
+        </span>
+      </span>
+      <span className="hidden md:flex items-center gap-3 text-[10px] uppercase tracking-wider text-slate-500">
+        {columns}
+      </span>
+    </div>
+  );
+}
+
+/**
  * Progress against target for one kind.
  *
  * The bar measures `covered`, not `inTote`: surplus on a design that's already
@@ -429,11 +538,11 @@ export default function MarketPack({
 function ReadyBar({
   label, totals, tone,
 }: {
-  label: string; totals: KindTotals; tone: "sky" | "rose";
+  label: string; totals: KindTotals; tone: "sky" | "rose" | "purple";
 }) {
   const pct = totals.required > 0 ? Math.round((totals.covered / totals.required) * 100) : 100;
   const done = totals.toPack === 0;
-  const bar = tone === "sky" ? "bg-sky-500" : "bg-rose-500";
+  const bar = tone === "sky" ? "bg-sky-500" : tone === "rose" ? "bg-rose-500" : "bg-purple-500";
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-1.5">
@@ -685,6 +794,16 @@ function Cell({ side }: { side: Side | null }) {
   );
 }
 
+/**
+ * One supply. Deliberately the same shape as a design row — left-aligned name,
+ * the loud gap in a Cell, the action on the right — because it is the same
+ * job. The only real difference is that a supply has one count, not two.
+ *
+ * It also answers the question a design row answers and this one did not: when
+ * a supply is short and there is none at home, is the stock at Andover (go and
+ * fetch it) or nowhere at all (it has to be reordered)? "none at home" alone
+ * made a sold-out supply and a retired one look identical.
+ */
 function SupplyRow({
   item, busy, onMove,
 }: {
@@ -694,32 +813,52 @@ function SupplyRow({
   const key = `${item.name}-supply`;
   if (!s) {
     return (
-      <div className="px-4 py-2.5 flex items-center justify-between gap-3">
+      <div className="px-3 py-2.5 flex items-center justify-between gap-3">
         <span className="text-slate-300 text-sm truncate">{item.name}</span>
         <span className="text-xs text-slate-500">not tracked</span>
       </div>
     );
   }
+  const atAndover = item.row.supply?.andover ?? 0;
   const canMove = Math.min(s.gap, s.atHome);
+  const nowhere = s.gap > 0 && s.atHome === 0 && atAndover === 0;
   return (
-    <div className="px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="flex-1 min-w-0 text-slate-200 text-sm truncate">{item.name}</span>
-      <Cell side={s} />
-      <div className="w-[84px] flex-shrink-0">
-        {s.gap === 0 ? (
-          <span className="block text-xs text-emerald-400 text-center">packed</span>
-        ) : canMove === 0 ? (
-          <span className="block text-xs text-slate-500 text-center">none at home</span>
-        ) : (
-          <button
-            onClick={() => onMove(canMove)}
-            disabled={busy !== null}
-            className="w-full px-2 py-2 rounded-lg text-sm font-medium bg-emerald-700 hover:bg-emerald-600 text-white disabled:opacity-35"
-          >
-            {busy === key ? "…" : `Pack ${canMove}`}
-          </button>
-        )}
+    <div className={`border-l-2 ${item.ready ? "border-l-emerald-600" : "border-l-amber-500"} bg-slate-800`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
+        <div className="w-full md:flex-1 min-w-0">
+          <p className="text-white font-medium truncate">{item.name}</p>
+          <p className="text-[11px] text-slate-500 tabular-nums">
+            {item.row.total} sold over {item.row.marketsSold} market
+            {item.row.marketsSold === 1 ? "" : "s"} · peak {item.row.max}
+            {atAndover > 0 && <span className="text-sky-400"> · {atAndover} at Andover</span>}
+          </p>
+        </div>
+        <Cell side={s} />
+        <div className="w-[84px] flex-shrink-0">
+          {s.gap === 0 ? (
+            <span className="block text-xs text-emerald-400 text-center">packed</span>
+          ) : canMove === 0 ? (
+            <span className="block text-xs text-slate-500 text-center">
+              {atAndover > 0 ? "at Andover" : "none in stock"}
+            </span>
+          ) : (
+            <button
+              onClick={() => onMove(canMove)}
+              disabled={busy !== null}
+              className="w-full px-2 py-2 rounded-lg text-sm font-medium bg-emerald-700 hover:bg-emerald-600 text-white disabled:opacity-35"
+            >
+              {busy === key ? "…" : `Pack ${canMove}`}
+            </button>
+          )}
+        </div>
       </div>
+      {s.gap > 0 && s.atHome === 0 && (
+        <p className={`text-[11px] px-3 pb-2.5 ${nowhere ? "text-red-400" : "text-amber-400"}`}>
+          {nowhere
+            ? "None at home and none at Andover — these have to be reordered, or the row retired."
+            : `None at home — ${atAndover} are at Andover, so pick them up before the market.`}
+        </p>
+      )}
     </div>
   );
 }

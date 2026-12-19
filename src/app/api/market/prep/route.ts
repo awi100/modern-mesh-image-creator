@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
         },
       }),
       prisma.supply.findMany({
-        select: { id: true, name: true, marketQuantity: true, quantity: true },
+        select: { id: true, name: true, marketQuantity: true, quantity: true, andoverQuantity: true },
       }),
     ]);
 

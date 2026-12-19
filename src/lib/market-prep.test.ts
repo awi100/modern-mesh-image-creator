@@ -101,3 +101,123 @@ describe("kits are targeted one per canvas", () => {
     expect(row.toteKits).toBe(3);
   });
 });
+
+/* -------------------------------------------------------------------------- */
+
+/** A member of a shared kit pool: its own kit columns are held at 0. */
+function pooledDesign(
+  id: string,
+  groupId: string,
+  toteCanvas: number,
+  pool: { home: number; market: number; andover: number; members: number },
+): PrepDesign {
+  return {
+    id, name: id,
+    marketCanvasPrinted: toteCanvas, canvasPrinted: 50, canvasAndover: 0,
+    // Held at 0 — the stock is on the group. See src/lib/kit-pool.ts.
+    marketKitsReady: 0, kitsReady: 0, kitsAndover: 0,
+    kitGroupId: groupId,
+    kitGroup: {
+      id: groupId, name: "Street Sign - Small", contents: null,
+      kitsReady: pool.home, marketKitsReady: pool.market, kitsAndover: pool.andover,
+      _count: { designs: pool.members },
+    },
+    archivedAt: null,
+  };
+}
+
+describe("a shared kit pool is counted once, not once per member", () => {
+  // kitStockOf reports the WHOLE pool to every member, so any per-design sum
+  // multiplies one set of bags by the membership. This was latent for as long
+  // as no pool had two members on the packing list, and went live the day
+  // Comm Ave and Mass Ave were both on it.
+  const POOL = { home: 20, market: 3, andover: 0, members: 3 };
+
+  it("does not multiply the tote count by the number of members", () => {
+    const orders = [
+      sale("2026-01-04", "comm_ave", 2, 2),
+      sale("2026-01-04", "mass_ave", 2, 2),
+    ];
+    const designs = [
+      pooledDesign("comm_ave", "g1", 2, POOL),
+      pooledDesign("mass_ave", "g1", 2, POOL),
+    ];
+    const { rows, summary } = build(orders, designs);
+
+    // Every member still REPORTS the whole pool — that part is correct, and
+    // is why a naive total goes wrong.
+    expect(rows.map((r) => r.toteKits)).toEqual([3, 3]);
+    // ...but there are only 3 bags in the tote, not 6.
+    expect(summary.kit.inTote).toBe(3);
+  });
+
+  it("keeps demand per design — two members wanting 2 each need 4 bags", () => {
+    const orders = [
+      sale("2026-01-04", "comm_ave", 2, 2),
+      sale("2026-01-04", "mass_ave", 2, 2),
+    ];
+    const designs = [
+      pooledDesign("comm_ave", "g1", 2, POOL),
+      pooledDesign("mass_ave", "g1", 2, POOL),
+    ];
+    const { rows, summary } = build(orders, designs);
+
+    const perDesign = rows.reduce((s, r) => s + r.recommendedKit, 0);
+    expect(summary.kit.required).toBe(perDesign);
+    // 3 bags held against that demand: covered by the 3, short by the rest.
+    expect(summary.kit.covered).toBe(3);
+    expect(summary.kit.toPack).toBe(perDesign - 3);
+  });
+
+  it("keeps covered + toPack === required, which a double count breaks", () => {
+    const orders = [
+      sale("2026-01-04", "comm_ave", 3, 3),
+      sale("2026-01-04", "mass_ave", 1, 1),
+      sale("2026-02-08", "main_street", 2, 2),
+      sale("2026-02-08", "unpooled", 1, 1),
+    ];
+    const designs = [
+      pooledDesign("comm_ave", "g1", 3, POOL),
+      pooledDesign("mass_ave", "g1", 1, POOL),
+      pooledDesign("main_street", "g1", 2, POOL),
+      design("unpooled", 1, 1),
+    ];
+    const { summary } = build(orders, designs);
+    expect(summary.kit.covered + summary.kit.toPack).toBe(summary.kit.required);
+    // The pool contributes its 3 bags once across all three members.
+    expect(summary.kit.inTote).toBe(3 + 1); // pool + the unpooled design
+  });
+
+  it("leaves an unpooled design's totals exactly as they were", () => {
+    const orders = [sale("2026-01-04", "solo", 4, 4)];
+    const { summary } = build(orders, [design("solo", 2, 2)]);
+    expect(summary.kit.inTote).toBe(2);
+    expect(summary.kit.covered + summary.kit.toPack).toBe(summary.kit.required);
+  });
+});
+
+describe("a supply says whether its units exist", () => {
+  it("reports Andover stock, so short does not have to mean 'make more'", () => {
+    const at = new Date("2026-01-04T12:00:00");
+    const orders: PrepOrder[] = [{
+      orderDate: at, createdAt: at,
+      items: [{ productTitle: "Needle minder", quantity: 4, designId: null, supplyId: "s1", needsKit: false }],
+    }];
+    const supplies: PrepSupply[] = [
+      { id: "s1", name: "Needle minder", marketQuantity: 0, quantity: 0, andoverQuantity: 40 },
+    ];
+    const [row] = build(orders, [], supplies).rows;
+    expect(row.supply).toEqual({ id: "s1", market: 0, home: 0, andover: 40 });
+  });
+
+  it("defaults Andover to 0 when the caller didn't select it", () => {
+    const at = new Date("2026-01-04T12:00:00");
+    const orders: PrepOrder[] = [{
+      orderDate: at, createdAt: at,
+      items: [{ productTitle: "Scissors", quantity: 2, designId: null, supplyId: "s2", needsKit: false }],
+    }];
+    const supplies: PrepSupply[] = [{ id: "s2", name: "Scissors", marketQuantity: 1, quantity: 3 }];
+    const [row] = build(orders, [], supplies).rows;
+    expect(row.supply?.andover).toBe(0);
+  });
+});

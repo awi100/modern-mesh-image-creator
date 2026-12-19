@@ -1126,16 +1126,42 @@ The cost is small and bounded: +5 kits, plus 2 more for the five designs with no
 market kit sale yet — all of which sell kits online, and four of which already
 had kits in the tote. Bringing a canvas nobody can kit is the expensive mistake.
 
-**Known latent issue: pooled kits are summed per design in the totals.**
-`summary.kit.inTote` / `covered` / `toPack` add up per-design figures, but a
-[shared kit pool](#shared-kit-pools) reports the *whole pool* to every member —
-exactly the multiplication `totalKitStock` exists to prevent. Per-design
-`required` is right (4 canvases across Comm Ave and Mass Ave genuinely need 4
-bags, since bags are interchangeable, not shared), but *held* is counted once
-per member. It is **not wrong today**: the Large pool has 1 market bag with one
-member on the list and the Small pool has 0, so the sums agree exactly. It will
-overstate as soon as a pool holds market stock with two members on the list.
-Fix by grouping the kit totals by `kitGroupId` before summing.
+**Pooled kits are grouped by pool before being compared with stock.** This was
+a known latent issue and it went live: `summary.kit.inTote` / `covered` /
+`toPack` summed per-design figures, but a [shared kit pool](#shared-kit-pools)
+reports the *whole pool* to every member — exactly the multiplication
+`totalKitStock` exists to prevent. The note here said it was "not wrong today"
+because no pool had two members on the list; the day Comm Ave and Mass Ave were
+both on it, Street Sign - Small's **3 tote bags were counted as 6**, `covered`
+with them, and the tote read three bags readier than it was (live figures:
+inTote 196 → 193, toPack 28 → 29).
+
+Only the **held** figures are grouped. Per-design `required` is right — 4
+canvases across two members genuinely need 4 bags, since bags are
+interchangeable, not shared — so it stays a plain sum, and `covered + toPack
+=== required` still holds exactly. Tests pin all three.
+
+**The tote holds three things and the page must report three.** Supplies were a
+collapsed accordion below the design list, left out of both progress bars and
+out of the To pack / Ready / All counts, so the page read "28 still to pack"
+while 33 supply units were also short — the largest of the three shortfalls,
+with one grey line as its only trace. Reported as missing entirely, which is
+how this was found. Supplies are now a peer section with their own
+`ReadyBar`, their own share of the filter counts, and their Andover stock, so
+a short supply can say whether the units exist (fetch them) or do not (reorder,
+or retire the row — `DMC Size 5 Pearl Cotton Thread` and `Project Bag
+(retired)` are 20 of that 33 and can never be packed).
+
+**A row matched to neither a design nor a supply is an unmatched SALE**, and
+filing it under supplies made Mystery Mini — 35 units, the biggest unmatched
+item — read as a supply nobody had stocked. They have their own section now:
+the fix for them is matching, not packing.
+
+**Both sub-views answer the same question the same way.** Tote counts showed
+canvases and kits only, so a supply's tote count was reachable only from the
+Supplies tab — a different screen, different layout, same question. It now
+carries a Supplies section with the same market-scoped `CountStepper`, a
+Market Supplies total, and sub-tab counts and search that span both lists.
 
 ### Where the restock targets come from
 
