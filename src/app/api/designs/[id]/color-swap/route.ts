@@ -5,6 +5,7 @@ import { countStitchesByColor } from "@/lib/color-utils";
 import { calculateYarnUsage, MeshCount, getKitSkeinCount } from "@/lib/yarn-calculator";
 import pako from "pako";
 import { ensureBaseline, parseOverrides } from "@/lib/print-colors";
+import { remapDesignLayers } from "@/lib/design-layers";
 
 // PUT /api/designs/[id]/color-swap - Save print color hex overrides
 export async function PUT(
@@ -128,6 +129,10 @@ export async function POST(
         previewImageUrl: null, // Clear preview so it regenerates
       },
     });
+
+    // Swap the same color in the saved layers, or they stop matching the
+    // design and the editor would reopen it flattened.
+    await remapDesignLayers(id, newPixelData, design.gridWidth, design.gridHeight, (c) => (c === fromDmc ? toDmc : c));
 
     return NextResponse.json({
       success: true,

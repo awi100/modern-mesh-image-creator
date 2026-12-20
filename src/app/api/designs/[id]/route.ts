@@ -7,6 +7,7 @@ import pako from "pako";
 import { lockDesigns } from "@/lib/order-lock";
 import { setKits, adjustKits, moveKits, lockKitGroups } from "@/lib/kit-group";
 import { labelStockChange, describeDesignPatch, manualNote, pageFromReferer } from "@/lib/stock-log";
+import { storeDesignLayers } from "@/lib/design-layers";
 
 export async function GET(
   request: NextRequest,
@@ -92,6 +93,7 @@ export async function PUT(
       isDraft,
       tagIds,
       previewImageUrl,
+      layerData,
     } = body;
 
     // Convert base64 to Buffer
@@ -174,6 +176,12 @@ export async function PUT(
         },
       },
     });
+
+    // The editor's separate layers, beside the flat grid just written. Only
+    // when the grid itself was saved: the two must describe the same picture.
+    if (pixelDataBuffer) {
+      await storeDesignLayers(id, layerData, pixelDataBuffer, gridWidth, gridHeight);
+    }
 
     // Sync print version if grid data changed
     if (pixelDataBuffer) {

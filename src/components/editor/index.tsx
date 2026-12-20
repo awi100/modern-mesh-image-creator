@@ -35,6 +35,8 @@ import {
   type ImageLayerSource,
   type Size,
 } from "@/lib/image-layer";
+import { restoreSavedLayers } from "@/lib/restore-layers";
+import type { SavedLayers } from "@/lib/layer-persistence";
 
 interface EditorProps {
   designId?: string;
@@ -52,6 +54,8 @@ interface EditorProps {
     bufferPercent: number;
     referenceImageUrl?: string | null;
     referenceImageOpacity?: number;
+    /** The layers as last saved, already checked against `grid`. */
+    savedLayers?: SavedLayers | null;
   };
 }
 
@@ -169,6 +173,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
         meshCount: initialData.meshCount,
       }, true); // skipDirty = true
       initializeGrid(initialData.gridWidth, initialData.gridHeight, initialData.grid);
+      if (initialData.savedLayers) restoreSavedLayers(initialData.savedLayers);
       setStitchType(initialData.stitchType);
       setBufferPercent(initialData.bufferPercent);
       // Open an EXISTING design in pan, never in a drawing tool. Opening a

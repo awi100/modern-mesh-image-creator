@@ -5,6 +5,7 @@ import { useEditorStore } from "@/lib/store";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { triggerSessionExpired } from "@/components/SessionExpiredModal";
 import pako from "pako";
+import { layerDataForSave } from "@/lib/layer-persistence";
 import {
   isIndexedDBAvailable,
   getOfflineDesign,
@@ -170,7 +171,8 @@ export function useAutoSave() {
   const queueForSync = useCallback(async (
     offlineId: string,
     base64Data: string,
-    previewImageUrl: string
+    previewImageUrl: string,
+    layerData: string
   ) => {
     if (!isIndexedDBAvailable()) return;
 
@@ -189,6 +191,7 @@ export function useAutoSave() {
         gridWidth,
         gridHeight,
         pixelData: base64Data,
+        layerData,
         previewImageUrl,
         stitchType,
         bufferPercent,
@@ -232,8 +235,12 @@ export function useAutoSave() {
     setAutoSaveStatus('saving');
 
     try {
-      // Flatten all layers for storage
+      // Flatten all layers for storage, and keep the layers themselves
+      // beside the flat grid so they survive closing the design. Read in the
+      // same tick, so both describe the same picture.
       const grid = flattenLayers();
+      const { layers, activeLayerIndex } = useEditorStore.getState();
+      const layerData = layerDataForSave(layers, activeLayerIndex);
 
       // Compress pixel data
       const base64 = compressGridToBase64(grid);
@@ -251,7 +258,7 @@ export function useAutoSave() {
       if (!isOnline()) {
         // Offline - queue for later sync
         if (offlineId) {
-          await queueForSync(offlineId, base64, previewImageUrl);
+          await queueForSync(offlineId, base64, previewImageUrl, layerData);
         }
 
         // Mark as saved locally
@@ -279,6 +286,7 @@ export function useAutoSave() {
         gridWidth,
         gridHeight,
         pixelData: base64,
+        layerData,
         previewImageUrl,
         stitchType,
         bufferPercent,

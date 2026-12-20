@@ -666,6 +666,38 @@ To check: `TZ=UTC npm run build`, keep `.next/server/app/**/*.html`, rebuild wit
 build ids stripped. It should be identical, and as of 13 Dec 2026 all 31
 prerendered pages are.
 
+### Layers are kept between editing sessions
+
+Until 20 Dec 2026 the editor saved only `Design.pixelData`, one flattened grid,
+so every layer was merged on save and reopening a design gave back a single
+"Layer 1". The layers now go beside it in `design_layers` (`DesignLayers`, one
+row per design), and both the Save button and auto-save, offline queue
+included, send them as `layerData` with every save.
+
+- **`pixelData` stays the flattened grid and stays the authority.** Kit
+  requirements, pricing, stock alerts and printing read it and nothing else,
+  so none of them changed. A hidden layer is not in it, so it is not stitched
+  or counted.
+- **Layers are restored only when they composite to exactly that
+  `pixelData`** (`checkSavedLayers` in `src/lib/layer-persistence.ts`).
+  Anything that writes `pixelData` without layers makes them stale: a
+  print-version color swap, a tab opened before this shipped, the offline
+  conflict dialog, a one-off script, the print-version sync. The editor then
+  opens the flat grid as before, and its next save replaces the stale row.
+  Showing stale layers would put stitches on screen that aren't in the design,
+  and the next save would write them in.
+- **Its own table, not a column on `designs`**, so the many queries that read
+  whole design rows never load or serialise it.
+- The color swap rewrites the layers too (`remapDesignLayers`), and duplicating
+  copies them. Print versions and color or mesh variants start flat.
+- Restoring goes through `restoreSavedLayers` (`src/lib/restore-layers.ts`),
+  which uses `setState`, so the store shared with the public app is unchanged.
+  It also restarts the undo history from the restored layers. Otherwise the
+  first Undo would merge them again.
+
+`scripts/verify-design-layers.ts` runs the save, open, refusal, stale, swap
+and copy paths against a real design inside a transaction it rolls back.
+
 ### Print colour history
 
 `Design.printColorOverrides` is only ever the CURRENT print-colour mix. What was

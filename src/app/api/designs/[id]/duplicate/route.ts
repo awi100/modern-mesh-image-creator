@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAuthenticated } from "@/lib/session";
+import { copyDesignLayers } from "@/lib/design-layers";
 
 export async function POST(
   request: NextRequest,
@@ -49,6 +50,10 @@ export async function POST(
         // Don't copy preview images - they'll be regenerated
       },
     });
+
+    // Keep the original's layers on the copy. Its print version below is a
+    // mirror of the flat grid and gets none, as print versions never have.
+    await copyDesignLayers(original.id, duplicate.id, original.pixelData, original.gridWidth, original.gridHeight);
 
     // Copy tags
     if (original.tags.length > 0) {

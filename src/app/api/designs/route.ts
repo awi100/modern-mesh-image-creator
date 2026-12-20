@@ -7,6 +7,7 @@ import { meshCountWhere } from "@/lib/mesh-filter";
 import pako from "pako";
 import { KIT_GROUP_INCLUDE, kitStockOf, kitTargetOf } from "@/lib/kit-group";
 import { printVersionStatus, parsePrintOverrides } from "@/lib/print-version-status";
+import { storeDesignLayers } from "@/lib/design-layers";
 
 // All descendant folder IDs. Fetches the folder tree once and walks it in
 // memory (avoids a serialized DB query per folder — the old N+1 pattern).
@@ -249,6 +250,7 @@ export async function POST(request: NextRequest) {
       referenceImageOpacity,
       folderId,
       tagIds,
+      layerData,
     } = body;
 
     // Validate required fields up front so a bad request returns 400 rather
@@ -324,6 +326,10 @@ export async function POST(request: NextRequest) {
         },
       },
     });
+
+    // A new design can already have layers (an image imported before the
+    // first save), so keep them from the start.
+    await storeDesignLayers(design.id, layerData, pixelDataBuffer, gridWidth, gridHeight);
 
     // Auto-create print version
     try {

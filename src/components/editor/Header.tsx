@@ -12,6 +12,7 @@ import Tooltip from "@/components/Tooltip";
 import { OfflineStatusIndicator } from "@/components/OfflineStatusIndicator";
 import { useToast } from "@/components/Toast";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { layerDataForSave } from "@/lib/layer-persistence";
 
 // Generate a small preview image as base64 data URL
 function generatePreviewImage(
@@ -109,8 +110,12 @@ export default function Header({
     setSaving(true);
 
     try {
-      // Flatten all layers for storage (save as single grid)
+      // The flat grid is the design everything else reads; the layers go
+      // beside it so they are still separate when the design is reopened.
+      // Both read in the same tick, so they describe the same picture.
       const grid = flattenLayers();
+      const { layers, activeLayerIndex } = useEditorStore.getState();
+      const layerData = layerDataForSave(layers, activeLayerIndex);
 
       // Compress pixel data
       const pixelDataJson = JSON.stringify(grid);
@@ -130,6 +135,7 @@ export default function Header({
         gridWidth,
         gridHeight,
         pixelData: base64,
+        layerData,
         previewImageUrl,
         stitchType,
         bufferPercent,

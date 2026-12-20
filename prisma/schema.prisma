@@ -110,6 +110,28 @@ model PrintColorRevision {
   @@map("print_color_revisions")
 }
 
+/// The editor's layers for a design, so they survive closing it.
+///
+/// `Design.pixelData` stays the FLATTENED grid and remains the only thing kit
+/// requirements, pricing, stock alerts and printing read. This row exists only
+/// so the editor can reopen a design with its layers still separate. It is
+/// trusted only when its layers composite to exactly that pixelData
+/// (`checkSavedLayers` in src/lib/layer-persistence.ts). A writer that changes
+/// pixelData without it, such as a print-version color swap or an old tab, makes
+/// it stale, and the editor then opens the flat grid as it always did.
+///
+/// Its own table rather than a column on `designs`, so the many queries that
+/// read whole design rows never load or serialise it.
+model DesignLayers {
+  designId  String   @id
+  design    Design   @relation(fields: [designId], references: [id], onDelete: Cascade)
+  /// pako-deflated JSON: { v: 1, activeLayerIndex, layers: [{ name, visible, opacity, locked, grid }] }
+  data      Bytes
+  updatedAt DateTime @updatedAt
+
+  @@map("design_layers")
+}
+
 model Folder {
   id        String   @id @default(cuid())
   name      String
@@ -262,6 +284,9 @@ model Design {
   // reorder and the previous mix is the thing you want to compare against.
   printColorOverrides String?
   printColorRevisions PrintColorRevision[]
+
+  // The editor's separate layers; pixelData above stays the flattened grid.
+  savedLayers DesignLayers?
 
   // Stock alert exclusion
   excludeFromStockAlerts Boolean @default(false)

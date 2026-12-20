@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import pako from "pako";
 import Editor from "@/components/editor";
 import type { MeshCount } from "@/lib/yarn-calculator";
+import { loadDesignLayers } from "@/lib/design-layers";
 
 // Force dynamic rendering - never cache this page
 export const dynamic = 'force-dynamic';
@@ -52,6 +53,10 @@ export default async function DesignPage({ params }: Props) {
     }
   }
 
+  // The layers as they were left, if they still composite to this grid.
+  // Otherwise null, and the editor opens the flat grid as one layer.
+  const savedLayers = await loadDesignLayers(id, grid, design.gridWidth, design.gridHeight);
+
   const initialData = {
     name: design.name,
     folderId: design.folderId,
@@ -66,6 +71,7 @@ export default async function DesignPage({ params }: Props) {
     bufferPercent: design.bufferPercent,
     referenceImageUrl: design.referenceImageUrl,
     referenceImageOpacity: design.referenceImageOpacity,
+    savedLayers,
   };
 
   return <Editor designId={id} initialData={initialData} />;
