@@ -7,6 +7,10 @@ import { processImageToGrid, PixelGrid, getUsedColors } from "@/lib/color-utils"
 import { getDmcColorByNumber, searchDmcColors, DMC_PEARL_COTTON, DmcColor } from "@/lib/dmc-pearl-cotton";
 import { useToast } from "@/components/Toast";
 import { fitImageSize, type ImageLayerSource } from "@/lib/image-layer";
+import { designLayerSource, type DesignLayerSource } from "@/lib/placed-design";
+import DesignPicker, { type DesignSummary } from "./DesignPicker";
+
+export type ImportSource = "photo" | "design";
 
 interface ImageImportProps {
   onClose: () => void;
@@ -16,6 +20,13 @@ interface ImageImportProps {
    * away, filling the canvas.
    */
   onPlaceImage?: (source: ImageLayerSource) => void;
+  /**
+   * Place another saved design on the canvas, to be moved and resized before
+   * it becomes a layer. Without it the "Saved design" tab is not offered.
+   */
+  onPlaceDesign?: (source: DesignLayerSource) => void;
+  /** Which tab the dialog opens on. */
+  initialSource?: ImportSource;
 }
 
 interface DetectedColor {
@@ -23,8 +34,9 @@ interface DetectedColor {
   pixelCount: number;
 }
 
-export default function ImageImport({ onClose, onPlaceImage }: ImageImportProps) {
+export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, initialSource = "photo" }: ImageImportProps) {
   const {
+    designId,
     gridWidth,
     gridHeight,
     initializeGrid,
@@ -53,6 +65,9 @@ export default function ImageImport({ onClose, onPlaceImage }: ImageImportProps)
   // exact destruction this choice exists to prevent.
   const effectiveMode = atLayerLimit ? "replace" : importMode;
   const { showToast } = useToast();
+
+  const [source, setSource] = useState<ImportSource>(onPlaceDesign ? initialSource : "photo");
+  const [addingDesignId, setAddingDesignId] = useState<string | null>(null);
 
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [imageData, setImageData] = useState<ImageData | null>(null);
@@ -346,6 +361,37 @@ export default function ImageImport({ onClose, onPlaceImage }: ImageImportProps)
     }
   }, [imageData, previewGrid, colorMappings, gridWidth, gridHeight, saveToHistory, initializeGrid, addLayerWithGrid, effectiveMode, layers, onClose, showToast, onPlaceImage, previewPalette, treatWhiteAsEmpty]);
 
+  // A saved design is always added as a new layer, never as a replacement:
+  // replacing this design with another one is just opening the other one.
+  const handlePickDesign = useCallback(
+    async (design: DesignSummary) => {
+      if (!onPlaceDesign) return;
+      if (atLayerLimit) {
+        showToast("This design already has the maximum of 10 layers.", "error");
+        return;
+      }
+      setAddingDesignId(design.id);
+      try {
+        const res = await fetch(`/api/designs/${design.id}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const placed = Array.isArray(data?.grid) ? designLayerSource(design.name, data.grid) : null;
+        if (!placed) {
+          showToast(`"${design.name}" has no stitches to add.`, "error");
+          return;
+        }
+        onPlaceDesign(placed);
+        onClose();
+      } catch (err) {
+        console.error("Failed to load design to add as a layer", err);
+        showToast("Could not load that design. Please try again.", "error");
+      } finally {
+        setAddingDesignId(null);
+      }
+    },
+    [onPlaceDesign, atLayerLimit, showToast, onClose]
+  );
+
   const mappedCount = colorMappings.size;
   const placesOnCanvas = effectiveMode === "layer" && !!onPlaceImage;
   // The size the image starts at when placed: as large as fits, proportions kept.
@@ -356,7 +402,9 @@ export default function ImageImport({ onClose, onPlaceImage }: ImageImportProps)
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex-shrink-0">
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Import Image</h2>
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
+            {onPlaceDesign ? "Import" : "Import Image"}
+          </h2>
           <button
             onClick={onClose}
             className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -367,6 +415,62 @@ export default function ImageImport({ onClose, onPlaceImage }: ImageImportProps)
           </button>
         </div>
 
+        {/* What is being imported: a photo, or another saved design */}
+        {onPlaceDesign && (
+          <div className="px-6 pt-4 flex-shrink-0">
+            <div className="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
+              {(
+                [
+                  ["photo", "Photo"],
+                  ["design", "Saved design"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  onClick={() => setSource(value)}
+                  className={`flex-1 px-3 py-2 text-sm ${
+                    source === value
+                      ? "bg-rose-900 text-white"
+                      : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {source === "design" ? (
+          <>
+            <div className="flex-1 overflow-y-auto p-6">
+              <p className="text-xs text-slate-500 mb-3">
+                Adds the design on top as its own layer. Size and position it on the canvas, then
+                press Done. Nothing already on the canvas is touched.
+              </p>
+              {atLayerLimit && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mb-3">
+                  This design already has the maximum of 10 layers. Merge or delete one first.
+                </p>
+              )}
+              <DesignPicker
+                excludeId={designId}
+                busyId={addingDesignId}
+                disabled={atLayerLimit}
+                onPick={handlePickDesign}
+              />
+            </div>
+            <div className="flex gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-700 flex-shrink-0">
+              <button
+                onClick={onClose}
+                className="flex-1 py-2 px-4 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-300 dark:hover:bg-slate-600"
+              >
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
         {/* Scrollable content */}
         <div className="flex-1 overflow-y-auto p-6">
           {/* File input */}
@@ -683,6 +787,8 @@ export default function ImageImport({ onClose, onPlaceImage }: ImageImportProps)
             {processing ? "Importing..." : isGeneratingPreview ? "Generating..." : placesOnCanvas ? "Place on canvas" : "Import"}
           </button>
         </div>
+          </>
+        )}
       </div>
     </div>
   );

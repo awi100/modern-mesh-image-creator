@@ -8,7 +8,7 @@ import PixelCanvas from "./PixelCanvas";
 import ColorPicker from "./ColorPicker";
 import MetricsPanel from "./MetricsPanel";
 import LayersPanel from "./LayersPanel";
-import ImageImport from "./ImageImport";
+import ImageImport, { type ImportSource } from "./ImageImport";
 import CanvasResize from "./CanvasResize";
 import ExportPanel from "./ExportPanel";
 import MobileBottomBar from "./MobileBottomBar";
@@ -35,6 +35,12 @@ import {
   type ImageLayerSource,
   type Size,
 } from "@/lib/image-layer";
+import {
+  designStartPosition,
+  designStartSize,
+  renderGridAtSize,
+  type DesignLayerSource,
+} from "@/lib/placed-design";
 import { restoreSavedLayers } from "@/lib/restore-layers";
 import type { SavedLayers } from "@/lib/layer-persistence";
 
@@ -70,7 +76,9 @@ export default function Editor({ designId, initialData }: EditorProps) {
     reset,
   } = useEditorStore();
 
-  const [showImageImport, setShowImageImport] = useState(false);
+  // The import dialog opens on the photo tab from the header, and on the saved
+  // design tab from the Layers panel's "Add design as layer".
+  const [imageImportSource, setImageImportSource] = useState<ImportSource | null>(null);
   const [showCanvasResize, setShowCanvasResize] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
@@ -124,6 +132,11 @@ export default function Editor({ designId, initialData }: EditorProps) {
     isImage?: boolean;
     imageSource?: ImageLayerSource;
     imageFit?: Size;
+    // Another saved design being placed as a new layer. It is placed exactly
+    // like a photo (`isImage` is set too), but resized from its saved stitches
+    // rather than converted from pixels (see src/lib/placed-design.ts).
+    isDesign?: boolean;
+    designSource?: DesignLayerSource;
   } | null>(null);
 
   // Enter paste placement mode - called from toolbar or keyboard shortcut
@@ -287,23 +300,52 @@ export default function Editor({ designId, initialData }: EditorProps) {
     });
   }, []);
 
+  // Handle another saved design the import dialog wants placed as a new layer.
+  // It starts at its own size (shrunk only if that does not fit), and on a
+  // canvas the size of the one it came from, exactly where it was drawn.
+  const handleDesignPlaced = useCallback((source: DesignLayerSource) => {
+    const { gridWidth, gridHeight } = useEditorStore.getState();
+    const start = designStartSize(source, gridWidth, gridHeight);
+    if (start.width === 0 || start.height === 0) return;
+    setPendingText({
+      pixels: renderGridAtSize(source.grid, start.width, start.height),
+      width: start.width,
+      height: start.height,
+      isImage: true,
+      isDesign: true,
+      designSource: source,
+      imageFit: start,
+      scale: 1,
+      placedPosition: clampPosition(
+        designStartPosition(source, start, gridWidth, gridHeight),
+        start,
+        gridWidth,
+        gridHeight
+      ),
+    });
+  }, []);
+
   // Resize pending shape or text
   const handleResizePendingShape = useCallback((delta: number) => {
     if (!pendingText) return;
 
     // Handle image resize: convert the photo again at the new size, from the
-    // palette the preview picked, and keep it centred where it was put.
-    if (pendingText.isImage && pendingText.imageSource && pendingText.imageFit) {
+    // palette the preview picked, and keep it centred where it was put. A
+    // saved design is redrawn from its saved stitches the same way.
+    if (pendingText.isImage && pendingText.imageFit && (pendingText.imageSource || pendingText.designSource)) {
       const { gridWidth, gridHeight } = useEditorStore.getState();
       const from = pendingText.scale ?? 1;
       const newScale = stepImageScale(from, delta);
       if (newScale === from) return;
       const size = scaledImageSize(pendingText.imageFit, newScale);
       const source = pendingText.imageSource;
-      const pixels = applyColorSwaps(
-        renderImageAtSize(source.image, size.width, size.height, source.palette, source.treatWhiteAsEmpty),
-        source.swaps
-      );
+      const design = pendingText.designSource;
+      const pixels = design
+        ? renderGridAtSize(design.grid, size.width, size.height)
+        : applyColorSwaps(
+            renderImageAtSize(source!.image, size.width, size.height, source!.palette, source!.treatWhiteAsEmpty),
+            source!.swaps
+          );
       const at = pendingText.placedPosition
         ? resizeAboutCentre(pendingText.placedPosition, pendingText, size, gridWidth, gridHeight)
         : centredPosition(size, gridWidth, gridHeight);
@@ -448,7 +490,10 @@ export default function Editor({ designId, initialData }: EditorProps) {
         gridWidth,
         gridHeight
       );
-      const name = nextLayerName(layers.map((l) => l.name), "Imported image");
+      const name = nextLayerName(
+        layers.map((l) => l.name),
+        pendingText.designSource?.name ?? "Imported image"
+      );
       if (!addLayerWithGrid(name, grid)) {
         // Layers can still be added while placing; keep the image so it is not lost.
         showToast("There are already 10 layers. Merge or delete one, then press Done again.", "error");
@@ -547,7 +592,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
   return (
     <div className="h-screen flex flex-col bg-slate-100 dark:bg-slate-900 overflow-hidden" style={{ overscrollBehavior: 'none' }}>
       <Header
-        onShowImageImport={() => setShowImageImport(true)}
+        onShowImageImport={() => setImageImportSource("photo")}
         onShowCanvasResize={() => setShowCanvasResize(true)}
         onShowExport={() => setShowExport(true)}
         onShowTextDialog={() => setShowTextDialog(true)}
@@ -654,7 +699,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
                   </button>
-                  <LayersPanel />
+                  <LayersPanel onAddDesign={() => setImageImportSource("design")} />
                 </div>
               )}
 
@@ -749,17 +794,24 @@ export default function Editor({ designId, initialData }: EditorProps) {
               </button>
             </div>
             <div className="overflow-auto max-h-[calc(70vh-60px)]">
-              <LayersPanel />
+              <LayersPanel
+                onAddDesign={() => {
+                  setShowLayers(false);
+                  setImageImportSource("design");
+                }}
+              />
             </div>
           </div>
         </div>
       )}
 
       {/* Modals */}
-      {showImageImport && (
+      {imageImportSource && (
         <ImageImport
-          onClose={() => setShowImageImport(false)}
+          onClose={() => setImageImportSource(null)}
           onPlaceImage={handleImagePlaced}
+          onPlaceDesign={handleDesignPlaced}
+          initialSource={imageImportSource}
         />
       )}
       {showCanvasResize && (

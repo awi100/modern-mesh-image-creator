@@ -142,6 +142,11 @@ src/
 - Layers, selection, transforms
 - Text and shape tools
 - Image import with color quantization
+- Import a photo or another saved design as a new layer (Import → Photo /
+  Saved design). It floats over the canvas to be dragged and resized with
+  − / + before Done makes it a layer. A design is trimmed to its stitches,
+  never enlarged past its own size, and lands where it was drawn when the
+  canvases are the same size (`src/lib/placed-design.ts`)
 - Auto-save
 - Touch gesture detection (scroll vs draw) with delayed commit system
 

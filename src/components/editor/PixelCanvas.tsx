@@ -45,6 +45,8 @@ interface PixelCanvasProps {
     };
     isPaste?: boolean;
     isImage?: boolean;
+    // A saved design placed as a layer: placed exactly like an image.
+    isDesign?: boolean;
   } | null;
   onTextPlaced?: (x: number, y: number) => void;
   onCancelTextPlacement?: () => void;
@@ -1342,7 +1344,7 @@ export default function PixelCanvas({
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-bold uppercase tracking-wide leading-tight">
-                    {pendingText.isPaste ? "Pasting" : pendingText.isImage ? "Placing Image" : pendingText.isShape ? "Placing Shape" : "Placing Text"}
+                    {pendingText.isPaste ? "Pasting" : pendingText.isDesign ? "Placing Design" : pendingText.isImage ? "Placing Image" : pendingText.isShape ? "Placing Shape" : "Placing Text"}
                   </p>
                   <p className="text-xs text-blue-100 leading-tight">
                     {pendingText.isImage
