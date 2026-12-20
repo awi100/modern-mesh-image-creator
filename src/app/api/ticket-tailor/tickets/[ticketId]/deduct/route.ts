@@ -4,6 +4,7 @@ import { isAuthenticated } from "@/lib/session";
 import { lockOrder, lockDesigns } from "@/lib/order-lock";
 import { deductKits, lockKitGroups } from "@/lib/kit-group";
 import { deductCanvas } from "@/lib/canvas-stock";
+import { labelStockChange } from "@/lib/stock-log";
 import { STOCK_PARTS, anyDeducted, isDeducted, partTimes, rowIsPart, type StockPart } from "@/lib/ticket-tailor/parts";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
       resolvedDesign: { select: { id: true, name: true } },
       overrideDesign: { select: { id: true, name: true } },
       order: { select: { status: true } },
-      event: { select: { id: true, confirmLocation: true, canvasConfirmedAt: true, kitsConfirmedAt: true } },
+      event: { select: { id: true, name: true, confirmLocation: true, canvasConfirmedAt: true, kitsConfirmedAt: true } },
     },
   });
   if (!ticket) return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
@@ -61,6 +62,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
 
   const result = await prisma.$transaction(async (tx) => {
     await lockOrder(tx, `tt-event:${ticket.ttEventId}`);
+    await labelStockChange(tx, "event", `${ticket.event.name}: late signup, ticket ${ticket.ttTicketId}`);
 
     /**
      * Which halves the event has taken — re-read inside the lock.

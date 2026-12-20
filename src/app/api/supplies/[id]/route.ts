@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { isAuthenticated } from "@/lib/session";
 import { lockSupplies, lockInventoryItems } from "@/lib/order-lock";
 import { planThreadTransfer } from "@/lib/thread-transfer";
+import { labelStockChange, describeSupplyPatch, manualNote, pageFromReferer } from "@/lib/stock-log";
 
 /** A transfer asked for on a row that is not thread, or whose colour has no
  *  inventory row. A 400, not a 500 — the request is wrong, not the server. */
@@ -117,6 +118,9 @@ export async function PATCH(
       // Lock before reading: every branch below is read-modify-write and
       // READ COMMITTED lets two concurrent transfers both see the same stock.
       await lockSupplies(tx, [id]);
+      // Says what was asked for and from which page, on the stock log row the
+      // trigger writes if a count moves. A rename moves nothing and logs nothing.
+      await labelStockChange(tx, "manual", manualNote(describeSupplyPatch(body), pageFromReferer(request.headers.get("referer"))));
       if (hasDelta) {
         const current = await tx.supply.findUnique({
           where: { id },

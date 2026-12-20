@@ -12,6 +12,7 @@
  */
 
 import type { Prisma } from "@prisma/client";
+import { labelStockChange } from "./stock-log";
 import {
   isReceiptLocation,
   parseThreadKey,
@@ -65,6 +66,13 @@ export async function applyReceipt(
   },
 ): Promise<{ receiptId: string }> {
   const { plan, sourceLines } = args;
+
+  // Name the invoice on every stock log row this receipt writes.
+  const po = await tx.purchaseOrder.findUnique({
+    where: { id: args.purchaseOrderId },
+    select: { invoiceNumber: true, supplier: { select: { name: true } } },
+  });
+  await labelStockChange(tx, "receipt", `Received ${po?.supplier.name ?? "supplier"} ${po?.invoiceNumber ?? args.purchaseOrderId} into ${args.location}`);
 
   // Re-read inside the transaction. A dry run may have been looked at for ten
   // minutes before anyone pressed go, and a line received in the meantime must
@@ -209,6 +217,12 @@ export async function reverseReceipt(
     },
   });
   if (!receipt) throw new ReversalRefused([`No receipt ${args.receiptId}.`]);
+
+  const po = await tx.purchaseOrder.findUnique({
+    where: { id: receipt.purchaseOrderId },
+    select: { invoiceNumber: true, supplier: { select: { name: true } } },
+  });
+  await labelStockChange(tx, "receipt-reversal", `Reversed receipt of ${po?.supplier.name ?? "supplier"} ${po?.invoiceNumber ?? receipt.purchaseOrderId}: ${args.reason}`);
 
   const layers = await tx.costLayer.findMany({
     where: { receiptId: receipt.id },

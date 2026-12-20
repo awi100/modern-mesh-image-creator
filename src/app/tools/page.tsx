@@ -70,6 +70,14 @@ const TOOLS: Tool[] = [
     accent: "text-slate-300",
   },
   {
+    href: "/inventory/stock-history",
+    group: "Checking & fixing",
+    title: "Stock History",
+    description: "Every change to a canvas, kit or supply count: before and after, and whether a sale, an event, a receipt or a hand edit made it.",
+    icon: icon("M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"),
+    accent: "text-sky-300",
+  },
+  {
     href: "/inventory/unmatched",
     group: "Checking & fixing",
     title: "Unmatched Sales",

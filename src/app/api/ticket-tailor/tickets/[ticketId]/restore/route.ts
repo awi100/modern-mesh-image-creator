@@ -4,6 +4,7 @@ import { isAuthenticated } from "@/lib/session";
 import { lockOrder, lockDesigns } from "@/lib/order-lock";
 import { restoreKits, lockKitGroups } from "@/lib/kit-group";
 import { restoreCanvas } from "@/lib/canvas-stock";
+import { labelStockChange } from "@/lib/stock-log";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
 
   const result = await prisma.$transaction(async (tx) => {
     await lockOrder(tx, `tt-event:${ticket.ttEventId}`);
+    await labelStockChange(tx, "event-undo", `Event ticket ${ticket.ttTicketId} put back`);
 
     const rows = await tx.ticketTailorDeduction.findMany({
       where: { ttTicketId: ticket.ttTicketId, reversedAt: null, skippedForPos: false },

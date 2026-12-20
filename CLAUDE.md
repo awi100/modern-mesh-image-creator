@@ -392,7 +392,7 @@ Home · Orders · Events · Inventory · Kits · Market · Tools · Analytics
   `Suspense` — `useSearchParams` otherwise forces every page out of static
   rendering and fails the build.
 - **`/tools`** is the hub for everything used occasionally: Reorder, Stock
-  Alerts, Pricing, Velocity, Sales Log, Unmatched Sales, Shopify sync, Andover
+  Alerts, Pricing, Velocity, Sales Log, Stock History, Unmatched Sales, Shopify sync, Andover
   Pickup, Bundles, Canvas mappings, Finishing, Help. `ALSO_UNDER` in `SectionNav`
   keeps the Tools tab lit on all of them. It was `/inventory/tools`, which still
   redirects.
@@ -965,6 +965,62 @@ Unaudited orders — everything before 18 Nov 2026 — still fall back to line-i
 quantities and today's bucket, which is the old behaviour unchanged. Nothing was
 backfilled: the lost units are not recoverable from any record, so a physical
 count is the only way to true up a supply that looks short.
+
+### Stock history: every count change is logged
+
+`stock_changes` holds one row per change to a stock count, on a design
+(canvases and kits × home, tote, Andover), a kit pool or a supply. Each row has
+the full set of counters **before and after**, plus a `source` and a `note`.
+Read it on **Tools → Stock History** (`/inventory/stock-history`), or from
+"Stock history →" on a design's kit page.
+
+It exists because on 19 Dec 2026 Heart Matchbox read **0 canvases at home with
+16 on the shelf**, and nothing could say when it went wrong. The books said 50
+bought, 27 sold and 4 in the tote, so ~19 had gone missing from the count at
+some point. Sales have audit tables. Hand edits, tote transfers, scripts and
+direct SQL left no trace at all.
+
+**A database trigger writes the rows, not the app** (`mm_log_stock_change` on
+`designs`, `kit_groups` and `supplies`; SQL in `src/lib/stock-log-sql.ts`). That
+is deliberate. A trigger records every writer, including one nobody remembered
+to instrument, a one-off script, and Prisma Studio. The app's only job is to
+say *why*: `labelStockChange(tx, source, note)` in `src/lib/stock-log.ts` sets
+transaction-local settings that the trigger copies onto the row. A writer that
+doesn't label still logs, as **"No reason given"**, so a gap in labelling shows
+up on the page instead of hiding.
+
+- **Label inside the same transaction as the write.** The settings are
+  `set_config(..., true)`, which is local to the transaction. That is also what
+  makes them safe behind pgbouncer: a session setting would leak to whoever
+  got the connection next. Every stock-writing route labels today: the design
+  and supply PATCH (what was asked for, plus the page from the Referer),
+  fulfil, undo, the webhook, sync, the Ticket Tailor confirm, undo, late-signup
+  and restore routes, and receiving and reversal.
+- **A one-off script that moves stock should label too**, with
+  `labelStockChange(tx, "script", "what and why")`. Otherwise its rows read as
+  "No reason given" forever.
+- **Installed with `scripts/install-stock-log.ts`.** It is a dry run by default:
+  it installs inside a transaction, exercises the trigger against real rows,
+  checks 14 things and rolls everything back, trigger included. `--write`
+  installs and `--check` reports. Every statement is `CREATE OR REPLACE`, so
+  re-running is safe and nothing is ever dropped. Prisma does not manage
+  triggers, so `prisma db push` leaves them alone. The **table** has to be in
+  `schema.prisma`, or db push would see it as a stray and want to drop it.
+- **Logging can never fail a write.** The insert is wrapped and downgraded to a
+  `WARNING`. A sale that cannot deduct is worse than a missing history row.
+- **An editor save does not fire it.** The update triggers are `UPDATE OF` the
+  stock columns only, and counters are read one by one rather than with
+  `to_jsonb(NEW)`, which would copy `pixelData` on every change.
+- **The page flags unlogged gaps.** If a row's `before` differs from the
+  previous row's `after` for the same item, something changed the count
+  without a row. The page shows that as an amber "Changed with no record"
+  line (`unloggedGaps`).
+- No foreign keys, and `entityName` is the name on the day: history must
+  outlive the row and never block deleting a design.
+
+The log starts on 19 Dec 2026. Its first row is the Heart Matchbox correction,
+written by hand. Sales before that date are only in `OrderDeduction` (the Sales
+Log).
 
 ### Selling loose thread
 

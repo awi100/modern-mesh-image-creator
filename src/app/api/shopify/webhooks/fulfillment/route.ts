@@ -6,6 +6,7 @@ import { lockOrder, lockDesigns, lockSupplies } from "@/lib/order-lock";
 import { deductKits, lockKitGroups } from "@/lib/kit-group";
 import { drawFrom } from "@/lib/stock-draw";
 import { deductSupplies } from "@/lib/supply-draw";
+import { labelStockChange, orderNote } from "@/lib/stock-log";
 import { resolveSupply, supplyNameMap } from "@/lib/supply-match";
 import { designNameIndex, resolveDesign } from "@/lib/design-match";
 import { buildBundleMap, expandBundle, type BundleData } from "@/lib/bundles";
@@ -283,6 +284,7 @@ export async function POST(request: NextRequest) {
       // webhook retries. Must come before the re-check below: a check taken
       // before the lock is still a race.
       await lockOrder(tx, shopifyOrderId);
+      await labelStockChange(tx, "order", orderNote(payload.name, isPos ? "market" : "online", "webhook"));
 
       // Check again inside transaction to prevent race conditions
       const existingInTx = await tx.shopifyOrder.findUnique({

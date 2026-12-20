@@ -6,6 +6,7 @@ import { calculateYarnUsage, MeshCount, getKitSkeinCount } from "@/lib/yarn-calc
 import pako from "pako";
 import { lockDesigns } from "@/lib/order-lock";
 import { setKits, adjustKits, moveKits, lockKitGroups } from "@/lib/kit-group";
+import { labelStockChange, describeDesignPatch, manualNote, pageFromReferer } from "@/lib/stock-log";
 
 export async function GET(
   request: NextRequest,
@@ -350,6 +351,11 @@ export async function PATCH(
       }
     }
 
+    // Said once, here, before the pooled branch below strips the kit keys out
+    // of the body. Every stock write in this handler is labelled with it, so
+    // the stock log can say what was asked for and from which page.
+    const stockNote = manualNote(describeDesignPatch(body), pageFromReferer(request.headers.get("referer")));
+
     // Kit stock for a grouped design lives on the group, not on this design.
     // Apply any kit field here and strip it from the body, so everything below
     // runs on canvas fields alone and can stay unaware of pools.
@@ -381,6 +387,7 @@ export async function PATCH(
       if (touchesKits) {
         await prisma.$transaction(async (tx) => {
           await lockKitGroups(tx, [grouped.kitGroupId!]);
+          await labelStockChange(tx, "manual", stockNote);
           if (body.kitsReady !== undefined) await setKits(tx, id, "home", body.kitsReady);
           if (body.marketKitsReady !== undefined) await setKits(tx, id, "market", body.marketKitsReady);
           if (body.kitsAndover !== undefined) await setKits(tx, id, "andover", body.kitsAndover);
@@ -505,6 +512,7 @@ export async function PATCH(
         // double-tapped "-> Home" with 3 at Andover ends at Andover -3 / home 6.
         // The Shopify paths already do this; the manual ones were missed.
         await lockDesigns(tx, [id]);
+        await labelStockChange(tx, "manual", stockNote);
         const current = await tx.design.findUnique({
           where: { id },
           select: { canvasPrinted: true, marketCanvasPrinted: true, canvasAndover: true, kitsReady: true, marketKitsReady: true, kitsAndover: true },
@@ -587,6 +595,7 @@ export async function PATCH(
       // Use transaction for atomic delta updates with floor check
       const design = await prisma.$transaction(async (tx) => {
         await lockDesigns(tx, [id]);
+        await labelStockChange(tx, "manual", stockNote);
         // First, get current values to check if delta would go negative
         const current = await tx.design.findUnique({
           where: { id },
@@ -695,14 +704,25 @@ export async function PATCH(
       return NextResponse.json(design);
     }
 
-    // Non-delta updates (absolute values only)
-    const design = await prisma.design.update({
-      where: { id },
-      data,
-      include: {
-        folder: true,
-      },
-    });
+    // Non-delta updates (absolute values only). A count set outright is the
+    // write most worth explaining later, so when this one carries stock it
+    // runs in a transaction that labels it. Without stock it stays a single
+    // statement, since renaming or filing a design needs no label.
+    const STOCK_COLUMNS = ["canvasPrinted", "marketCanvasPrinted", "canvasAndover", "kitsReady", "marketKitsReady", "kitsAndover"];
+    const setsStock = STOCK_COLUMNS.some((f) => f in data);
+    const design = setsStock
+      ? await prisma.$transaction(async (tx) => {
+          await lockDesigns(tx, [id]);
+          await labelStockChange(tx, "manual", stockNote);
+          return tx.design.update({ where: { id }, data, include: { folder: true } });
+        })
+      : await prisma.design.update({
+          where: { id },
+          data,
+          include: {
+            folder: true,
+          },
+        });
 
     return NextResponse.json(design);
   } catch (error) {

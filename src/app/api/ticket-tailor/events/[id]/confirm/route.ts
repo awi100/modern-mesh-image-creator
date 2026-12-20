@@ -5,6 +5,7 @@ import { lockOrder, lockDesigns } from "@/lib/order-lock";
 import { deductKits, restoreKits, lockKitGroups } from "@/lib/kit-group";
 import { deductCanvas, restoreCanvas } from "@/lib/canvas-stock";
 import { posDayKey } from "@/lib/pos-events";
+import { labelStockChange } from "@/lib/stock-log";
 import { buildDeductionPlan, type PlanTicket } from "@/lib/ticket-tailor/plan";
 import {
   STOCK_PARTS,
@@ -185,6 +186,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // and kits at the same instant serialises instead of racing on the same
     // design rows.
     await lockOrder(tx, `tt-event:${event.ttEventId}`);
+    await labelStockChange(tx, "event", `${event.name}: ${part === "kits" ? "kits" : "canvases"} deducted from ${location}`);
 
     // Re-read inside the lock. This is what makes a second click safe.
     const fresh = await tx.ticketTailorEvent.findUnique({
@@ -332,6 +334,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
   const result = await prisma.$transaction(async (tx) => {
     await lockOrder(tx, `tt-event:${event.ttEventId}`);
+    await labelStockChange(tx, "event-undo", `${event.name}: ${parts.join(" and ")} put back`);
 
     const fresh = await tx.ticketTailorEvent.findUnique({
       where: { id: event.id },

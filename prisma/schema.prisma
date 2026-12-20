@@ -1382,3 +1382,45 @@ model InventorySnapshotLine {
   @@index([snapshotId])
   @@map("inventory_snapshot_lines")
 }
+
+/// One row per change to a stock count, on a design, a kit pool or a supply.
+///
+/// Written by a DATABASE TRIGGER, not by the app (prisma/sql/stock-log.sql,
+/// installed by scripts/install-stock-log.ts). That is the point of it: a count
+/// that drifted could be traced only through the sale paths, which have their
+/// own audit tables. A hand edit, a tote transfer, a script or a direct SQL
+/// update left nothing behind. Heart Matchbox read 0 canvases at home with 16 on
+/// the shelf, and nothing could say when the other ~19 had gone. A trigger also
+/// catches writers nobody remembered to instrument.
+///
+/// `before` / `after` hold every counter on the row, not just the one that
+/// moved, so each row also reads as a running balance. Keys: a design has
+/// canvasHome, canvasTote, canvasAndover, kitsHome, kitsTote and kitsAndover.
+/// A kit pool has the three kits keys. A supply has home, tote and andover.
+///
+/// `source` and `note` say why. The app sets them per transaction with
+/// labelStockChange() (src/lib/stock-log.ts). A row with neither came from
+/// something that did not say: a script, Prisma Studio, or raw SQL.
+///
+/// No foreign keys: history has to outlive the row it describes, and must
+/// never block deleting a design. `entityName` is the name on the day.
+model StockChange {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+  /// "design" | "kit_group" | "supply"
+  entity     String
+  entityId   String   @map("entity_id")
+  entityName String?  @map("entity_name")
+  /// "insert" | "update" | "delete"
+  op         String
+  before     Json?
+  after      Json?
+  /// "manual" | "order" | "order-undo" | "event" | "event-undo" | "receipt" |
+  /// "receipt-reversal" | "script". Null when the writer did not say.
+  source     String?
+  note       String?
+
+  @@index([entity, entityId, createdAt])
+  @@index([createdAt])
+  @@map("stock_changes")
+}

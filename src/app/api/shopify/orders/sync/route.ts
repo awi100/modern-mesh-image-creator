@@ -14,6 +14,7 @@ import { lockOrder, lockDesigns, lockSupplies } from "@/lib/order-lock";
 import { deductKits, lockKitGroups } from "@/lib/kit-group";
 import { drawFrom } from "@/lib/stock-draw";
 import { deductSupplies } from "@/lib/supply-draw";
+import { labelStockChange, orderNote } from "@/lib/stock-log";
 import { resolveSupply, supplyNameMap } from "@/lib/supply-match";
 import { designNameIndex, resolveDesign } from "@/lib/design-match";
 import { classifyOrderKind, countsAsRetailDemand, ORDER_KIND_LABEL } from "@/lib/order-kind";
@@ -285,6 +286,7 @@ export async function POST() {
         const txOutcome = await prisma.$transaction(async (tx) => {
           // Serialise against the webhook, manual fulfil, and another sync.
           await lockOrder(tx, shopifyOrder.id);
+          await labelStockChange(tx, "order", orderNote(shopifyOrder.name, isPos ? "market" : "online", "sync", kind));
 
           // Re-check INSIDE the transaction. The processed-id set above was
           // built once per request, before any of this ran, so it cannot see an

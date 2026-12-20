@@ -8,6 +8,7 @@ import { deductKits, restoreKits, lockKitGroups } from "@/lib/kit-group";
 import { drawFrom } from "@/lib/stock-draw";
 import { deductSupplies, planSupplyRestore, restoreSupplies } from "@/lib/supply-draw";
 import { toOrderKind } from "@/lib/order-kind";
+import { labelStockChange, orderNote } from "@/lib/stock-log";
 import { buildBundleMap, expandBundle, type BundleData } from "@/lib/bundles";
 
 interface FulfillItem {
@@ -143,6 +144,7 @@ export async function POST(request: NextRequest) {
     const result = await prisma.$transaction(async (tx) => {
       // Serialise against the webhook and sync paths before re-checking.
       await lockOrder(tx, shopifyOrderId);
+      await labelStockChange(tx, "order", orderNote(orderNumber, isPos ? "market" : "online", "fulfill", kind));
 
       // Check again inside transaction to prevent race conditions with webhook
       const existingInTx = await tx.shopifyOrder.findUnique({
@@ -471,6 +473,7 @@ export async function DELETE(request: NextRequest) {
     // Restore inventory in a transaction
     const undoResult = await prisma.$transaction(async (tx) => {
       await lockOrder(tx, shopifyOrderId);
+      await labelStockChange(tx, "order-undo", orderNote(localOrder.orderNumber, isPos ? "market" : "online", "undo", localOrder.kind));
 
       // Authoritative check, under the lock. Without it the lock merely queued a
       // second concurrent undo and then let it restore everything a second time.

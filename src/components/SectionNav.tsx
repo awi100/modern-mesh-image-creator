@@ -35,7 +35,7 @@ export const SECTION_LINKS = [
  *  you cannot tell where you are. */
 const ALSO_UNDER: Record<string, string[]> = {
   "/tools": ["/stock-alerts", "/velocity", "/finishing", "/inventory/reorder",
-             "/inventory/andover-pickup", "/inventory/deductions", "/inventory/unmatched",
+             "/inventory/andover-pickup", "/inventory/deductions", "/inventory/stock-history", "/inventory/unmatched",
              "/inventory/bundles", "/inventory/pricing", "/inventory/valuation",
              "/shopify", "/help"],
   // /tools/palette-review already matches on the "/tools/" prefix; it is listed

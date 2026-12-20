@@ -813,6 +813,14 @@ export default function KitPage() {
               onSet={(value) => setCounter("kitsReady", value)}
               elsewhere={{ market: design.marketKitsReady ?? 0, andover: design.kitsAndover ?? 0 }}
             />
+            {/* Where a count that looks wrong can be traced: every change, with
+                what it was before and what made it. */}
+            <Link
+              href={`/inventory/stock-history?design=${design.id}`}
+              className="col-span-full text-xs text-slate-400 hover:text-rose-300 hover:underline justify-self-end"
+            >
+              Stock history →
+            </Link>
           </div>
         )}
 
