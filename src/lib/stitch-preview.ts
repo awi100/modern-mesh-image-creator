@@ -1,13 +1,39 @@
 // Realistic stitch preview and canvas preview renderer
 import { getDmcColorByNumber } from "./dmc-pearl-cotton";
+import {
+  calibratedTint,
+  creviceSprite,
+  hexToRgb as shadingHexToRgb,
+  meshTile,
+  shadeStitch,
+  stitchVariants,
+  tintStitch,
+  variantFor,
+  type StitchShading,
+} from "./stitch-shading";
 
 interface StitchPreviewOptions {
   grid: (string | null)[][];
   cellSize: number;
+  // Both stitches look the same from the front: every tent stitch slants from
+  // bottom-left to top-right, whether it was worked in rows (continental) or
+  // diagonals (basketweave). The difference is on the back. Kept so callers
+  // can say which was used; it does not change the picture.
   stitchType: "continental" | "basketweave";
+  // A faint stitch grid over the finished piece.
   showGrid: boolean;
+  // The colour of the canvas mesh itself.
   canvasColor?: string;
+  // Whether bare canvas shows as open mesh (true, default) or as a plain
+  // surface in the canvas colour.
+  showMesh?: boolean;
+  // What the canvas is lying on, seen through the holes of bare mesh. A warm
+  // tan reads like the photographs; white or dark suit other product shots.
+  backdropColor?: string;
 }
+
+/** The surface behind the canvas in the renders this preview was modelled on. */
+export const DEFAULT_BACKDROP = "#c9a079";
 
 interface CanvasPreviewOptions {
   grid: (string | null)[][];
@@ -108,117 +134,6 @@ function desaturateColor(hex: string, percent: number): string {
   const newG = Math.round(g + (gray - g) * percent);
   const newB = Math.round(b + (gray - b) * percent);
   return rgbToHex(newR, newG, newB);
-}
-
-// Draw a realistic continental stitch with twisted thread texture
-function drawRealisticStitch(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  cellSize: number,
-  hex: string,
-  isAscending: boolean = true
-) {
-  const padding = cellSize * 0.06;
-  const threadWidth = cellSize * 0.42;
-
-  // Start and end points for the diagonal stitch
-  let x1: number, y1: number, x2: number, y2: number;
-
-  if (isAscending) {
-    // Bottom-left to top-right
-    x1 = x + padding;
-    y1 = y + cellSize - padding;
-    x2 = x + cellSize - padding;
-    y2 = y + padding;
-  } else {
-    // Top-left to bottom-right
-    x1 = x + padding;
-    y1 = y + padding;
-    x2 = x + cellSize - padding;
-    y2 = y + cellSize - padding;
-  }
-
-  // Calculate the angle and perpendicular for thread width
-  const angle = Math.atan2(y2 - y1, x2 - x1);
-  const perpAngle = angle + Math.PI / 2;
-
-  // Create colors for the twisted thread effect
-  const baseColor = hex;
-  const highlightColor = lightenColor(hex, 0.35);
-  const shadowColor = darkenColor(hex, 0.30);
-  const midHighlight = lightenColor(hex, 0.18);
-  const midShadow = darkenColor(hex, 0.15);
-
-  // Draw multiple strands to simulate twisted pearl cotton thread
-  const numStrands = 3;
-  const strandWidth = threadWidth / numStrands;
-
-  for (let i = 0; i < numStrands; i++) {
-    // Offset each strand slightly perpendicular to the stitch direction
-    const strandOffset = (i - (numStrands - 1) / 2) * strandWidth * 0.7;
-    const offsetX = Math.cos(perpAngle) * strandOffset;
-    const offsetY = Math.sin(perpAngle) * strandOffset;
-
-    // Create gradient along the thread for 3D roundness
-    const gradient = ctx.createLinearGradient(
-      x1 + offsetX - Math.cos(perpAngle) * strandWidth,
-      y1 + offsetY - Math.sin(perpAngle) * strandWidth,
-      x1 + offsetX + Math.cos(perpAngle) * strandWidth,
-      y1 + offsetY + Math.sin(perpAngle) * strandWidth
-    );
-
-    // Pearl cotton has a subtle sheen - create rounded appearance
-    gradient.addColorStop(0, shadowColor);
-    gradient.addColorStop(0.2, midShadow);
-    gradient.addColorStop(0.4, baseColor);
-    gradient.addColorStop(0.55, midHighlight);
-    gradient.addColorStop(0.7, highlightColor);
-    gradient.addColorStop(0.85, midHighlight);
-    gradient.addColorStop(1, baseColor);
-
-    ctx.beginPath();
-    ctx.moveTo(x1 + offsetX, y1 + offsetY);
-    ctx.lineTo(x2 + offsetX, y2 + offsetY);
-    ctx.strokeStyle = gradient;
-    ctx.lineWidth = strandWidth * 1.1;
-    ctx.lineCap = "round";
-    ctx.stroke();
-  }
-
-  // Add subtle twist marks along the thread
-  const stitchLength = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
-  const numTwists = Math.max(2, Math.floor(stitchLength / (cellSize * 0.25)));
-
-  ctx.strokeStyle = `rgba(255, 255, 255, 0.12)`;
-  ctx.lineWidth = 1;
-
-  for (let t = 1; t < numTwists; t++) {
-    const progress = t / numTwists;
-    const px = x1 + (x2 - x1) * progress;
-    const py = y1 + (y2 - y1) * progress;
-
-    // Small highlight mark perpendicular to thread
-    const markLength = threadWidth * 0.3;
-    ctx.beginPath();
-    ctx.moveTo(
-      px - Math.cos(perpAngle) * markLength,
-      py - Math.sin(perpAngle) * markLength
-    );
-    ctx.lineTo(
-      px + Math.cos(perpAngle) * markLength * 0.5,
-      py + Math.sin(perpAngle) * markLength * 0.5
-    );
-    ctx.stroke();
-  }
-
-  // Add shadow underneath the stitch for depth
-  ctx.strokeStyle = `rgba(0, 0, 0, 0.15)`;
-  ctx.lineWidth = threadWidth * 0.15;
-  ctx.beginPath();
-  ctx.moveTo(x1 + 1, y1 + 1);
-  ctx.lineTo(x2 + 1, y2 + 1);
-  ctx.stroke();
 }
 
 // Draw realistic canvas mesh texture.
@@ -323,61 +238,133 @@ function drawRealisticCanvasMesh(
   }
 }
 
-// Generate the realistic stitch preview
+// Generate the realistic stitch preview.
+//
+// Every charted stitch is drawn once, in its own thread colour, exactly where
+// the chart puts it — the lighting comes from src/lib/stitch-shading.ts, the
+// stitches from the grid, so nothing in the design can be lost or re-drawn the
+// way an AI render loses lettering. In three passes:
+//
+// 1. Bare canvas everywhere: open mesh with the backdrop showing through.
+// 2. On a separate layer, a dark crevice under every stitch, then the stitch
+//    grains on top. The crevices are what make neighbouring stitches read as
+//    separate rounded threads rather than as one painted area.
+// 3. That layer is laid on the canvas with a soft shadow, because stitched
+//    thread stands up off the mesh, then a little studio light falloff.
 export function generateStitchPreview(
   options: StitchPreviewOptions
 ): HTMLCanvasElement {
-  const { grid, cellSize, stitchType, showGrid, canvasColor = "#f5f0e6" } = options;
+  const {
+    grid,
+    cellSize,
+    showGrid,
+    canvasColor = "#f5f0e6",
+    showMesh = true,
+    backdropColor = DEFAULT_BACKDROP,
+  } = options;
 
   const height = grid.length;
-  const width = grid[0]?.length || 0;
+  const width = grid.reduce((w, row) => Math.max(w, row?.length ?? 0), 0);
 
   const canvas = document.createElement("canvas");
   canvas.width = width * cellSize;
   canvas.height = height * cellSize;
 
   const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
+  if (!ctx || width === 0 || height === 0) return canvas;
 
-  // Draw realistic canvas mesh as background. Intersections sit at cell centers
-  // so each diagonal tent stitch passes over one intersection (true needlepoint),
-  // rather than across the open middle of a mesh square.
-  drawRealisticCanvasMesh(ctx, canvas.width, canvas.height, cellSize, canvasColor, true);
+  // 1. Bare canvas.
+  if (showMesh) {
+    const tile = meshTile(cellSize, shadingHexToRgb(canvasColor), shadingHexToRgb(backdropColor));
+    const tileCanvas = spriteCanvas(tile.size, tile.data);
+    const pattern = ctx.createPattern(tileCanvas, "repeat");
+    ctx.fillStyle = pattern ?? canvasColor;
+  } else {
+    ctx.fillStyle = canvasColor;
+  }
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Draw stitches
+  // 2. Stitches, on their own layer.
+  const layer = document.createElement("canvas");
+  layer.width = canvas.width;
+  layer.height = canvas.height;
+  const lctx = layer.getContext("2d");
+  if (!lctx) return canvas;
+
+  const variants = stitchVariants(6, 7).map((shape) => shadeStitch(cellSize, shape));
+  const spriteSize = variants[0].size;
+  // The sprite is two cells square, centred on its cell.
+  const offset = (spriteSize - cellSize) / 2;
+  const crevices = new Map<string, HTMLCanvasElement>();
+  const grains = new Map<string, HTMLCanvasElement[]>();
+
+  const spritesFor = (hex: string) => {
+    let crevice = crevices.get(hex);
+    let lit = grains.get(hex);
+    if (!crevice || !lit) {
+      const rgb = shadingHexToRgb(hex);
+      // Tinted so a solid area of this thread averages to its own colour.
+      const tint = calibratedTint(cellSize, variants, rgb);
+      crevice = spriteCanvas(spriteSize, creviceSprite(cellSize, rgb));
+      lit = variants.map((v: StitchShading) => spriteCanvas(v.size, tintStitch(v, tint)));
+      crevices.set(hex, crevice);
+      grains.set(hex, lit);
+    }
+    return { crevice, lit };
+  };
+
+  const stitches: { x: number; y: number; hex: string; variant: number }[] = [];
   for (let row = 0; row < height; row++) {
     for (let col = 0; col < width; col++) {
       const dmcNumber = grid[row]?.[col];
       if (!dmcNumber) continue;
-
       const color = getDmcColorByNumber(dmcNumber);
       if (!color) continue;
-
-      const x = col * cellSize;
-      const y = row * cellSize;
-
-      if (stitchType === "continental") {
-        drawRealisticStitch(ctx, x, y, cellSize, color.hex, true);
-      } else {
-        // Basketweave alternates direction
-        const isAscending = (row + col) % 2 === 0;
-        drawRealisticStitch(ctx, x, y, cellSize, color.hex, isAscending);
-      }
+      stitches.push({
+        x: col * cellSize - offset,
+        y: row * cellSize - offset,
+        hex: color.hex,
+        variant: variantFor(col, row, variants.length),
+      });
     }
   }
 
-  // Optional: Add subtle grid overlay to help see stitch boundaries
+  for (const s of stitches) lctx.drawImage(spritesFor(s.hex).crevice, s.x, s.y);
+  for (const s of stitches) lctx.drawImage(spritesFor(s.hex).lit[s.variant], s.x, s.y);
+
+  // 3. Lay the stitching on the canvas with the shadow it casts.
+  ctx.save();
+  ctx.shadowColor = "rgba(40, 24, 8, 0.45)";
+  ctx.shadowBlur = Math.max(2, cellSize * 0.35);
+  ctx.shadowOffsetX = cellSize * 0.12;
+  ctx.shadowOffsetY = cellSize * 0.16;
+  ctx.drawImage(layer, 0, 0);
+  ctx.restore();
+
+  // Studio light: a touch brighter at the top left, falling off to the corners.
+  const w = canvas.width;
+  const h = canvas.height;
+  const light = ctx.createLinearGradient(0, 0, w, h);
+  light.addColorStop(0, "rgba(255, 255, 255, 0.07)");
+  light.addColorStop(0.5, "rgba(255, 255, 255, 0)");
+  light.addColorStop(1, "rgba(0, 0, 0, 0.05)");
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, w, h);
+  const vignette = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.hypot(w, h) * 0.55);
+  vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+  vignette.addColorStop(1, "rgba(0, 0, 0, 0.12)");
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, w, h);
+
   if (showGrid) {
     ctx.strokeStyle = "rgba(0, 0, 0, 0.08)";
     ctx.lineWidth = 0.5;
-
     for (let x = 0; x <= width; x++) {
       ctx.beginPath();
       ctx.moveTo(x * cellSize, 0);
       ctx.lineTo(x * cellSize, height * cellSize);
       ctx.stroke();
     }
-
     for (let y = 0; y <= height; y++) {
       ctx.beginPath();
       ctx.moveTo(0, y * cellSize);
@@ -387,6 +374,20 @@ export function generateStitchPreview(
   }
 
   return canvas;
+}
+
+// A small canvas holding RGBA pixels, to stamp with drawImage or repeat as a pattern.
+function spriteCanvas(size: number, data: Uint8ClampedArray): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const cctx = c.getContext("2d");
+  if (cctx) {
+    const img = cctx.createImageData(size, size);
+    img.data.set(data);
+    cctx.putImageData(img, 0, 0);
+  }
+  return c;
 }
 
 // Export as data URL

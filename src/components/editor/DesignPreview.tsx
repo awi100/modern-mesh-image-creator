@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useEditorStore } from "@/lib/store";
 import Tooltip from "@/components/Tooltip";
 import {
+  DEFAULT_BACKDROP,
   generateStitchPreviewDataUrl,
   generateCanvasPreviewDataUrl,
 } from "@/lib/stitch-preview";
@@ -13,6 +14,15 @@ interface DesignPreviewProps {
 }
 
 type PreviewMode = "canvas" | "completed";
+
+// What the finished canvas is lying on, seen through the holes of bare mesh.
+// Tan is what the product renders it was modelled on used.
+const BACKDROP_COLORS = [
+  { name: "Tan", color: DEFAULT_BACKDROP },
+  { name: "White", color: "#ffffff" },
+  { name: "Grey", color: "#d9d9d6" },
+  { name: "Dark", color: "#2b2b2b" },
+];
 
 const CANVAS_COLORS = [
   { name: "Natural", color: "#f5f0e6" },
@@ -31,6 +41,7 @@ export default function DesignPreview({ onClose }: DesignPreviewProps) {
 
   const [mode, setMode] = useState<PreviewMode>("canvas");
   const [canvasColor, setCanvasColor] = useState("#f5f0e6");
+  const [backdropColor, setBackdropColor] = useState(DEFAULT_BACKDROP);
   const [showMesh, setShowMesh] = useState(true);
   const [cellSize, setCellSize] = useState(16);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -75,8 +86,12 @@ export default function DesignPreview({ onClose }: DesignPreviewProps) {
             grid,
             cellSize,
             stitchType: stitchType as "continental" | "basketweave",
-            showGrid: showMesh,
+            showGrid: false,
+            // On the finished piece "mesh" means the bare canvas around the
+            // stitching: open mesh with the backdrop through the holes, or plain.
+            showMesh,
             canvasColor,
+            backdropColor,
           });
         }
 
@@ -89,7 +104,7 @@ export default function DesignPreview({ onClose }: DesignPreviewProps) {
     }, 50);
 
     return () => clearTimeout(timeoutId);
-  }, [grid, cellSize, stitchType, showMesh, canvasColor, mode]);
+  }, [grid, cellSize, stitchType, showMesh, canvasColor, backdropColor, mode]);
 
   const handleDownload = () => {
     if (!previewUrl) return;
@@ -216,6 +231,28 @@ export default function DesignPreview({ onClose }: DesignPreviewProps) {
               ))}
             </div>
           </div>
+
+          {/* What the canvas lies on (finished preview only) */}
+          {mode === "completed" && showMesh && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-400">Behind:</span>
+              <div className="flex gap-1">
+                {BACKDROP_COLORS.map((c) => (
+                  <button
+                    key={c.color}
+                    onClick={() => setBackdropColor(c.color)}
+                    className={`w-6 h-6 rounded border-2 transition-all ${
+                      backdropColor === c.color
+                        ? "border-rose-500 scale-110"
+                        : "border-slate-600 hover:border-slate-400"
+                    }`}
+                    style={{ backgroundColor: c.color }}
+                    title={c.name}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Show Mesh Toggle */}
           <label className="flex items-center gap-2 cursor-pointer">

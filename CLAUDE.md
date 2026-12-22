@@ -155,12 +155,41 @@ src/
   - Canvas background with mesh texture (woven thread pattern)
   - Printed colors with slight desaturation
   - Visible mesh holes at intersections
-- **Completed Preview**: Shows realistic stitched appearance
-  - Multi-strand thread texture with gradients
-  - Diagonal stitch direction (continental or basketweave)
-  - 3D highlight/shadow effects
-  - Twist marks for thread realism
+- **Completed Preview**: what the finished piece looks like, stitch for stitch
+  - Every charted stitch is drawn once, in its thread colour, exactly where
+    the chart puts it: a plump grain from hole to hole with its two plies
+    showing, lit from the top left, dark crevices between neighbours. Bare
+    canvas is open mesh with a backdrop (tan, white, grey, dark) through the
+    holes. Lighting maths in `src/lib/stitch-shading.ts`, drawing in
+    `src/lib/stitch-preview.ts`.
+  - Every tent stitch slants bottom-left to top-right on the front, so
+    continental and basketweave look the same; the old preview alternated
+    basketweave's slant, which is wrong.
 - Zoom controls, canvas color selection, download PNG
+
+### Why the finished preview is drawn, not generated
+
+In December 2026 photo-style renders of the Le Creuset designs were made with
+an AI image model outside the app. They looked right and were wrong: one
+dropped the LE CREUSET lettering, one stitched the S incorrectly, one redrew
+the script and the pot. A product image has to be the chart, so the look of
+those renders was copied into a deterministic renderer instead.
+
+- **The thread's colour is kept.** Each thread's stitches are tinted
+  (`calibratedTint`) so a solid area averages to the thread's own colour, in
+  linear light, along its own hue: half the palette lands within ~1 ΔE. The
+  tail (608, 307, the whites) is threads already at the edge of what a
+  screen shows; they cannot carry shadows and average as bright, so they read
+  a little darker, as in a photograph. Do not correct colour channel by
+  channel: it matches the average by adding grey.
+- **A stitch's own light and shade stays small** next to the difference
+  between two threads, or one-stitch lettering vanishes into the texture.
+  The preview is honest about contrast: Canvas #1's LE CREUSET (900 on 608,
+  ΔL 11) is faint because it will be faint when stitched, which is likely why
+  the AI dropped it.
+- **The same design renders the same image.** Per-stitch variation is chosen
+  by position (`variantFor`), never `Math.random`, so a download matches
+  what was on screen.
 
 ### Organization
 - **Folders**: Organize designs into folders (nested supported)
