@@ -16,6 +16,16 @@ export function isSourcedKit(meshCount: number | null | undefined): boolean {
   return meshCount === 13;
 }
 
+/**
+ * What a design is stitched with, in words. 13ct intro kits are DMC embroidery
+ * floss, packed by the supplier; everything else is Pearl Cotton Size 5. Their
+ * yardage still comes from the Pearl Cotton model, which floss has not been
+ * measured against.
+ */
+export function threadNameForMesh(meshCount: number | null | undefined): string {
+  return isSourcedKit(meshCount) ? "DMC embroidery floss" : "DMC Pearl Cotton Size 5";
+}
+
 /** True when we assemble this design ourselves and therefore buy its thread. */
 export function needsThreadInventory(meshCount: number | null | undefined): boolean {
   return !isSourcedKit(meshCount);

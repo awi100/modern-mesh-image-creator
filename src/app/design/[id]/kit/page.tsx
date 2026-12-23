@@ -18,7 +18,7 @@ import { searchDmcColors, getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { exportPrintOrderPdf } from "@/lib/pdf-export";
 import { recordPrintRun } from "@/lib/print-run";
 import { unbuyableAmong } from "@/lib/dmc-availability";
-import { needsThreadInventory } from "@/lib/sourcing";
+import { needsThreadInventory, threadNameForMesh } from "@/lib/sourcing";
 import { threadSizeForMesh, type MeshCount } from "@/lib/yarn-calculator";
 import { meshBadgeClassLight } from "@/lib/mesh-badge";
 import Tooltip from "@/components/Tooltip";
@@ -575,10 +575,7 @@ export default function KitPage() {
   const handleCopySupplierList = useCallback(async () => {
     if (!design || kitContents.length === 0) return;
 
-    const threadLabel =
-      design.meshCount === 13
-        ? "DMC Pearl Cotton Size 3"
-        : "DMC Pearl Cotton Size 5";
+    const threadLabel = threadNameForMesh(design.meshCount);
 
     const totalYards = kitContents.reduce((sum, item) => sum + item.yardsWithBuffer, 0);
 
@@ -688,7 +685,7 @@ export default function KitPage() {
               </h1>
               <p className="text-xs md:text-sm text-slate-400">
                 {design.widthInches}&quot; x {design.heightInches}&quot; @ {design.meshCount} mesh
-                &middot; Size {threadSize} thread
+                &middot; {threadNameForMesh(design.meshCount)}
                 &middot; {design.stitchType} + {design.bufferPercent}% buffer
               </p>
             </div>
