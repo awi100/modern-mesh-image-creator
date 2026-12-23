@@ -2,6 +2,7 @@ import {
   getNextPendingItem,
   markItemProcessing,
   markItemFailed,
+  markItemConflict,
   removeFromSyncQueue,
   getPendingCount,
   SyncQueueItem,
@@ -109,12 +110,18 @@ async function processSyncItem(item: SyncQueueItem): Promise<boolean> {
 
         if (checkResponse.ok) {
           const serverDesign = await checkResponse.json();
+          // The version these edits were made on: the item's own, which the
+          // editor sets from the version it last saw. The record's moves only
+          // when an auto-save in that tab lands, so it was often stale.
+          const expected = (item.payload as { expectedVersion?: unknown }).expectedVersion;
+          const base = typeof expected === "number" ? expected : design.serverVersion;
           if (
-            design.serverVersion !== null &&
-            serverDesign.version > design.serverVersion
+            base !== null &&
+            serverDesign.version > base
           ) {
             // Server has newer version - conflict!
             await markDesignConflict(design.id);
+            await markItemConflict(item.id);
             notifyListeners({ type: "conflict", designId: design.id });
             return false; // Don't retry, needs user resolution
           }
@@ -142,6 +149,7 @@ async function processSyncItem(item: SyncQueueItem): Promise<boolean> {
             });
             // Mark conflict so user can decide to restore
             await markDesignConflict(design.id);
+            await markItemConflict(item.id);
             return false;
           }
           if (response.status === 401) {
@@ -150,6 +158,7 @@ async function processSyncItem(item: SyncQueueItem): Promise<boolean> {
           if (response.status === 409) {
             // Conflict response from server
             await markDesignConflict(design.id);
+            await markItemConflict(item.id);
             notifyListeners({ type: "conflict", designId: design.id });
             return false;
           }

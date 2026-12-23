@@ -73,6 +73,14 @@ export async function updateOfflineDesign(
   const existing = await getOfflineDesign(id);
   if (!existing) return null;
 
+  if (existing.syncStatus === "conflict") {
+    // Its offline edits are waiting for the conflict dialog, which lists
+    // conflicts by this status. The editor's next save used to set it back
+    // to "pending" (then "synced"), and the dialog never appeared. The
+    // editor's own saves are queued whole, so nothing it does is lost.
+    return existing;
+  }
+
   const updated: OfflineDesign = {
     ...existing,
     ...updates,
@@ -199,6 +207,13 @@ export async function importDesignFromServer(
   // Check if we already have this design locally
   const existing = await db.getAllFromIndex("designs", "by-serverId", serverDesign.id);
   const localDesign = existing[0];
+
+  if (localDesign?.syncStatus === "conflict") {
+    // Its offline edits are waiting for the conflict dialog. A save from the
+    // editor used to reset this to "synced" with the editor's picture, and
+    // the dialog, which lists conflicts by this status, never showed it.
+    return localDesign;
+  }
 
   if (localDesign) {
     // Update existing local copy

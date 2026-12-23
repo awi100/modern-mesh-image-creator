@@ -8,6 +8,7 @@ import { useAutoSave, readSaveState, changedSince } from "@/hooks/useAutoSave";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import pako from "pako";
 import { triggerSessionExpired } from "@/components/SessionExpiredModal";
+import { noteServerVersion } from "@/lib/offline/queued-edits";
 import Tooltip from "@/components/Tooltip";
 import { OfflineStatusIndicator } from "@/components/OfflineStatusIndicator";
 import { useToast } from "@/components/Toast";
@@ -178,6 +179,8 @@ export default function Header({
       }
 
       const data = await response.json();
+      // An offline save made after this one is sent back with this version.
+      noteServerVersion(data.id, data.version);
 
       if (!designId) {
         setDesignInfo({ designId: data.id });

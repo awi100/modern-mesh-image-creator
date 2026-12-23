@@ -43,7 +43,10 @@ export interface SyncQueueItem {
   payload: object; // Data to send to server
   retryCount: number;
   lastError: string | null;
-  status: "pending" | "processing" | "failed";
+  // "conflict": the server refused it (or the design is gone there). It
+  // waits for the conflict dialog, which removes it. It used to stay
+  // "processing" for good and count as pending forever.
+  status: "pending" | "processing" | "failed" | "conflict";
 }
 
 // Metadata store for app-level offline data

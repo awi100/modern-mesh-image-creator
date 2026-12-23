@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { X, Download, Upload, Copy } from "lucide-react";
 import { OfflineDesign, getDesignsBySyncStatus, markDesignSynced, purgeOfflineDesign } from "@/lib/offline";
 import pako from "pako";
 import { bytesToBase64 } from "@/lib/layer-persistence";
+import { getSyncItemsForDesign, removeQueuedUpdates } from "@/lib/offline/syncQueue";
+import { newestQueuedBody, noteServerVersion } from "@/lib/offline/queued-edits";
 
 interface ConflictResolutionDialogProps {
   isOpen: boolean;
@@ -32,6 +35,16 @@ export function ConflictResolutionDialog({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [resolving, setResolving] = useState(false);
+  const router = useRouter();
+
+  // The editor may be open on this design underneath, still showing the copy
+  // it loaded. After a choice that sets what the server holds, load that, or
+  // its next stroke saves the old copy over the choice just made.
+  const reloadEditorOn = (serverId: string | null | undefined) => {
+    if (serverId && window.location.pathname === `/design/${serverId}`) {
+      router.refresh();
+    }
+  };
 
   // Load conflicts when dialog opens
   useEffect(() => {
@@ -89,11 +102,16 @@ export function ConflictResolutionDialog({
       const decompressed = pako.inflate(localDesign.pixelData, { to: "string" });
       const base64 = bytesToBase64(localDesign.pixelData);
 
+      // The save that was refused, whole. Rebuilt from this record instead
+      // it had no layers, grid size, stitch type or buffer, and the server
+      // recomputed the kit at the default 20% buffer.
+      const queued = newestQueuedBody(await getSyncItemsForDesign(localDesign.id));
+
       // Send local version to server (overwrite)
       const response = await fetch(`/api/designs/${localDesign.serverId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: JSON.stringify(queued ?? {
           name: localDesign.name,
           folderId: localDesign.folderId,
           isDraft: localDesign.isDraft,
@@ -114,6 +132,11 @@ export function ConflictResolutionDialog({
 
       // Mark as synced
       await markDesignSynced(localDesign.id, localDesign.serverId!, result.version || 1);
+      // Resolved: the refused save is on the server now. Left in the queue
+      // it sat as pending for good.
+      await removeQueuedUpdates(localDesign.id);
+      noteServerVersion(localDesign.serverId!, result.version);
+      reloadEditorOn(localDesign.serverId);
 
       moveToNext();
     } catch (error) {
@@ -149,8 +172,12 @@ export function ConflictResolutionDialog({
 
         // Update local with server data and mark synced
         await markDesignSynced(localDesign.id, serverDesign.id, serverDesign.version);
+        // Resolved: the offline edits are given up.
+        await removeQueuedUpdates(localDesign.id);
+        reloadEditorOn(localDesign.serverId);
       } else {
         // Server design was deleted, remove local copy
+        await removeQueuedUpdates(localDesign.id);
         await purgeOfflineDesign(localDesign.id);
       }
 
@@ -173,11 +200,14 @@ export function ConflictResolutionDialog({
       // Compress pixel data for server
       const base64 = bytesToBase64(localDesign.pixelData);
 
+      // The refused save, whole, as a new design (see Keep Local).
+      const queued = newestQueuedBody(await getSyncItemsForDesign(localDesign.id));
+
       // Create a new design from local version
       const response = await fetch("/api/designs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: JSON.stringify(queued ? { ...queued, name: `${localDesign.name} (Copy)` } : {
           name: `${localDesign.name} (Copy)`,
           folderId: localDesign.folderId,
           isDraft: localDesign.isDraft,
@@ -201,6 +231,8 @@ export function ConflictResolutionDialog({
         localDesign.serverId!,
         currentConflict.serverDesign?.version || 1
       );
+      // Resolved: the offline edits are in the copy.
+      await removeQueuedUpdates(localDesign.id);
 
       moveToNext();
     } catch (error) {

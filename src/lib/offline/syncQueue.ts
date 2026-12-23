@@ -10,13 +10,22 @@ export const MAX_RETRIES = 5;
 export async function addToSyncQueue(
   operation: SyncOperation,
   designId: string,
-  payload: object
+  payload: object,
+  /**
+   * Only merge into a waiting item with one of these ids. The editor passes
+   * the items whose content it holds: merging its save into an item queued
+   * in an earlier visit replaced that item's pixels with the editor's, and
+   * the edits made in that visit were gone.
+   */
+  mergeable?: ReadonlySet<string>
 ): Promise<SyncQueueItem> {
   const db = await getDB();
 
   // Check for existing pending operation for this design
   const existingItems = await db.getAllFromIndex("syncQueue", "by-designId", designId);
-  const pendingItem = existingItems.find((item) => item.status === "pending");
+  const pendingItem = existingItems.find(
+    (item) => item.status === "pending" && (!mergeable || mergeable.has(item.id))
+  );
 
   if (pendingItem) {
     // Merge with existing pending operation
@@ -110,6 +119,31 @@ export async function markItemProcessing(itemId: string): Promise<SyncQueueItem 
   return updated;
 }
 
+/** The server refused this item; it waits for the conflict dialog. */
+export async function markItemConflict(itemId: string): Promise<SyncQueueItem | null> {
+  const db = await getDB();
+  const item = await db.get("syncQueue", itemId);
+  if (!item) return null;
+
+  const updated: SyncQueueItem = { ...item, status: "conflict" };
+  await db.put("syncQueue", updated);
+  return updated;
+}
+
+/** Remove every queued update for a design: its conflict has been resolved. */
+export async function removeQueuedUpdates(designId: string): Promise<number> {
+  const db = await getDB();
+  const items = await db.getAllFromIndex("syncQueue", "by-designId", designId);
+  let removed = 0;
+  for (const item of items) {
+    if (item.operation === "update" && item.status !== "processing") {
+      await db.delete("syncQueue", item.id);
+      removed++;
+    }
+  }
+  return removed;
+}
+
 // Mark an item as completed (remove from queue)
 export async function removeFromSyncQueue(itemId: string): Promise<boolean> {
   const db = await getDB();
@@ -167,6 +201,7 @@ export async function getQueueStats(): Promise<{
   pending: number;
   processing: number;
   failed: number;
+  conflict: number;
   total: number;
 }> {
   const db = await getDB();
@@ -176,6 +211,7 @@ export async function getQueueStats(): Promise<{
     pending: 0,
     processing: 0,
     failed: 0,
+    conflict: 0,
     total: all.length,
   };
 
@@ -183,6 +219,7 @@ export async function getQueueStats(): Promise<{
     if (item.status === "pending") stats.pending++;
     else if (item.status === "processing") stats.processing++;
     else if (item.status === "failed") stats.failed++;
+    else if (item.status === "conflict") stats.conflict++;
   }
 
   return stats;
@@ -210,13 +247,22 @@ export async function clearSyncHistoryForDesign(designId: string): Promise<numbe
  * snapshots do and more; replaying one afterwards would put an older
  * picture back over it. An item being processed right now is left alone:
  * its replay is version-checked and is refused if this save landed first.
+ *
+ * `only`: the items whose content the save carries (the editor queued or
+ * opened them). An item queued in an earlier visit and never opened is NOT
+ * in the save, and deleting it lost those edits; it is left to replay, and
+ * becomes a conflict if this save has moved the server on.
  */
-export async function discardQueuedUpdates(designId: string): Promise<number> {
+export async function discardQueuedUpdates(
+  designId: string,
+  only?: ReadonlySet<string>
+): Promise<number> {
   const db = await getDB();
   const items = await db.getAllFromIndex("syncQueue", "by-designId", designId);
 
   let discarded = 0;
   for (const item of items) {
+    if (only && !only.has(item.id)) continue;
     if (item.operation === "update" && (item.status === "pending" || item.status === "failed")) {
       await db.delete("syncQueue", item.id);
       discarded++;

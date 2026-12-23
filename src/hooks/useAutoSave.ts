@@ -17,6 +17,12 @@ import {
   isOnline,
   processQueue,
 } from "@/lib/offline";
+import {
+  knownServerVersion,
+  noteServerVersion,
+  claimQueueItem,
+  ownedQueueItems,
+} from "@/lib/offline/queued-edits";
 
 const AUTO_SAVE_DELAY = 3000; // 3 seconds after last change
 const MAX_RETRIES = 5;
@@ -248,6 +254,7 @@ export function useAutoSave() {
   // Queue for server sync
   const queueForSync = useCallback(async (
     offlineId: string,
+    designId: string,
     body: Record<string, unknown>
   ) => {
     if (!isIndexedDBAvailable()) return;
@@ -260,12 +267,18 @@ export function useAutoSave() {
       // The server version these offline edits were made on top of. The
       // replay sends it back, and the server refuses (409, conflict dialog)
       // if the design has been saved since, instead of overwriting newer
-      // work with this older snapshot.
-      const payload = operation === "update" && offlineDesign.serverVersion != null
-        ? { ...body, expectedVersion: offlineDesign.serverVersion }
+      // work with this older snapshot. The version the editor last saw, not
+      // the record's: that moves only when an auto-save in this tab lands,
+      // so after opening the design or pressing Save it was stale, and the
+      // replay was refused as a conflict it was not.
+      const base = knownServerVersion(designId) ?? offlineDesign.serverVersion;
+      const payload = operation === "update" && base != null
+        ? { ...body, expectedVersion: base }
         : body;
 
-      await addToSyncQueue(operation, offlineId, payload);
+      // Merge only into an item whose content the editor holds.
+      const item = await addToSyncQueue(operation, offlineId, payload, ownedQueueItems());
+      claimQueueItem(item.id);
       console.log("[Auto-save] Queued for sync:", { operation, offlineId });
 
       // If online, trigger sync immediately
@@ -342,7 +355,7 @@ export function useAutoSave() {
       if (!isOnline()) {
         // Offline - queue for later sync
         if (offlineId) {
-          await queueForSync(offlineId, body);
+          await queueForSync(offlineId, st.designId, body);
           console.log("[Auto-save] Saved offline, will sync when online");
           settle(st);
         } else {
@@ -394,6 +407,7 @@ export function useAutoSave() {
 
       // Verify the response
       const savedDesign = await response.json();
+      noteServerVersion(st.designId, savedDesign.version);
       console.log("[Auto-save] Server response:", {
         id: savedDesign.id,
         name: savedDesign.name,
@@ -418,10 +432,11 @@ export function useAutoSave() {
             folderId: savedDesign.folderId,
             version: savedDesign.version || 1,
           });
-          // This save carries the live design, so any edits queued while
-          // offline are now on the server inside it. Replaying them later
-          // would write an older snapshot over this one.
-          await discardQueuedUpdates(offlineId);
+          // This save carries the live design, so the edits this editor
+          // queued while offline, or opened from the queue, are now on the
+          // server inside it. Replaying them later would write an older
+          // snapshot over this one. Others are not in it, and stay.
+          await discardQueuedUpdates(offlineId, ownedQueueItems());
         } catch (dbError) {
           console.warn("[Auto-save] Failed to update IndexedDB after server save:", dbError);
         }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useEditorStore } from "@/lib/store";
 import { takeHistoryRestore } from "@/lib/history-restore";
@@ -44,6 +44,8 @@ import {
   type DesignLayerSource,
 } from "@/lib/placed-design";
 import { restoreSavedLayers } from "@/lib/restore-layers";
+import { restoreQueuedEdit } from "@/lib/restore-queued-edit";
+import { noteServerVersion } from "@/lib/offline/queued-edits";
 import { RoundGuideStatus, useRoundGuide } from "./RoundGuide";
 import type { SavedLayers } from "@/lib/layer-persistence";
 
@@ -65,6 +67,8 @@ interface EditorProps {
     referenceImageOpacity?: number;
     /** The layers as last saved, already checked against `grid`. */
     savedLayers?: SavedLayers | null;
+    /** The design's version on the server, as loaded. */
+    version?: number;
   };
 }
 
@@ -100,6 +104,9 @@ export default function Editor({ designId, initialData }: EditorProps) {
   // Session expiration monitoring
   const { isSessionExpired, handleSessionRestored, setIsSessionExpired } = useSessionMonitor();
   const { showToast } = useToast();
+  // For the load effect, which must not re-run when this changes.
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
   const roundGuide = useRoundGuide();
   const [pendingText, setPendingText] = useState<{
     pixels: (string | null)[][];
@@ -223,6 +230,24 @@ export default function Editor({ designId, initialData }: EditorProps) {
       // re-saved 3 seconds after being opened: version bumped, print version
       // re-synced, with nobody having touched it.
       useEditorStore.getState().markClean();
+
+      // Edits made offline in an earlier visit, still waiting to be sent, are
+      // not in the copy just loaded. Opened as it was, its first save deleted
+      // them or wrote over them. Open them instead (queued-edits.ts).
+      if (designId && typeof initialData.version === "number") {
+        noteServerVersion(designId, initialData.version);
+        let current = true;
+        restoreQueuedEdit(designId, initialData.version, () => current)
+          .then((restored) => {
+            if (restored) {
+              showToastRef.current("Opened the changes made offline. They save now.", "success");
+            }
+          })
+          .catch((error) => console.error("[Editor] Could not check for offline edits:", error));
+        return () => {
+          current = false;
+        };
+      }
     } else {
       // A new design's first save gives the page its /design/<id> address
       // with history.replaceState (Header). Back or Forward to that entry

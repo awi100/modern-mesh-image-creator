@@ -72,6 +72,7 @@ export default async function DesignPage({ params }: Props) {
     referenceImageUrl: design.referenceImageUrl,
     referenceImageOpacity: design.referenceImageOpacity,
     savedLayers,
+    version: design.version,
   };
 
   return <Editor designId={id} initialData={initialData} />;
