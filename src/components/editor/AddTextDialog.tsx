@@ -11,6 +11,7 @@ import {
   RenderedText,
   BorderOptions,
 } from "@/lib/text-renderer";
+import { Modal } from "@/components/Modal";
 
 // Helper to get contrasting text color
 function getContrastColor(hex: string): string {
@@ -46,7 +47,7 @@ function TextColorPicker({
   }, [search]);
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[60] p-4">
+    <Modal onClose={onClose} className="fixed inset-0 bg-black/70 flex items-center justify-center z-[60] p-4">
       <div className="bg-white dark:bg-slate-800 rounded-xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col">
         <div className="p-4 border-b border-slate-200 dark:border-slate-700">
           <div className="flex items-center justify-between mb-3">
@@ -62,7 +63,7 @@ function TextColorPicker({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by DMC number or color name..."
+            aria-label="Search by DMC number or color name" placeholder="Search by DMC number or color name..."
             className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-800"
             autoFocus
           />
@@ -101,7 +102,7 @@ function TextColorPicker({
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -287,7 +288,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
   }, [rendered, onAddText, text, fontFamily, heightInStitches, bold, italic, letterSpacing, borderEnabled, borderWidth, borderPadding, dmcNumber]);
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <Modal onClose={onClose}>
       <div className="bg-white dark:bg-slate-800 rounded-xl p-6 w-full max-w-lg shadow-xl max-h-[90vh] overflow-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Add Text</h2>
@@ -302,7 +303,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
         {/* Text input */}
         <div className="mb-4">
           <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">Text</label>
-          <input
+          <input aria-label="Text"
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -316,7 +317,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div>
             <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">Font</label>
-            <select
+            <select aria-label="Font"
               value={selectedFont}
               onChange={(e) => setSelectedFont(e.target.value)}
               className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-800"
@@ -330,7 +331,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
           </div>
           <div>
             <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">Height (stitches)</label>
-            <input
+            <input aria-label="Height (stitches)"
               type="number"
               min="6"
               max="100"
@@ -382,7 +383,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
         <div className="mb-4 p-3 bg-slate-100 dark:bg-slate-700/50 rounded-lg">
           <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">Letter Spacing</label>
           <div className="flex items-center gap-3">
-            <input
+            <input aria-label="Letter spacing"
               type="range"
               min="-5"
               max="20"
@@ -417,7 +418,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Border width</label>
-                <input
+                <input aria-label="Border width"
                   type="number"
                   min="1"
                   max="5"
@@ -428,7 +429,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
               </div>
               <div>
                 <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Padding</label>
-                <input
+                <input aria-label="Padding"
                   type="number"
                   min="0"
                   max="10"
@@ -491,6 +492,6 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
           onClose={() => setShowColorPicker(false)}
         />
       )}
-    </div>
+    </Modal>
   );
 }

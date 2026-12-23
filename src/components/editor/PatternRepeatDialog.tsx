@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import { useEditorStore } from "@/lib/store";
+import { Modal } from "@/components/Modal";
 
 interface PatternRepeatDialogProps {
   onClose: () => void;
@@ -101,7 +102,7 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
 
   if (!selection || !selectedPattern) {
     return (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <Modal onClose={onClose}>
         <div className="bg-white dark:bg-slate-800 rounded-xl w-full max-w-md p-6 shadow-xl">
           <div className="text-center">
             <svg className="w-16 h-16 mx-auto mb-4 text-slate-500 dark:text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -119,12 +120,12 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
             </button>
           </div>
         </div>
-      </div>
+      </Modal>
     );
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <Modal onClose={onClose}>
       <div className="bg-white dark:bg-slate-800 rounded-xl w-full max-w-md shadow-xl">
         {/* Header */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
@@ -137,6 +138,7 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
           <button
             onClick={onClose}
             className="p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700"
+          aria-label="Close"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -180,7 +182,7 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Horizontal Repeats
                 </label>
-                <input
+                <input aria-label="Horizontal Repeats"
                   type="number"
                   min={1}
                   max={20}
@@ -195,7 +197,7 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Vertical Repeats
                 </label>
-                <input
+                <input aria-label="Vertical Repeats"
                   type="number"
                   min={1}
                   max={20}
@@ -214,7 +216,7 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Horizontal Gap
                 </label>
-                <input
+                <input aria-label="Horizontal Gap"
                   type="number"
                   min={0}
                   max={50}
@@ -229,7 +231,7 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Vertical Gap
                 </label>
-                <input
+                <input aria-label="Vertical Gap"
                   type="number"
                   min={0}
                   max={50}
@@ -263,6 +265,6 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

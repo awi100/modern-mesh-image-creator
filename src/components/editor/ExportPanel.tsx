@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import { exportArtworkPdf, exportImagePdf, exportPrintOrderPdf, exportStitchGuideImage, generatePreviewImage, generateFullResImage, generateOneToOneImage } from "@/lib/pdf-export";
 import { useToast } from "@/components/Toast";
+import { Modal } from "@/components/Modal";
 
 interface ExportPanelProps {
   onClose: () => void;
@@ -153,7 +154,7 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+    <Modal onClose={exporting ? undefined : onClose} className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
       <div className="bg-white dark:bg-slate-800 rounded-xl p-6 w-full max-w-md shadow-xl">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Export Design</h2>
@@ -304,6 +305,6 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
           {exporting ? "Exporting..." : "Close"}
         </button>
       </div>
-    </div>
+    </Modal>
   );
 }

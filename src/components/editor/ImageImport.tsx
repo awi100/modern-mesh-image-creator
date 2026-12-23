@@ -9,6 +9,7 @@ import { useToast } from "@/components/Toast";
 import { fitImageSize, type ImageLayerSource } from "@/lib/image-layer";
 import { designLayerSource, type DesignLayerSource } from "@/lib/placed-design";
 import DesignPicker, { type DesignSummary } from "./DesignPicker";
+import { Modal } from "@/components/Modal";
 
 export type ImportSource = "photo" | "design";
 
@@ -396,7 +397,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
   const startSize = imageData ? fitImageSize(imageData.width, imageData.height, gridWidth, gridHeight) : null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <Modal onClose={onClose}>
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex-shrink-0">
@@ -406,6 +407,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
           <button
             onClick={onClose}
             className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+          aria-label="Close"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -523,7 +525,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
               <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">
                 Maximum Colors: {maxColors}
               </label>
-              <input
+              <input aria-label="Maximum Colors"
                 type="range"
                 min="2"
                 max="64"
@@ -659,6 +661,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                               onClick={() => handleClearMapping(detected.dmcNumber)}
                               className="p-1 text-slate-500 dark:text-slate-400 hover:text-red-400"
                               title="Clear mapping"
+                            aria-label="Close"
                             >
                               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -688,7 +691,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                             type="text"
                             value={colorSearchQuery}
                             onChange={(e) => setColorSearchQuery(e.target.value)}
-                            placeholder="Search by name or DMC #..."
+                            aria-label="Search by name or DMC #" placeholder="Search by name or DMC #..."
                             className="w-full px-2 py-1.5 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-1 focus:ring-rose-800 mb-2"
                             autoFocus
                           />
@@ -788,6 +791,6 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
           </>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

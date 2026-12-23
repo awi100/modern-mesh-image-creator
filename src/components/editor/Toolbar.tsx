@@ -5,6 +5,7 @@ import { Brush, Circle, CircleHelp, Crosshair, Eraser, FlipHorizontal2, FlipVert
 import Link from "next/link";
 import { useEditorStore, Tool } from "@/lib/store";
 import Tooltip from "@/components/Tooltip";
+import { Modal } from "@/components/Modal";
 
 interface ToolbarProps {
   onEnterPasteMode?: () => void;
@@ -65,7 +66,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
     <>
     {/* Help Modal */}
     {showHelp && (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <Modal onClose={() => setShowHelp(false)}>
         <div className="bg-white dark:bg-slate-800 rounded-xl p-4 w-full max-w-md shadow-xl max-h-[80vh] overflow-auto">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Tool Guide</h2>
@@ -102,7 +103,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
             </div>
           </div>
         </div>
-      </div>
+      </Modal>
     )}
     <div className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-2 overflow-x-auto">
       <div className="flex items-center gap-2 md:gap-4 min-w-max">

@@ -1506,7 +1506,7 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/lib/leave-save.ts` | Reopening a design waits for the save sent on leaving it, instead of opening the copy from before it |
 | `src/lib/image-layer.ts`, `placed-design.ts`, `layer-import.ts` | Import a photo or a saved design as a layer |
 | `src/lib/round-canvas.ts`, `editor-tools.ts` | Round ornament guide; tool helpers |
-| `src/components/Tooltip.tsx`, `Toast.tsx` | Tooltips (with accessible names), toasts |
+| `src/components/Tooltip.tsx`, `Toast.tsx`, `Modal.tsx` | Tooltips (with accessible names), toasts |
 | `src/components/editor/DesignPreview.tsx` | Preview modal with canvas/completed tabs |
 | `src/components/editor/PixelCanvas.tsx` | Canvas drawing with touch gesture detection |
 | `src/components/editor/Toolbar.tsx`, `LayersPanel.tsx`, `MetricsPanel.tsx`, `MobileBottomBar.tsx` | Editor chrome |
@@ -1589,6 +1589,9 @@ These features exist in the public app but NOT in this internal app:
   states are ink (`bg-slate-900 text-white dark:bg-white dark:text-slate-900`),
   links are ink with an underline, and red/amber/green mean status only.
 - **Depth is a 1px border.** The `shadow-*` utilities draw a hairline ring.
+- **Every dialog is a `<Modal onClose>`** (`src/components/Modal.tsx`), never a
+  bare `fixed inset-0` div. It handles Escape, focus and the screen reader name,
+  and stops the editor's shortcuts from editing the canvas behind the dialog.
 - Icons come from `lucide-react`, never emoji. Numbers, sizes and other
   metadata are `font-mono`.
 - Most pages here were built dark-only. Their root carries a `dark` class so

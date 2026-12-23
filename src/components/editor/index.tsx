@@ -50,6 +50,7 @@ import { restoreQueuedEdit } from "@/lib/restore-queued-edit";
 import { noteServerVersion } from "@/lib/offline/queued-edits";
 import { RoundGuideStatus, useRoundGuide } from "./RoundGuide";
 import type { SavedLayers } from "@/lib/layer-persistence";
+import { Modal } from "@/components/Modal";
 
 interface EditorProps {
   designId?: string;
@@ -1009,7 +1010,9 @@ export default function Editor({ designId, initialData }: EditorProps) {
         <ReplaceColorDialog onClose={() => setShowReplaceColor(false)} />
       )}
       {showDesignPreview && (
-        <DesignPreview onClose={() => setShowDesignPreview(false)} />
+        <Modal className="relative z-50" onClose={() => setShowDesignPreview(false)}>
+          <DesignPreview onClose={() => setShowDesignPreview(false)} />
+        </Modal>
       )}
       {/* Session expired modal - highest z-index to ensure visibility */}
       <SessionExpiredModal

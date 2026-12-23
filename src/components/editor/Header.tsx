@@ -298,6 +298,7 @@ export default function Header({
                 onChange={(e) => setTempName(e.target.value)}
                 onBlur={handleNameSubmit}
                 onKeyDown={(e) => e.key === "Enter" && handleNameSubmit()}
+                aria-label="Design name"
                 className="w-full px-2 py-1 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-800"
                 autoFocus
               />
@@ -309,7 +310,7 @@ export default function Header({
                 }}
                 className="text-slate-900 dark:text-white text-sm md:text-base font-medium hover:underline underline-offset-4 flex items-center gap-1 truncate max-w-full"
               >
-                <span className="truncate">{designName}</span>
+                <h1 className="truncate">{designName}</h1>
                 {isDirty && <span className="text-rose-700 dark:text-rose-400 flex-shrink-0">•</span>}
               </button>
             )}
