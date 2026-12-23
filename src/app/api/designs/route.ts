@@ -251,6 +251,7 @@ export async function POST(request: NextRequest) {
       folderId,
       tagIds,
       layerData,
+      isDraft,
     } = body;
 
     // Validate required fields up front so a bad request returns 400 rather
@@ -304,12 +305,17 @@ export async function POST(request: NextRequest) {
         gridHeight,
         pixelData: pixelDataBuffer,
         stitchType: stitchType || "continental",
-        bufferPercent: bufferPercent || 20,
+        // `??`, not `||`: the buffer slider goes to 0%, and a first save at 0%
+        // was stored as 20% while its skein count above was worked out at 0%.
+        bufferPercent: bufferPercent ?? 20,
         kitColorCount,
         kitSkeinCount,
         totalStitches,
         referenceImageUrl,
-        referenceImageOpacity: referenceImageOpacity || 0.5,
+        referenceImageOpacity: referenceImageOpacity ?? 0.5,
+        // The editor sends Draft/Complete with the first save; it was dropped,
+        // so a design marked Complete before it was saved reopened as Draft.
+        isDraft: typeof isDraft === "boolean" ? isDraft : undefined,
         folderId,
         tags: tagIds
           ? {
@@ -343,7 +349,7 @@ export async function POST(request: NextRequest) {
           gridHeight,
           pixelData: pixelDataBuffer,
           stitchType: stitchType || "continental",
-          bufferPercent: bufferPercent || 20,
+          bufferPercent: bufferPercent ?? 20,
           kitColorCount,
           kitSkeinCount,
           totalStitches,
