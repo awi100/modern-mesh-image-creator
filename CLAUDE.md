@@ -1502,6 +1502,7 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/lib/stitch-preview.ts` | Canvas & completed stitch preview rendering — **imports `./stitch-shading`** |
 | `src/lib/stitch-shading.ts` | The finished-preview lighting and colour maths |
 | `src/lib/layer-persistence.ts`, `restore-layers.ts`, `design-layers.ts` | Keeping layers between sessions |
+| `src/lib/history-restore.ts` | Back/Forward reloads a design from the server instead of the router's cached copy, whose first stroke saved over newer work |
 | `src/lib/image-layer.ts`, `placed-design.ts`, `layer-import.ts` | Import a photo or a saved design as a layer |
 | `src/lib/round-canvas.ts`, `editor-tools.ts` | Round ornament guide; tool helpers |
 | `src/components/Tooltip.tsx`, `Toast.tsx` | Tooltips (with accessible names), toasts |
