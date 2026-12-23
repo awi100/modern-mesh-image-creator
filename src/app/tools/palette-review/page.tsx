@@ -191,7 +191,7 @@ export default function PaletteReviewPage() {
             <button
               onClick={() => setMode("ladder")}
               className={`px-3 py-1 rounded-md text-sm font-medium ${
-                mode === "ladder" ? "bg-rose-900 text-white" : "text-slate-300 hover:text-white"
+                mode === "ladder" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-300 hover:text-white"
               }`}
             >
               Family ladder
@@ -199,7 +199,7 @@ export default function PaletteReviewPage() {
             <button
               onClick={() => setMode("ab")}
               className={`px-3 py-1 rounded-md text-sm font-medium ${
-                mode === "ab" ? "bg-rose-900 text-white" : "text-slate-300 hover:text-white"
+                mode === "ab" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-300 hover:text-white"
               }`}
             >
               A/B vs skein
@@ -292,7 +292,7 @@ function LadderMode({ inStock }: { inStock: Set<string> }) {
             {brokenCount === 1 ? "family" : "families"}
           </h2>
           <p className="text-sm text-slate-400 mb-3">
-            The lighter-named colour is the darker value on screen. Pick one to see it in its ladder.
+            The lighter-named color is the darker value on screen. Pick one to see it in its ladder.
           </p>
           <div className="space-y-1">
             {violations.map((v) => (
@@ -505,7 +505,7 @@ function AbMode({
   return (
     <>
       <p className="text-sm text-slate-400 mb-4">
-        One colour at a time, two values butted edge to edge with no gap — a seam makes a mismatch jump
+        One color at a time, two values butted edge to edge with no gap — a seam makes a mismatch jump
         out, where a gap lets simultaneous contrast hide it. Which side is which is drawn at random and
         hidden until you have answered — and so is every swatch on this page, because one 16px chip of
         the candidate sitting above the stage answers it for you.
@@ -513,7 +513,7 @@ function AbMode({
 
       <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="dmc" className="text-sm text-slate-400">Colour</label>
+          <label htmlFor="dmc" className="text-sm text-slate-400">Color</label>
           <select
             id="dmc"
             value={color.dmcNumber}

@@ -31,7 +31,7 @@ function selectedClass(v: MeshFilter): string {
   if (v === "13") return "bg-purple-700 text-white";
   if (v === "18") return "bg-amber-700 text-white";
   if (v === "14") return "bg-slate-600 text-white";
-  return "bg-rose-900 text-white";
+  return "bg-slate-900 text-white dark:bg-white dark:text-slate-900";
 }
 
 export default function MeshFilterChips({ value, onChange }: MeshFilterChipsProps) {
@@ -46,7 +46,7 @@ export default function MeshFilterChips({ value, onChange }: MeshFilterChipsProp
             key={opt.value}
             onClick={() => onChange(opt.value)}
             aria-pressed={selected}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+            className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
               selected
                 ? selectedClass(opt.value)
                 : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"

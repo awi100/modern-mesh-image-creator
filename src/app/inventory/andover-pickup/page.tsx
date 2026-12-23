@@ -278,7 +278,7 @@ export default function AndoverPickupPage() {
           </span>
         </div>
         {rows.some((r) => qtyFor(r) > 0) && (
-          <button onClick={() => pickupAll(rows, label)} disabled={moving !== null} className={`text-xs font-medium px-3 py-1.5 rounded-lg ${accentBtn} disabled:opacity-50`}>
+          <button onClick={() => pickupAll(rows, label)} disabled={moving !== null} className={`min-h-10 md:min-h-0 text-xs font-medium px-3 py-1.5 rounded-lg ${accentBtn} disabled:opacity-50`}>
             Mark all picked up
           </button>
         )}
@@ -344,7 +344,7 @@ export default function AndoverPickupPage() {
                   />
                   <p className="text-[10px] text-slate-500">grab</p>
                 </div>
-                <button onClick={() => pickup(r, qty)} disabled={isMoving || qty <= 0} className="px-3 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 flex-shrink-0">
+                <button onClick={() => pickup(r, qty)} disabled={isMoving || qty <= 0} className="min-h-10 md:min-h-0 px-3 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 flex-shrink-0">
                   {isMoving ? "…" : "Picked up"}
                 </button>
               </div>
@@ -366,7 +366,7 @@ export default function AndoverPickupPage() {
         onClick={() => setOnly(active ? null : section)}
         aria-pressed={active}
         title={active ? `Showing ${title.toLowerCase()} only — click again to show all three` : `Show only ${title.toLowerCase()}`}
-        className={`text-left rounded-xl border p-4 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600 ${
+        className={`min-h-10 md:min-h-0 text-left rounded-xl border p-4 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600 ${
           active ? activeClass : "bg-slate-800 border-slate-700 hover:border-slate-500"
         }`}
       >
@@ -496,7 +496,7 @@ function TargetEditor({
     <button
       onClick={() => { setDraft(value === null ? "" : String(value)); setEditing(true); }}
       title={value === null ? `Default target. Click to set a target just for this item.` : `Custom target. Clear the box to go back to the default.`}
-      className={`px-1.5 py-0.5 rounded border text-[11px] transition-colors ${
+      className={`min-h-10 md:min-h-0 px-1.5 py-0.5 rounded border text-[11px] transition-colors ${
         value === null
           ? "border-slate-600 text-slate-400 hover:border-slate-400 hover:text-slate-200"
           : "border-emerald-700 bg-emerald-900/30 text-emerald-300 hover:bg-emerald-900/60"

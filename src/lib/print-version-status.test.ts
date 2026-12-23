@@ -99,7 +99,7 @@ describe("printVersionStatus", () => {
     });
     expect(s.kind).toBe("adjusted");
     expect(s.adjustedCount).toBe(1);
-    expect(s.detail).toContain("1 print colour ");
+    expect(s.detail).toContain("1 print color ");
   });
 
   it("pluralises the adjusted count", () => {
@@ -108,7 +108,7 @@ describe("printVersionStatus", () => {
       overrides: { "310": "#2E2E2E", "909": "#004400" },
     });
     expect(s.adjustedCount).toBe(2);
-    expect(s.detail).toContain("2 print colours");
+    expect(s.detail).toContain("2 print colors");
   });
 
   it("reports printed when the colours still match the print run", () => {

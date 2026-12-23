@@ -209,13 +209,13 @@ function StockHistory() {
             <button
               key={s.value}
               onClick={() => setParam({ source: s.value || null })}
-              className={`px-3 py-1 text-xs font-medium rounded transition-colors ${source === s.value ? "bg-emerald-800 text-white" : "text-slate-300 hover:bg-slate-700"}`}
+              className={`min-h-10 md:min-h-0 px-3 py-1 text-xs font-medium rounded transition-colors ${source === s.value ? "bg-emerald-800 text-white" : "text-slate-300 hover:bg-slate-700"}`}
             >
               {s.label}
             </button>
           ))}
         </div>
-        <button onClick={() => load(null)} className="px-3 py-2 text-sm bg-slate-700 hover:bg-slate-600 text-white rounded-lg">
+        <button onClick={() => load(null)} className="min-h-10 md:min-h-0 px-3 py-2 text-sm bg-slate-700 hover:bg-slate-600 text-white rounded-lg">
           Refresh
         </button>
       </div>
@@ -281,7 +281,7 @@ function StockHistory() {
           <button
             onClick={() => load(nextBefore)}
             disabled={loading}
-            className="px-4 py-2 text-sm bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white rounded-lg"
+            className="min-h-10 md:min-h-0 px-4 py-2 text-sm bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white rounded-lg"
           >
             {loading ? "Loading…" : "Load older"}
           </button>

@@ -281,7 +281,7 @@ export default function ValuationPage() {
             <button
               onClick={saveSnapshot}
               disabled={busy || !report || !asOf}
-              className="px-3 py-1.5 text-sm font-medium bg-rose-900 hover:bg-rose-800 disabled:opacity-40 text-white rounded-lg"
+              className="min-h-10 md:min-h-0 px-3 py-1.5 text-sm font-medium bg-rose-900 hover:bg-rose-800 disabled:opacity-40 text-white rounded-lg"
             >
               Save count{asOf ? ` as of ${asOf}` : ""}
             </button>
@@ -329,7 +329,7 @@ export default function ValuationPage() {
                     setKindFilter(kindFilter === c.kind ? "all" : c.kind);
                     setUncoveredOnly(false);
                   }}
-                  className={`text-left rounded-xl border px-4 py-3 transition-colors ${
+                  className={`min-h-10 md:min-h-0 text-left rounded-xl border px-4 py-3 transition-colors ${
                     kindFilter === c.kind
                       ? "border-indigo-500 bg-slate-800"
                       : "border-slate-700 bg-slate-800 hover:border-slate-500"
@@ -366,14 +366,14 @@ export default function ValuationPage() {
                       setUncoveredOnly(true);
                       setKindFilter("all");
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-amber-800 hover:bg-amber-700 text-white text-xs font-medium"
+                    className="min-h-10 md:min-h-0 px-2.5 py-1 rounded-lg bg-amber-800 hover:bg-amber-700 text-white text-xs font-medium"
                   >
                     Show them
                   </button>
                   <button
                     onClick={() => applyOpening({ applyDefaultsTo: "all" }, "Opening costs applied")}
                     disabled={busy}
-                    className="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white text-xs font-medium"
+                    className="min-h-10 md:min-h-0 px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white text-xs font-medium"
                   >
                     Apply default rates to all
                   </button>
@@ -489,7 +489,7 @@ export default function ValuationPage() {
                             <button
                               onClick={() => applyRow(r)}
                               disabled={busy}
-                              className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white text-xs whitespace-nowrap"
+                              className="min-h-10 md:min-h-0 px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white text-xs whitespace-nowrap"
                             >
                               Apply
                             </button>

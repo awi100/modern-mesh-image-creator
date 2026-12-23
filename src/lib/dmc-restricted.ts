@@ -46,7 +46,7 @@ export function isRestricted(dmcNumber: string): boolean {
  */
 export function restrictionReason(dmcNumber: string): string | null {
   if (!isRestricted(dmcNumber)) return null;
-  return "One of DMC's newer colours. It is sold as Pearl Cotton Size 5, but only through DMC's own new-colours bundle — most shops that carry the classic range do not stock it, so restocking is slow.";
+  return "One of DMC's newer colors. It is sold as Pearl Cotton Size 5, but only through DMC's own new-colors bundle — most shops that carry the classic range do not stock it, so restocking is slow.";
 }
 
 /** Which of these colours are gated? In the order given, de-duplicated. */

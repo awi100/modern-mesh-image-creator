@@ -217,9 +217,9 @@ function SortControls({
         <button
           key={o.key}
           onClick={() => onChange(o.key)}
-          className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${
+          className={`min-h-10 md:min-h-0 px-2.5 py-1 text-xs font-medium rounded transition-colors ${
             value === o.key
-              ? "bg-rose-900 text-white"
+              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
               : "text-slate-300 hover:bg-slate-700"
           }`}
         >
@@ -1756,7 +1756,7 @@ export default function InventoryPage() {
               <button
                 onClick={() => openAddForm()}
                 aria-label="Add thread"
-                className="px-3 md:px-4 py-2 bg-rose-900 text-white rounded-lg hover:bg-rose-950 transition-all flex items-center gap-2 text-sm md:text-base"
+                className="min-h-10 md:min-h-0 px-3 md:px-4 py-2 bg-rose-900 text-white rounded-lg hover:bg-rose-950 transition-all flex items-center gap-2 text-sm md:text-base"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -1767,7 +1767,7 @@ export default function InventoryPage() {
             <button
               onClick={handleRefresh}
               disabled={refreshing}
-              className="p-2 text-slate-400 hover:text-white disabled:opacity-50"
+              className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-2 text-slate-400 hover:text-white disabled:opacity-50"
               title="Refresh"
             >
               <svg className={`w-5 h-5 ${refreshing ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1776,7 +1776,7 @@ export default function InventoryPage() {
             </button>
             <Link
               href="/"
-              className="p-2 text-slate-400 hover:text-white"
+              className="inline-flex items-center min-h-10 md:min-h-0 min-w-10 md:min-w-0 justify-center p-2 text-slate-400 hover:text-white"
               title="Home"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1785,7 +1785,7 @@ export default function InventoryPage() {
             </Link>
             <button
               onClick={handleLogout}
-              className="p-2 text-slate-400 hover:text-white"
+              className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-2 text-slate-400 hover:text-white"
               title="Logout"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1809,9 +1809,9 @@ export default function InventoryPage() {
           <div className="flex gap-1 bg-slate-800 p-1 rounded-lg border border-slate-700 w-fit min-w-fit">
             <button
               onClick={() => selectTab("threads")}
-              className={`px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-10 md:min-h-0 px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === "threads"
-                  ? "bg-rose-900 text-white"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "text-slate-400 hover:text-white hover:bg-slate-700"
               }`}
             >
@@ -1820,9 +1820,9 @@ export default function InventoryPage() {
             </button>
             <button
               onClick={() => selectTab("kits")}
-              className={`px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-10 md:min-h-0 px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === "kits"
-                  ? "bg-rose-900 text-white"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "text-slate-400 hover:text-white hover:bg-slate-700"
               }`}
             >
@@ -1831,9 +1831,9 @@ export default function InventoryPage() {
             </button>
             <button
               onClick={() => selectTab("canvases")}
-              className={`px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-10 md:min-h-0 px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === "canvases"
-                  ? "bg-rose-900 text-white"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "text-slate-400 hover:text-white hover:bg-slate-700"
               }`}
             >
@@ -1842,7 +1842,7 @@ export default function InventoryPage() {
             </button>
             <button
               onClick={() => selectTab("market")}
-              className={`px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors flex items-center gap-1 whitespace-nowrap ${
+              className={`min-h-10 md:min-h-0 px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors flex items-center gap-1 whitespace-nowrap ${
                 activeTab === "market"
                   ? "bg-emerald-800 text-white"
                   : "text-emerald-400 hover:text-white hover:bg-slate-700"
@@ -1856,9 +1856,9 @@ export default function InventoryPage() {
             </button>
             <button
               onClick={() => selectTab("supplies")}
-              className={`px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors flex items-center gap-1 whitespace-nowrap ${
+              className={`min-h-10 md:min-h-0 px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors flex items-center gap-1 whitespace-nowrap ${
                 activeTab === "supplies"
-                  ? "bg-rose-900 text-white"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "text-slate-400 hover:text-white hover:bg-slate-700"
               }`}
             >
@@ -1872,9 +1872,9 @@ export default function InventoryPage() {
             </button>
             <button
               onClick={() => selectTab("bobbins")}
-              className={`px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors flex items-center gap-1 whitespace-nowrap ${
+              className={`min-h-10 md:min-h-0 px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors flex items-center gap-1 whitespace-nowrap ${
                 activeTab === "bobbins"
-                  ? "bg-rose-900 text-white"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "text-slate-400 hover:text-white hover:bg-slate-700"
               }`}
             >
@@ -1889,7 +1889,7 @@ export default function InventoryPage() {
             <div className="border-l border-slate-600 h-6 mx-2" />
             <Link
               href="/inventory/tools"
-              className="px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors flex items-center gap-1 whitespace-nowrap text-slate-300 hover:text-white hover:bg-slate-700"
+              className="min-h-10 md:min-h-0 px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors flex items-center gap-1 whitespace-nowrap text-slate-300 hover:text-white hover:bg-slate-700"
               title="Reorder, Stock Alerts, Restock, Market Prep, Sales Log"
             >
               <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1949,7 +1949,7 @@ export default function InventoryPage() {
                     type="button"
                     onClick={() => setSizeFilter(sz)}
                     aria-pressed={sizeFilter === sz}
-                    className={`px-4 py-2.5 rounded-lg text-sm font-medium border transition-colors ${
+                    className={`min-h-10 md:min-h-0 px-4 py-2.5 rounded-lg text-sm font-medium border transition-colors ${
                       sizeFilter === sz
                         ? "bg-rose-900 border-rose-800 text-white"
                         : "bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700"
@@ -1990,7 +1990,7 @@ export default function InventoryPage() {
                 {items.length === 0 && (
                   <button
                     onClick={() => openAddForm()}
-                    className="inline-flex items-center gap-2 px-5 md:px-6 py-2.5 md:py-3 bg-rose-900 text-white rounded-lg hover:bg-rose-950 transition-all text-sm md:text-base"
+                    className="min-h-10 md:min-h-0 inline-flex items-center gap-2 px-5 md:px-6 py-2.5 md:py-3 bg-rose-900 text-white rounded-lg hover:bg-rose-950 transition-all text-sm md:text-base"
                   >
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -2039,7 +2039,7 @@ export default function InventoryPage() {
                                   setAddSearch("");
                                   openAddForm(color);
                                 }}
-                                className="px-3 py-1.5 bg-rose-900 text-white text-xs font-medium rounded-lg hover:bg-rose-950 transition-colors flex-shrink-0"
+                                className="min-h-10 md:min-h-0 px-3 py-1.5 bg-rose-900 text-white text-xs font-medium rounded-lg hover:bg-rose-950 transition-colors flex-shrink-0"
                               >
                                 Add
                               </button>
@@ -2106,14 +2106,14 @@ export default function InventoryPage() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-slate-700 text-left">
-                      <th className="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">Color</th>
-                      <th className="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">DMC #</th>
-                      <th className="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider hidden sm:table-cell">Name</th>
-                      <th className="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">Size</th>
-                      <th className="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">Skeins</th>
-                      <th className="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider hidden md:table-cell">Yards</th>
-                      <th className="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider hidden lg:table-cell">Used In</th>
-                      <th className="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider text-right">Actions</th>
+                      <th className="px-1.5 sm:px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">Color</th>
+                      <th className="px-1.5 sm:px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">DMC #</th>
+                      <th className="px-1.5 sm:px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider hidden sm:table-cell">Name</th>
+                      <th className="px-1.5 sm:px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider hidden sm:table-cell">Size</th>
+                      <th className="px-1.5 sm:px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">Skeins</th>
+                      <th className="px-1.5 sm:px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider hidden md:table-cell">Yards</th>
+                      <th className="px-1.5 sm:px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider hidden lg:table-cell">Used In</th>
+                      <th className="px-1.5 sm:px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-700">
@@ -2124,7 +2124,7 @@ export default function InventoryPage() {
                       return (
                         <React.Fragment key={item.id}>
                           <tr className="hover:bg-slate-750 transition-colors">
-                            <td className="px-4 py-3">
+                            <td className="px-1.5 sm:px-4 py-3">
                               <Link
                                 href={`/inventory/color/${item.dmcNumber}?size=${item.size}`}
                                 className="w-10 h-10 rounded-lg border border-white/20 flex items-center justify-center hover:ring-2 hover:ring-rose-500 transition-all"
@@ -2139,13 +2139,14 @@ export default function InventoryPage() {
                                 </span>
                               </Link>
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-1.5 sm:px-4 py-3">
                               <Link href={`/inventory/color/${item.dmcNumber}?size=${item.size}`} className="text-white font-medium hover:text-rose-400 transition-colors">{item.dmcNumber}</Link>
+                              <span className="block text-[11px] text-slate-400 whitespace-nowrap sm:hidden">Size {item.size}</span>
                             </td>
-                            <td className="px-4 py-3 hidden sm:table-cell">
+                            <td className="px-1.5 sm:px-4 py-3 hidden sm:table-cell">
                               <span className="text-slate-300">{color?.name || "Unknown"}</span>
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-1.5 sm:px-4 py-3 hidden sm:table-cell">
                               <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
                                 item.size === 5
                                   ? "bg-blue-900/50 text-blue-300"
@@ -2154,7 +2155,7 @@ export default function InventoryPage() {
                                 Size {item.size}
                               </span>
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-1.5 sm:px-4 py-3">
                               <div className="flex items-center gap-1">
                                 <CountStepper
                                   value={item.skeins}
@@ -2165,10 +2166,10 @@ export default function InventoryPage() {
                                 />
                               </div>
                             </td>
-                            <td className="px-4 py-3 hidden md:table-cell">
+                            <td className="px-1.5 sm:px-4 py-3 hidden md:table-cell">
                               <span className="text-slate-400">{item.skeins * skeinYardsForThread(item.size as ThreadSize)} yds</span>
                             </td>
-                            <td className="px-4 py-3 hidden lg:table-cell">
+                            <td className="px-1.5 sm:px-4 py-3 hidden lg:table-cell">
                               {usedInDesigns.length > 0 ? (
                                 <button
                                   onClick={() => setExpandedColor(isExpanded ? null : item.dmcNumber)}
@@ -2188,12 +2189,12 @@ export default function InventoryPage() {
                                 <span className="text-slate-500 text-sm">Not used</span>
                               )}
                             </td>
-                            <td className="px-4 py-3 text-right">
+                            <td className="px-1.5 sm:px-4 py-3 text-right">
                               <div className="flex items-center justify-end gap-1">
                                 {/* Show expand button on smaller screens */}
                                 <button
                                   onClick={() => setExpandedColor(isExpanded ? null : item.dmcNumber)}
-                                  className="p-1.5 text-slate-400 hover:text-rose-400 transition-colors lg:hidden"
+                                  className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-rose-400 transition-colors lg:hidden"
                                   title={`Used in ${usedInDesigns.length} designs`}
                                 >
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2202,7 +2203,7 @@ export default function InventoryPage() {
                                 </button>
                                 <button
                                   onClick={() => handleDelete(item.id)}
-                                  className="p-1.5 text-slate-400 hover:text-red-400 transition-colors"
+                                  className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-400 transition-colors"
                                   title="Remove from inventory"
                                 >
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2251,7 +2252,7 @@ export default function InventoryPage() {
                                         <div className="flex items-center gap-1 ml-1">
                                           <Link
                                             href={`/design/${design.id}`}
-                                            className="p-1 text-slate-400 hover:text-white hover:bg-slate-600 rounded transition-colors"
+                                            className="inline-flex items-center min-h-10 md:min-h-0 min-w-10 md:min-w-0 justify-center p-1 text-slate-400 hover:text-white hover:bg-slate-600 rounded transition-colors"
                                             title="Edit design"
                                           >
                                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2260,7 +2261,7 @@ export default function InventoryPage() {
                                           </Link>
                                           <Link
                                             href={`/design/${design.id}/kit`}
-                                            className="p-1 text-slate-400 hover:text-emerald-400 hover:bg-slate-600 rounded transition-colors"
+                                            className="inline-flex items-center min-h-10 md:min-h-0 min-w-10 md:min-w-0 justify-center p-1 text-slate-400 hover:text-emerald-400 hover:bg-slate-600 rounded transition-colors"
                                             title="View kit"
                                           >
                                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2455,7 +2456,7 @@ export default function InventoryPage() {
                                     return (design.kitsAndover || 0) > 0 && kitGap > 0 && (
                                     <button
                                       onClick={() => quickMove(design.id, "kit", "andover", "home", kitGap)}
-                                      className="px-2 py-1.5 text-[10px] font-medium bg-sky-700 hover:bg-sky-600 text-white rounded whitespace-nowrap"
+                                      className="min-h-10 md:min-h-0 px-2 py-1.5 text-[10px] font-medium bg-sky-700 hover:bg-sky-600 text-white rounded whitespace-nowrap"
                                       title={`Move ${kitGap} kits from Andover to Home (target ${kitTarget})`}
                                     >
                                       → Home
@@ -2464,7 +2465,7 @@ export default function InventoryPage() {
                                   })()}
                                   <button
                                     onClick={() => setMoveModal({ kind: "kit", designId: design.id, from: "andover", to: "home", qty: "" })}
-                                    className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg transition-colors"
+                                    className="min-h-10 md:min-h-0 flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg transition-colors"
                                     title="Move kits between Home, Market, and Andover"
                                   >
                                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m4 6H4m0 0l4 4m-4-4l4-4" /></svg>
@@ -2602,7 +2603,7 @@ export default function InventoryPage() {
                                                     return next;
                                                   });
                                                 }}
-                                                className="w-full px-2 py-1 text-[10px] text-slate-400 hover:text-slate-300 hover:bg-slate-700/50 flex items-center justify-center gap-1 border-t border-slate-700/50"
+                                                className="min-h-10 md:min-h-0 w-full px-2 py-1 text-[10px] text-slate-400 hover:text-slate-300 hover:bg-slate-700/50 flex items-center justify-center gap-1 border-t border-slate-700/50"
                                               >
                                                 <span>Used in {otherDesigns.length} other design{otherDesigns.length !== 1 ? "s" : ""}</span>
                                                 <svg
@@ -2621,7 +2622,7 @@ export default function InventoryPage() {
                                                       key={otherDesign.id}
                                                       href={`/design/${otherDesign.id}/kit`}
                                                       onClick={(e) => e.stopPropagation()}
-                                                      className="flex items-center gap-2 p-1.5 rounded bg-slate-700/30 hover:bg-slate-700/60 transition-colors"
+                                                      className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 justify-center flex items-center gap-2 p-1.5 rounded bg-slate-700/30 hover:bg-slate-700/60 transition-colors"
                                                     >
                                                       {otherDesign.previewImageUrl ? (
                                                         <img
@@ -2843,7 +2844,7 @@ export default function InventoryPage() {
                                 return (design.canvasAndover || 0) > 0 && cGap > 0 && (
                                 <button
                                   onClick={() => handleAndoverTransfer(design.id, cGap)}
-                                  className="ml-1 mt-[18px] px-2 py-1 text-[10px] font-medium bg-sky-700 hover:bg-sky-600 text-white rounded whitespace-nowrap"
+                                  className="min-h-10 md:min-h-0 ml-1 mt-[18px] px-2 py-1 text-[10px] font-medium bg-sky-700 hover:bg-sky-600 text-white rounded whitespace-nowrap"
                                   title={`Move ${cGap} from Andover to home (target ${cTarget})`}
                                 >
                                   → Home
@@ -2859,7 +2860,7 @@ export default function InventoryPage() {
                               <span aria-hidden="true" className="text-[10px] uppercase tracking-wider text-transparent select-none">.</span>
                             <button
                               onClick={() => setMoveModal({ kind: "canvas", designId: design.id, from: "andover", to: "home", qty: "" })}
-                              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg transition-colors"
+                              className="min-h-10 md:min-h-0 flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg transition-colors"
                               title="Move canvases between Home, Market, and Andover"
                             >
                               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m4 6H4m0 0l4 4m-4-4l4-4" /></svg>
@@ -2891,7 +2892,7 @@ export default function InventoryPage() {
                   key={v}
                   onClick={() => selectMarketView(v)}
                   aria-pressed={marketView === v}
-                  className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                  className={`min-h-10 md:min-h-0 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                     marketView === v ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"
                   }`}
                 >
@@ -2938,7 +2939,7 @@ export default function InventoryPage() {
               <button
                 onClick={handleMatchAllKitsToCanvas}
                 disabled={matchingAllMarket || marketUnmatchedCount === 0}
-                className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium flex items-center gap-2"
+                className="min-h-10 md:min-h-0 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium flex items-center gap-2"
                 title="Bring a matching kit to the tote for every market canvas, across all designs"
               >
                 {matchingAllMarket ? (
@@ -2960,14 +2961,14 @@ export default function InventoryPage() {
             <div className="inline-flex gap-1 bg-slate-800 p-1 rounded-lg border border-slate-700 mb-4">
               <button
                 onClick={() => setMarketSubTab("current")}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${marketSubTab === "current" ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"}`}
+                className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${marketSubTab === "current" ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"}`}
               >
                 Current Inventory
                 <span className="ml-1 text-xs opacity-75">({marketDesigns.filter((d) => d.marketCanvasPrinted > 0).length + marketSearchedSupplies.filter((s) => s.marketQuantity > 0).length})</span>
               </button>
               <button
                 onClick={() => setMarketSubTab("zero")}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${marketSubTab === "zero" ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"}`}
+                className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${marketSubTab === "zero" ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"}`}
               >
                 Out of Stock
                 <span className="ml-1 text-xs opacity-75">({marketDesigns.filter((d) => d.marketCanvasPrinted === 0).length + marketSearchedSupplies.filter((s) => s.marketQuantity === 0).length})</span>
@@ -3060,7 +3061,7 @@ export default function InventoryPage() {
                         ) : (
                           <button
                             onClick={() => handleMatchKitsToCanvas(design.id)}
-                            className="px-2.5 py-1.5 text-xs font-medium bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg whitespace-nowrap"
+                            className="min-h-10 md:min-h-0 px-2.5 py-1.5 text-xs font-medium bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg whitespace-nowrap"
                             title={`Set market kits to ${design.marketCanvasPrinted} to match canvases`}
                           >
                             Match kits → {design.marketCanvasPrinted}
@@ -3149,7 +3150,7 @@ export default function InventoryPage() {
                   setEditingSupplyId(null);
                   setSupplyForm({ name: "", sku: "", description: "", quantity: 0 });
                 }}
-                className="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white rounded-lg text-sm font-medium flex items-center gap-2"
+                className="min-h-10 md:min-h-0 px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white rounded-lg text-sm font-medium flex items-center gap-2"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -3278,7 +3279,7 @@ export default function InventoryPage() {
                             });
                             setShowAddSupply(true);
                           }}
-                          className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg"
+                          className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg"
                           title="Edit"
                         >
                           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3287,7 +3288,7 @@ export default function InventoryPage() {
                         </button>
                         <button
                           onClick={() => handleDeleteSupply(supply.id)}
-                          className="p-2 text-slate-400 hover:text-red-400 hover:bg-slate-700 rounded-lg"
+                          className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-2 text-slate-400 hover:text-red-400 hover:bg-slate-700 rounded-lg"
                           title="Delete"
                         >
                           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3435,7 +3436,7 @@ export default function InventoryPage() {
                               <Link
                                 key={design.id}
                                 href={`/design/${design.id}/kit`}
-                                className="flex items-center gap-1 px-2 py-1 bg-slate-700 rounded text-xs hover:bg-slate-600 transition-colors"
+                                className="min-h-10 md:min-h-0 flex items-center gap-1 px-2 py-1 bg-slate-700 rounded text-xs hover:bg-slate-600 transition-colors"
                               >
                                 {design.previewImageUrl ? (
                                   <img src={design.previewImageUrl} alt="" className="w-4 h-4 rounded object-cover" />
@@ -3483,7 +3484,7 @@ export default function InventoryPage() {
                   setSupplyForm({ name: "", sku: "", description: "", quantity: 0 });
                 }}
                 aria-label="Close"
-                className="p-2.5 -m-1.5 text-slate-400 hover:text-white"
+                className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-2.5 -m-1.5 text-slate-400 hover:text-white"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -3550,14 +3551,14 @@ export default function InventoryPage() {
                   setEditingSupplyId(null);
                   setSupplyForm({ name: "", sku: "", description: "", quantity: 0 });
                 }}
-                className="flex-1 py-2.5 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm font-medium"
+                className="min-h-10 md:min-h-0 flex-1 py-2.5 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm font-medium"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveSupply}
                 disabled={!supplyForm.name.trim() || savingSupply}
-                className="flex-1 py-2.5 bg-rose-900 hover:bg-rose-800 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+                className="min-h-10 md:min-h-0 flex-1 py-2.5 bg-rose-900 hover:bg-rose-800 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
               >
                 {savingSupply ? "Saving..." : editingSupplyId ? "Update" : "Add Supply"}
               </button>
@@ -3581,7 +3582,7 @@ export default function InventoryPage() {
                   setAddSkeinsDraft(null);
                 }}
                 aria-label="Close"
-                className="p-2.5 -m-1.5 text-slate-400 hover:text-white"
+                className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-2.5 -m-1.5 text-slate-400 hover:text-white"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -3610,7 +3611,7 @@ export default function InventoryPage() {
                   </div>
                   <button
                     onClick={() => setSelectedColor(null)}
-                    className="p-1 text-slate-400 hover:text-white"
+                    className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-1 text-slate-400 hover:text-white"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -3646,7 +3647,7 @@ export default function InventoryPage() {
                               setSelectedColor(color);
                               setAddSearch("");
                             }}
-                            className="w-full flex items-center gap-3 p-2 hover:bg-slate-700 transition-colors text-left"
+                            className="min-h-10 md:min-h-0 w-full flex items-center gap-3 p-2 hover:bg-slate-700 transition-colors text-left"
                           >
                             <div
                               className="w-8 h-8 rounded border border-white/20 flex-shrink-0"
@@ -3695,14 +3696,14 @@ export default function InventoryPage() {
                   setAddSkeins("1");
                   setAddSkeinsDraft(null);
                 }}
-                className="flex-1 py-2.5 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm font-medium"
+                className="min-h-10 md:min-h-0 flex-1 py-2.5 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm font-medium"
               >
                 Cancel
               </button>
               <button
                 onClick={handleAdd}
                 disabled={!selectedColor || adding}
-                className="flex-1 py-2.5 bg-rose-900 text-white rounded-lg hover:bg-rose-950 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+                className="min-h-10 md:min-h-0 flex-1 py-2.5 bg-rose-900 text-white rounded-lg hover:bg-rose-950 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
               >
                 {adding ? "Adding..." : "Add to Inventory"}
               </button>
@@ -3755,8 +3756,8 @@ export default function InventoryPage() {
                   : <>{fromAvail} available in {LOC_LABEL[moveModal.from]}{qtyNum > fromAvail ? <span className="text-amber-400"> — will move all {fromAvail}</span> : null}</>}
               </p>
               <div className="flex gap-2">
-                <button onClick={() => setMoveModal(null)} disabled={movingCanvas} className="flex-1 py-2.5 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 disabled:opacity-50 text-sm font-medium">Cancel</button>
-                <button onClick={handleCanvasMove} disabled={!valid || movingCanvas} className="flex-1 py-2.5 bg-rose-900 text-white rounded-lg hover:bg-rose-800 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium">{movingCanvas ? "Moving…" : "Move"}</button>
+                <button onClick={() => setMoveModal(null)} disabled={movingCanvas} className="min-h-10 md:min-h-0 flex-1 py-2.5 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 disabled:opacity-50 text-sm font-medium">Cancel</button>
+                <button onClick={handleCanvasMove} disabled={!valid || movingCanvas} className="min-h-10 md:min-h-0 flex-1 py-2.5 bg-rose-900 text-white rounded-lg hover:bg-rose-800 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium">{movingCanvas ? "Moving…" : "Move"}</button>
               </div>
             </div>
           </Modal>

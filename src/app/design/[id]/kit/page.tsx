@@ -363,7 +363,7 @@ export default function KitPage() {
       }
     } catch (error) {
       console.error("Error setting backup color:", error);
-      saveFailed("the backup colour");
+      saveFailed("the backup color");
     }
 
     setEditingBackup(null);
@@ -696,7 +696,7 @@ export default function KitPage() {
             <Tooltip label={copiedSupplier ? "Copied!" : "Copy supplier thread spec (yards w/ buffer)"} position="bottom">
               <button
                 onClick={handleCopySupplierList}
-                className={`p-2 rounded-lg transition-colors ${copiedSupplier ? "text-emerald-400 bg-slate-700" : "text-slate-400 hover:text-white hover:bg-slate-700"}`}
+                className={`min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-2 rounded-lg transition-colors ${copiedSupplier ? "text-emerald-400 bg-slate-700" : "text-slate-400 hover:text-white hover:bg-slate-700"}`}
               >
                 {copiedSupplier ? (
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -712,7 +712,7 @@ export default function KitPage() {
             <Tooltip label="Print shopping list" position="bottom">
               <button
                 onClick={handlePrint}
-                className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition-colors"
+                className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition-colors"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
@@ -722,7 +722,7 @@ export default function KitPage() {
             <Tooltip label="Download CSV" position="bottom">
               <button
                 onClick={handleExportCSV}
-                className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition-colors"
+                className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition-colors"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -733,7 +733,7 @@ export default function KitPage() {
               <button
                 onClick={handleExportPrintOrder}
                 disabled={exportingPrintOrder}
-                className={`p-2 text-slate-400 hover:text-emerald-400 hover:bg-slate-700 rounded-lg transition-colors ${exportingPrintOrder ? "animate-pulse" : ""}`}
+                className={`min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-2 text-slate-400 hover:text-emerald-400 hover:bg-slate-700 rounded-lg transition-colors ${exportingPrintOrder ? "animate-pulse" : ""}`}
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
@@ -743,7 +743,7 @@ export default function KitPage() {
             <Tooltip label="Convert Mesh" position="bottom">
               <button
                 onClick={() => setShowMeshConvert(true)}
-                className="p-2 text-slate-400 hover:text-amber-400 hover:bg-slate-700 rounded-lg transition-colors"
+                className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-2 text-slate-400 hover:text-amber-400 hover:bg-slate-700 rounded-lg transition-colors"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -839,7 +839,7 @@ export default function KitPage() {
             <Link
               href={`/design/${printVersion.id}/colors`}
               target="_blank"
-              className="px-4 py-2 border border-slate-600 hover:bg-slate-700 text-white rounded-lg text-sm font-medium"
+              className="inline-flex items-center min-h-10 md:min-h-0 px-4 py-2 border border-slate-600 hover:bg-slate-700 text-white rounded-lg text-sm font-medium"
             >
               Edit Print Version
             </Link>
@@ -847,7 +847,7 @@ export default function KitPage() {
             <button
               onClick={handleCreatePrintVersion}
               disabled={creatingPrintVersion}
-              className="px-4 py-2 border border-slate-600 hover:bg-slate-700 text-white rounded-lg text-sm font-medium disabled:opacity-50"
+              className="min-h-10 md:min-h-0 px-4 py-2 border border-slate-600 hover:bg-slate-700 text-white rounded-lg text-sm font-medium disabled:opacity-50"
             >
               {creatingPrintVersion ? "Creating..." : "Create Print Version"}
             </button>
@@ -867,13 +867,13 @@ export default function KitPage() {
             <div className="px-4 py-3 border-b border-amber-700 bg-amber-950/40">
               <p className="text-sm font-semibold text-amber-300">
                 {unbuyableColors.length === 1
-                  ? "1 colour in this kit cannot be bought"
-                  : `${unbuyableColors.length} colours in this kit cannot be bought`}
+                  ? "1 color in this kit cannot be bought"
+                  : `${unbuyableColors.length} colors in this kit cannot be bought`}
               </p>
               <p className="text-xs text-amber-400 mt-1">
                 DMC {unbuyableColors.join(", ")} {unbuyableColors.length === 1 ? "is" : "are"} stranded
                 cotton only — not spun as Pearl Cotton Size 5. This kit cannot be packed as drawn;
-                swap {unbuyableColors.length === 1 ? "it" : "them"} in the editor for a colour we can buy.
+                swap {unbuyableColors.length === 1 ? "it" : "them"} in the editor for a color we can buy.
               </p>
             </div>
           )}
@@ -1017,7 +1017,7 @@ export default function KitPage() {
                               />
                               <button
                                 onClick={() => handleSetBackupColor(item.dmcNumber, pendingBackup)}
-                                className="p-0.5 text-emerald-400 hover:text-emerald-300"
+                                className="min-h-10 md:min-h-0 p-0.5 text-emerald-400 hover:text-emerald-300"
                                 title="Save"
                               >
                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1026,7 +1026,7 @@ export default function KitPage() {
                               </button>
                               <button
                                 onClick={() => { setEditingBackup(null); setPendingBackup(""); }}
-                                className="p-0.5 text-slate-400 hover:text-slate-300"
+                                className="min-h-10 md:min-h-0 p-0.5 text-slate-400 hover:text-slate-300"
                                 title="Cancel"
                               >
                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1044,7 +1044,7 @@ export default function KitPage() {
                                       setPendingBackup(color.dmcNumber);
                                       handleSetBackupColor(item.dmcNumber, color.dmcNumber);
                                     }}
-                                    className="w-full flex items-center gap-2 px-2 py-1.5 hover:bg-slate-700 transition-colors"
+                                    className="min-h-10 md:min-h-0 w-full flex items-center gap-2 px-2 py-1.5 hover:bg-slate-700 transition-colors"
                                   >
                                     <span
                                       className="w-7 h-7 rounded flex items-center justify-center border border-white/20 flex-shrink-0"
@@ -1070,7 +1070,7 @@ export default function KitPage() {
                                 setEditingBackup(item.dmcNumber);
                                 setPendingBackup(item.backup?.dmcNumber || "");
                               }}
-                              className="flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-amber-900/30 border border-amber-800/50 hover:bg-amber-900/50 transition-colors"
+                              className="min-h-10 md:min-h-0 flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-amber-900/30 border border-amber-800/50 hover:bg-amber-900/50 transition-colors"
                               title={`Backup: ${item.backup.colorName}. Click to change.`}
                             >
                               <span
@@ -1122,7 +1122,7 @@ export default function KitPage() {
                             <Link
                               key={d.id}
                               href={`/design/${d.id}/kit`}
-                              className="flex items-center gap-2 p-2 rounded bg-slate-700/50 hover:bg-slate-700 transition-colors"
+                              className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 justify-center flex items-center gap-2 p-2 rounded bg-slate-700/50 hover:bg-slate-700 transition-colors"
                             >
                               {d.previewImageUrl ? (
                                 <img
@@ -1271,7 +1271,7 @@ export default function KitPage() {
                                 setPendingBackup(color.dmcNumber);
                                 handleSetBackupColor(item.dmcNumber, color.dmcNumber);
                               }}
-                              className="w-full flex items-center gap-2 px-2 py-1.5 hover:bg-slate-700 transition-colors"
+                              className="min-h-10 md:min-h-0 w-full flex items-center gap-2 px-2 py-1.5 hover:bg-slate-700 transition-colors"
                             >
                               <span
                                 className="w-6 h-6 rounded flex items-center justify-center border border-white/20 flex-shrink-0"
@@ -1297,7 +1297,7 @@ export default function KitPage() {
                           setEditingBackup(`mobile-${item.dmcNumber}`);
                           setPendingBackup(item.backup?.dmcNumber || "");
                         }}
-                        className="flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-amber-900/30 border border-amber-800/50"
+                        className="min-h-10 md:min-h-0 flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-amber-900/30 border border-amber-800/50"
                       >
                         <span
                           className="w-5 h-5 rounded flex items-center justify-center border border-white/20"
@@ -1330,7 +1330,7 @@ export default function KitPage() {
                         setEditingBackup(`mobile-${item.dmcNumber}`);
                         setPendingBackup("");
                       }}
-                      className={`text-xs p-2.5 -mr-2.5 -mb-2 touch-manipulation ${item.inStock ? "text-slate-500" : "text-amber-500"}`}
+                      className={`min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center text-xs p-2.5 -mr-2.5 -mb-2 touch-manipulation ${item.inStock ? "text-slate-500" : "text-amber-500"}`}
                     >
                       + Backup
                     </button>
@@ -1352,7 +1352,7 @@ export default function KitPage() {
                         return next;
                       });
                     }}
-                    className="w-full px-3 py-3 text-xs text-slate-400 hover:text-slate-300 hover:bg-slate-700/50 flex items-center justify-center gap-1 border-t border-slate-700/30"
+                    className="min-h-10 md:min-h-0 w-full px-3 py-3 text-xs text-slate-400 hover:text-slate-300 hover:bg-slate-700/50 flex items-center justify-center gap-1 border-t border-slate-700/30"
                   >
                     <span>Used in {otherDesigns.length} other design{otherDesigns.length !== 1 ? "s" : ""}</span>
                     <svg
@@ -1370,7 +1370,7 @@ export default function KitPage() {
                         <Link
                           key={d.id}
                           href={`/design/${d.id}/kit`}
-                          className="flex items-center gap-2 p-2 rounded bg-slate-700/50 hover:bg-slate-700 transition-colors"
+                          className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 justify-center flex items-center gap-2 p-2 rounded bg-slate-700/50 hover:bg-slate-700 transition-colors"
                         >
                           {d.previewImageUrl ? (
                             <img
@@ -1413,7 +1413,7 @@ export default function KitPage() {
           <h2 className="text-base font-semibold text-white">Finishing</h2>
           <Link
             href="/finishing"
-            className="p-2 -m-2 text-sm text-slate-300 underline underline-offset-2 hover:text-white"
+            className="inline-flex items-center min-h-10 md:min-h-0 min-w-10 md:min-w-0 justify-center p-2 -m-2 text-sm text-slate-300 underline underline-offset-2 hover:text-white"
           >
             View all
           </Link>

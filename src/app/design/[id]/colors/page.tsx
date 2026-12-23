@@ -283,7 +283,7 @@ export default function ColorSwapPage() {
       <div className="dark min-h-screen bg-slate-900 flex items-center justify-center">
         <div className="text-center">
           <p className="text-red-400 mb-4">{error}</p>
-          <button onClick={fetchData} className="px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600">
+          <button onClick={fetchData} className="min-h-10 md:min-h-0 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600">
             Retry
           </button>
         </div>
@@ -313,7 +313,7 @@ export default function ColorSwapPage() {
             <button
               onClick={handleExportPrintOrder}
               disabled={exportingPdf}
-              className="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white rounded-lg text-sm font-medium whitespace-nowrap disabled:opacity-50"
+              className="min-h-10 md:min-h-0 px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white rounded-lg text-sm font-medium whitespace-nowrap disabled:opacity-50"
             >
               {exportingPdf ? "Exporting..." : "Export Print PDF"}
             </button>
@@ -357,13 +357,13 @@ export default function ColorSwapPage() {
                 <div className="flex gap-2">
                   <button
                     onClick={handleAutoAdjust}
-                    className="px-3 py-1.5 bg-slate-700 text-slate-300 rounded-lg text-sm hover:bg-slate-600"
+                    className="min-h-10 md:min-h-0 px-3 py-1.5 bg-slate-700 text-slate-300 rounded-lg text-sm hover:bg-slate-600"
                   >
                     Auto Adjust
                   </button>
                   <button
                     onClick={handleResetAll}
-                    className="px-3 py-1.5 bg-slate-700 text-slate-300 rounded-lg text-sm hover:bg-slate-600"
+                    className="min-h-10 md:min-h-0 px-3 py-1.5 bg-slate-700 text-slate-300 rounded-lg text-sm hover:bg-slate-600"
                   >
                     Reset All
                   </button>
@@ -414,7 +414,7 @@ export default function ColorSwapPage() {
                         {isAdjusted && (
                           <button
                             onClick={() => handleResetColor(c.dmcNumber)}
-                            className="px-2 py-1 text-xs text-slate-400 hover:text-white bg-slate-700 rounded hover:bg-slate-600"
+                            className="min-h-10 md:min-h-0 px-2 py-1 text-xs text-slate-400 hover:text-white bg-slate-700 rounded hover:bg-slate-600"
                           >
                             Reset
                           </button>

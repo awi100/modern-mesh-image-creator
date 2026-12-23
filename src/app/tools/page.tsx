@@ -203,7 +203,7 @@ export default function InventoryToolsPage() {
             <Link
               key={t.href}
               href={t.href}
-              className="group bg-slate-800 rounded-xl border border-slate-700 p-4 hover:border-slate-500 hover:bg-slate-800/60 transition-colors flex items-start gap-3"
+              className="min-h-10 md:min-h-0 group bg-slate-800 rounded-xl border border-slate-700 p-4 hover:border-slate-500 hover:bg-slate-800/60 transition-colors flex items-start gap-3"
             >
               <div className={`flex-shrink-0 ${t.accent}`}>{t.icon}</div>
               <div className="min-w-0">
