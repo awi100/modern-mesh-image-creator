@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEditorStore } from "@/lib/store";
 import { takeHistoryRestore } from "@/lib/history-restore";
 import { pendingLeaveSave, hurryLeaveSave } from "@/lib/leave-save";
-import Header from "./Header";
+import Header, { SAVE_REQUEST_EVENT } from "./Header";
 import Toolbar from "./Toolbar";
 import PixelCanvas from "./PixelCanvas";
 import ColorPicker from "./ColorPicker";
@@ -728,6 +728,10 @@ export default function Editor({ designId, initialData }: EditorProps) {
           case "a":
             e.preventDefault();
             selectAll();
+            break;
+          case "s":
+            e.preventDefault();
+            window.dispatchEvent(new Event(SAVE_REQUEST_EVENT));
             break;
         }
       }
