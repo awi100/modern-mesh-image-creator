@@ -1485,21 +1485,45 @@ This project shares core libraries with the **public SaaS app** at:
 
 ### Files That MUST Be Kept In Sync
 
-When modifying these files, **update both projects**:
+As of 22 Dec 2026 the public app was brought up to date with this one (its
+`revival` branch). These files are **byte-identical** in both projects; when
+you change one, copy it across with `git show HEAD:<path>` (never from a
+working tree with someone's unfinished edits in it) and run both test suites.
 
 | File | Purpose |
 |------|---------|
-| `src/lib/store.ts` | Zustand editor state - layers, tools, history |
+| `src/lib/store.ts` | Zustand editor state - layers, tools, history (one undo step per edit; `historyTipLayers`) |
 | `src/lib/color-utils.ts` | Image processing, color quantization, grid operations |
 | `src/lib/dmc-pearl-cotton.ts` | DMC color database (480 colors) — **imports `./dmc-measured`** |
 | `src/lib/dmc-measured.ts` | Measured skein readings that override the literal hexes |
-| `src/lib/yarn-calculator.ts` | Yarn usage calculations with tiered buffer |
 | `src/lib/shapes.ts` | Heart, star, circle shape rendering |
 | `src/lib/text-renderer.ts` | Text to pixel conversion |
 | `src/lib/symbols.ts` | Symbols for stitch charts |
-| `src/lib/stitch-preview.ts` | Canvas & completed stitch preview rendering |
+| `src/lib/stitch-preview.ts` | Canvas & completed stitch preview rendering — **imports `./stitch-shading`** |
+| `src/lib/stitch-shading.ts` | The finished-preview lighting and colour maths |
+| `src/lib/layer-persistence.ts`, `restore-layers.ts`, `design-layers.ts` | Keeping layers between sessions |
+| `src/lib/image-layer.ts`, `placed-design.ts`, `layer-import.ts` | Import a photo or a saved design as a layer |
+| `src/lib/round-canvas.ts`, `editor-tools.ts` | Round ornament guide; tool helpers |
+| `src/components/Tooltip.tsx`, `Toast.tsx` | Tooltips (with accessible names), toasts |
 | `src/components/editor/DesignPreview.tsx` | Preview modal with canvas/completed tabs |
 | `src/components/editor/PixelCanvas.tsx` | Canvas drawing with touch gesture detection |
+| `src/components/editor/Toolbar.tsx`, `LayersPanel.tsx`, `MetricsPanel.tsx`, `MobileBottomBar.tsx` | Editor chrome |
+| `src/components/editor/AddShapeDialog.tsx`, `AddTextDialog.tsx`, `PatternRepeatDialog.tsx` | Dialogs |
+| `src/components/editor/DesignPicker.tsx`, `ReplaceColorDialog.tsx`, `RoundGuide.tsx` | Dialogs and the round guide |
+| the tests of all of the above | `store-history`, `stitch-shading`, `round-canvas`, `shapes`, `text-renderer`, `editor-tools`, `layer-import`, `image-layer`, `placed-design`, `layer-persistence`, `restore-layers`, `Tooltip` |
+
+**Shared, but deliberately different.** Port a fix by hand; never copy the
+file over, or one app loses what only it has:
+
+| File | Internal has | Public has |
+|------|--------------|------------|
+| `src/lib/yarn-calculator.ts` | 13/14/18ct, thread sizes, bobbin thresholds | 8 mesh counts and `MESH_INFO`. The 14 and 18ct rates must agree; public's 16ct comes from the same model, 22/24ct are uncalibrated |
+| `src/hooks/useAutoSave.ts` | the offline IndexedDB queue | the same save/retry/"Not saved" logic without it |
+| `src/components/editor/ImageImport.tsx` | — | two optional props that gate photo import by plan |
+| `src/components/editor/CanvasResize.tsx` | read-only mesh | a mesh dropdown; its history entries record `meshCount` |
+| `src/components/editor/ColorPicker.tsx`, `ColorSwatch.tsx` | stock, unbuyable and restricted colours | palette ideas and saved palettes |
+| `src/components/editor/Header.tsx`, `index.tsx`, `ExportPanel.tsx` | Kit link, offline indicator, print exports | AI, shopping list, share, shortcuts help, onboarding tour, plan gating, watermarks |
+| `src/lib/pdf-export.ts` | print order and print-colour compensation | watermarks |
 
 `dmc-pearl-cotton.ts` and `dmc-measured.ts` are **one unit**: the palette does
 `import { MEASURED } from "./dmc-measured"`, so copying the palette alone breaks
