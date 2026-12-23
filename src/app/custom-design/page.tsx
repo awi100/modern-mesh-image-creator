@@ -863,7 +863,7 @@ export default function CustomDesignPage() {
                       }`}
                     >
                       <span className="block text-lg font-bold">{m} Mesh</span>
-                      <span className="text-xs opacity-75">{m === 13 ? "Size 3 Pearl Cotton" : "Size 5 Pearl Cotton"}</span>
+                      <span className="text-xs opacity-75">{m === 13 ? "Intro kit · thread sourced" : "Size 5 Pearl Cotton"}</span>
                     </button>
                   ))}
                 </div>
