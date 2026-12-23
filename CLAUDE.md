@@ -1539,6 +1539,29 @@ should be â€” a question answered once, here, by the people holding the skeins â
 and nothing in the shared palette imports them, so the public app builds without
 them. Do not copy them over "for symmetry".
 
+### The kit catalogue the public app reads
+
+The public app's kit pages (`/kit/<canvas>`, and `/k/<code>` behind the QR
+codes) read `src/data/kit-catalog.json` **in the public repo**, written by
+`scripts/export-app-catalog.ts` here:
+
+```bash
+npx tsx --env-file=.env.local --tsconfig tsconfig.json scripts/export-app-catalog.ts \
+  --out=../modern-mesh/src/data/kit-catalog.json      # --dry to only report
+```
+
+- **Read-only** against this database. It matches every "Needlepoint Canvas"
+  on the storefront to its design with `resolveDesign`, and carries the chart,
+  the kit's thread (the pool's bag for the street signs, refused if the bag's
+  colours differ from the chart's) and a snapshot of the product.
+- **This repo is public on GitHub**, so the script refuses an `--out` inside
+  it. Never commit charts or the catalogue here.
+- Entries are merged **by design**, not handle: a canvas that leaves the shop
+  is kept (`onSale: false`), and a renamed product keeps its old handle in
+  `aliases`, because a printed code must never stop working.
+- A new canvas reaches the public app only when this is re-run and the public
+  app deployed. Run it before a new design's canvases are printed.
+
 ### Files Unique to This Project (Internal App)
 
 - `src/lib/session.ts` - iron-session auth (simpler than Supabase)
