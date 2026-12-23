@@ -10,6 +10,12 @@ const compat = new FlatCompat({
 });
 
 const eslintConfig = [
+  // Build output and generated files. `npm run lint` is a bare `eslint`,
+  // which lints the whole folder: after a build it reported ~1,700 errors
+  // from .next/ and buried the real ones.
+  {
+    ignores: [".next/**", "out/**", "build/**", "next-env.d.ts"],
+  },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
     rules: {
