@@ -252,6 +252,7 @@ export async function POST(request: NextRequest) {
       tagIds,
       layerData,
       isDraft,
+      previewImageUrl,
     } = body;
 
     // Validate required fields up front so a bad request returns 400 rather
@@ -316,6 +317,11 @@ export async function POST(request: NextRequest) {
         // The editor sends Draft/Complete with the first save; it was dropped,
         // so a design marked Complete before it was saved reopened as Draft.
         isDraft: typeof isDraft === "boolean" ? isDraft : undefined,
+        // The editor sends the thumbnail with the first save. It was dropped
+        // here and only arrived with the second save that used to follow
+        // every first one, so once that went, a new design saved once showed
+        // a blank card on Home and in the design picker.
+        previewImageUrl: typeof previewImageUrl === "string" ? previewImageUrl : undefined,
         folderId,
         tags: tagIds
           ? {
