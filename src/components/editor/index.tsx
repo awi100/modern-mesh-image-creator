@@ -744,8 +744,14 @@ export default function Editor({ designId, initialData }: EditorProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [enterPastePlacementMode]);
 
+  // Several designs open in tabs are told apart by name.
+  const designName = useEditorStore((s) => s.designName);
+  useEffect(() => {
+    if (!holding) document.title = `${designName || "Untitled Design"} | Modern Mesh`;
+  }, [designName, holding]);
+
   return (
-    <div className="h-screen flex flex-col bg-slate-100 dark:bg-slate-900 overflow-hidden" style={{ overscrollBehavior: 'none' }}>
+    <main className="h-screen flex flex-col bg-slate-100 dark:bg-slate-900 overflow-hidden" style={{ overscrollBehavior: 'none' }}>
       {holding && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-100/95 dark:bg-slate-900/95"
@@ -1020,6 +1026,6 @@ export default function Editor({ designId, initialData }: EditorProps) {
         onSessionRestored={handleSessionRestored}
         onClose={() => setIsSessionExpired(false)}
       />
-    </div>
+    </main>
   );
 }

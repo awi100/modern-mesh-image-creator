@@ -18,7 +18,7 @@ export default function MobileBottomBar({ onShowColors, onShowMetrics, onShowLay
       {/* Current color indicator + open color picker */}
       <button
         onClick={onShowColors}
-        className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600"
+        className="flex items-center gap-2 min-h-10 px-3 py-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600"
         title="Color Picker"
       >
         <div
@@ -52,7 +52,7 @@ export default function MobileBottomBar({ onShowColors, onShowMetrics, onShowLay
       {onShowLayers && (
         <button
           onClick={onShowLayers}
-          className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600"
+          className="flex items-center gap-2 min-h-10 px-3 py-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600"
           title="Layers Panel"
         >
           <svg className="w-5 h-5 text-slate-900 dark:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -65,7 +65,7 @@ export default function MobileBottomBar({ onShowColors, onShowMetrics, onShowLay
       {/* Info panel */}
       <button
         onClick={onShowMetrics}
-        className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600"
+        className="flex items-center gap-2 min-h-10 px-3 py-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600"
         title="Design Info"
       >
         <Info className="w-5 h-5 text-slate-900 dark:text-white" aria-hidden="true" />
