@@ -119,6 +119,42 @@ export function changedSince(before: SaveState): boolean {
   return (Object.keys(before) as (keyof SaveState)[]).some((k) => !Object.is(before[k], now[k]));
 }
 
+/**
+ * Everything one save sends, read from the store at one instant. Separate
+ * from sending it, so a save can be read while the editor is still on
+ * screen and sent after it has closed.
+ */
+function prepareSave() {
+  const st = readSaveState();
+  // Flatten all layers for storage, and keep the layers themselves beside
+  // the flat grid so they survive closing the design. Both come from the
+  // same read of the store, so they describe the same picture.
+  const grid = useEditorStore.getState().flattenLayers();
+  const layerData = layerDataForSave(st.layers, st.activeLayerIndex);
+  const base64 = compressGridToBase64(grid);
+  const previewImageUrl = generatePreviewImage(grid, st.gridWidth, st.gridHeight);
+  const body = {
+    name: st.designName,
+    folderId: st.folderId,
+    isDraft: st.isDraft,
+    widthInches: st.widthInches,
+    heightInches: st.heightInches,
+    meshCount: st.meshCount,
+    gridWidth: st.gridWidth,
+    gridHeight: st.gridHeight,
+    pixelData: base64,
+    layerData,
+    previewImageUrl,
+    stitchType: st.stitchType,
+    bufferPercent: st.bufferPercent,
+    referenceImageUrl: st.referenceImageUrl,
+    referenceImageOpacity: st.referenceImageOpacity,
+  };
+  return { st, grid, base64, previewImageUrl, body };
+}
+type PreparedSave = ReturnType<typeof prepareSave>;
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
 export function useAutoSave() {
   const {
     designId,
@@ -137,7 +173,14 @@ export function useAutoSave() {
   const retryCountRef = useRef(0);
   const offlineIdRef = useRef<string | null>(null);
   // Timers call the latest performSave through this, never a stale closure.
-  const performSaveRef = useRef<(isRetry?: boolean) => Promise<void>>(async () => {});
+  const performSaveRef = useRef<(isRetry?: boolean, prepared?: PreparedSave) => Promise<void>>(async () => {});
+  // The editor has closed (Home, the Kit page, Back). Saves still finish.
+  const unmountedRef = useRef(false);
+  // A request is on its way (isSavingRef also covers waiting to retry).
+  const inFlightRef = useRef(false);
+  // What the editor held when it closed, if a save was on its way then:
+  // sent after that one lands, so an older save can never land last.
+  const leaveSaveRef = useRef<PreparedSave | null>(null);
 
   // Save to IndexedDB (always succeeds locally)
   const saveToIndexedDB = useCallback(async (
@@ -237,6 +280,15 @@ export function useAutoSave() {
 
   /** Mark saved, unless the design changed while the save was in flight. */
   const settle = useCallback((covered: SaveState) => {
+    if (unmountedRef.current) {
+      // The editor has closed. Mark the design saved only if the store still
+      // holds exactly what was saved, not another design opened since.
+      if (!changedSince(covered)) {
+        markClean();
+        setAutoSaveStatus('idle');
+      }
+      return;
+    }
     setLastSavedAt(new Date());
     if (changedSince(covered)) {
       // Stay dirty: the newer edits are in no save yet. isDirty never flips,
@@ -253,51 +305,35 @@ export function useAutoSave() {
     }, 2000);
   }, [markClean, setAutoSaveStatus, setLastSavedAt]);
 
-  const performSave = useCallback(async (isRetry = false) => {
+  const performSave = useCallback(async (isRetry = false, prepared?: PreparedSave) => {
     void isRetry;
-    const st = readSaveState();
-    // Only auto-save if we have a design ID (existing design) or we're creating offline
-    if (!st.designId || isSavingRef.current) {
+    // Only existing designs auto-save; a new one is created by the Save
+    // button. A save passed in was prepared when the editor closed: it is
+    // sent as it is, never re-read from the store, which may by then hold
+    // another design.
+    if (!prepared && (!useEditorStore.getState().designId || isSavingRef.current)) {
       return;
     }
+    const save = prepared ?? prepareSave();
+    const { st, grid, base64, previewImageUrl, body } = save;
+    if (!st.designId) return;
+    // After the editor has closed, the header belongs to whatever opened
+    // next: report only while the store still holds this design.
+    const setStatus = (status: SaveStatus) => {
+      if (!unmountedRef.current || useEditorStore.getState().designId === st.designId) {
+        setAutoSaveStatus(status);
+      }
+    };
 
     isSavingRef.current = true;
+    inFlightRef.current = true;
     if (slowRetryRef.current) {
       clearTimeout(slowRetryRef.current);
       slowRetryRef.current = null;
     }
-    setAutoSaveStatus('saving');
+    setStatus('saving');
 
     try {
-      // Flatten all layers for storage, and keep the layers themselves
-      // beside the flat grid so they survive closing the design. Both come
-      // from the same read of the store, so they describe the same picture.
-      const grid = useEditorStore.getState().flattenLayers();
-      const layerData = layerDataForSave(st.layers, st.activeLayerIndex);
-
-      // Compress pixel data
-      const base64 = compressGridToBase64(grid);
-
-      // Generate preview image
-      const previewImageUrl = generatePreviewImage(grid, st.gridWidth, st.gridHeight);
-
-      const body = {
-        name: st.designName,
-        folderId: st.folderId,
-        isDraft: st.isDraft,
-        widthInches: st.widthInches,
-        heightInches: st.heightInches,
-        meshCount: st.meshCount,
-        gridWidth: st.gridWidth,
-        gridHeight: st.gridHeight,
-        pixelData: base64,
-        layerData,
-        previewImageUrl,
-        stitchType: st.stitchType,
-        bufferPercent: st.bufferPercent,
-        referenceImageUrl: st.referenceImageUrl,
-        referenceImageOpacity: st.referenceImageOpacity,
-      };
 
       // STEP 1: Always save to IndexedDB first (fast, reliable)
       const offlineId = await saveToIndexedDB(st, grid, previewImageUrl);
@@ -311,7 +347,7 @@ export function useAutoSave() {
           settle(st);
         } else {
           // Nowhere to keep it: say so rather than "Saved".
-          setAutoSaveStatus('error');
+          setStatus('error');
         }
         retryCountRef.current = 0;
         return;
@@ -401,12 +437,29 @@ export function useAutoSave() {
       // Retry with exponential backoff (except for auth errors)
       const isAuthError = error instanceof Error && error.message.includes("Session expired");
 
-      if (!isAuthError && retryCountRef.current < MAX_RETRIES) {
+      if (unmountedRef.current) {
+        // The editor has closed: retry this same save a few times, unless a
+        // newer one is waiting to go (leaveSaveRef, sent below). No slow
+        // retry: nothing is on screen to show it is still trying.
+        if (!leaveSaveRef.current && !isAuthError && retryCountRef.current < MAX_RETRIES) {
+          retryCountRef.current++;
+          const retryDelay = INITIAL_RETRY_DELAY * Math.pow(2, retryCountRef.current - 1);
+          retryTimeoutRef.current = setTimeout(() => {
+            isSavingRef.current = false;
+            performSaveRef.current(true, save);
+          }, retryDelay);
+        } else {
+          if (!leaveSaveRef.current) {
+            console.error("[Auto-save] Not saved after leaving the editor", { designId: st.designId });
+          }
+          retryCountRef.current = 0;
+        }
+      } else if (!isAuthError && retryCountRef.current < MAX_RETRIES) {
         retryCountRef.current++;
         const retryDelay = INITIAL_RETRY_DELAY * Math.pow(2, retryCountRef.current - 1);
 
         console.log(`[Auto-save] Scheduling retry ${retryCountRef.current}/${MAX_RETRIES} in ${retryDelay}ms`);
-        setAutoSaveStatus('error');
+        setStatus('error');
 
         // Clear any existing retry timeout
         if (retryTimeoutRef.current) {
@@ -426,7 +479,7 @@ export function useAutoSave() {
         // unsaved dot shows on phones, where the status text is hidden), and
         // keep trying: slowly, and as soon as the browser is back online.
         console.error(`[Auto-save] Not saved after ${MAX_RETRIES} retries; still trying every ${SLOW_RETRY_DELAY / 1000}s`);
-        setAutoSaveStatus('error');
+        setStatus('error');
         retryCountRef.current = 0;
         if (!isAuthError) {
           if (slowRetryRef.current) clearTimeout(slowRetryRef.current);
@@ -437,8 +490,18 @@ export function useAutoSave() {
         }
       }
     } finally {
+      inFlightRef.current = false;
       if (retryCountRef.current === 0) {
         isSavingRef.current = false;
+      }
+      // The editor closed while this save was on its way: now send what it
+      // held when it closed.
+      const leaving = leaveSaveRef.current;
+      if (unmountedRef.current && leaving) {
+        leaveSaveRef.current = null;
+        retryCountRef.current = 0;
+        isSavingRef.current = false;
+        void performSaveRef.current(false, leaving);
       }
     }
   }, [
@@ -514,9 +577,15 @@ export function useAutoSave() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
-  // Cleanup on unmount
+  // Leaving the editor (Home, the Kit page, Back) saves what is unsaved.
+  // Unmounting used to clear the timers and nothing more, so a stroke made
+  // less than 3s before leaving, or every edit since saves started failing,
+  // was lost: beforeunload covers closing or reloading the tab, not moving
+  // between the app's own pages.
   useEffect(() => {
+    unmountedRef.current = false; // development mounts twice
     return () => {
+      unmountedRef.current = true;
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
@@ -526,6 +595,24 @@ export function useAutoSave() {
       if (slowRetryRef.current) {
         clearTimeout(slowRetryRef.current);
       }
+      const { designId: id, isDirty: dirty } = useEditorStore.getState();
+      if (!id || !dirty) return;
+      let leaving: PreparedSave;
+      try {
+        // Read now: the store still holds this design, and the next page
+        // may load another.
+        leaving = prepareSave();
+      } catch (error) {
+        console.error("[Auto-save] Could not read the design on leaving:", error);
+        return;
+      }
+      if (inFlightRef.current) {
+        leaveSaveRef.current = leaving;
+        return;
+      }
+      retryCountRef.current = 0;
+      isSavingRef.current = false;
+      void performSaveRef.current(false, leaving);
     };
   }, []);
 
