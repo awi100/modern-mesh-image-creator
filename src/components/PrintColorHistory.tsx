@@ -139,13 +139,14 @@ export function PrintColorHistory({
         <input
           value={note}
           onChange={(e) => setNote(e.target.value)}
+          aria-label="What changed"
           placeholder="What changed? e.g. greens warmer for the Nov reorder"
           className="flex-1 px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500"
         />
         <button
           onClick={save}
           disabled={busy}
-          className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-sm font-medium disabled:opacity-50 whitespace-nowrap"
+          className="px-4 py-2 border border-slate-600 hover:bg-slate-700 text-white rounded-lg text-sm font-medium disabled:opacity-50 whitespace-nowrap"
         >
           {busy ? "Saving..." : "Save these colours"}
         </button>

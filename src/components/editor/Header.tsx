@@ -290,7 +290,7 @@ export default function Header({
           </Tooltip>
 
           {/* Design name */}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 flex items-center gap-2 md:block">
             {editingName ? (
               <input
                 type="text"
@@ -299,7 +299,7 @@ export default function Header({
                 onBlur={handleNameSubmit}
                 onKeyDown={(e) => e.key === "Enter" && handleNameSubmit()}
                 aria-label="Design name"
-                className="w-full px-2 py-1 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-800"
+                className="w-full min-w-0 px-2 py-2 md:py-1 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-800"
                 autoFocus
               />
             ) : (
@@ -308,27 +308,28 @@ export default function Header({
                   setTempName(designName);
                   setEditingName(true);
                 }}
-                className="text-slate-900 dark:text-white text-sm md:text-base font-medium hover:underline underline-offset-4 flex items-center gap-1 truncate max-w-full"
+                className="text-slate-900 dark:text-white text-sm md:text-base font-medium hover:underline underline-offset-4 flex items-center gap-1 truncate max-w-full min-h-10 md:min-h-0 touch-manipulation"
               >
                 <h1 className="truncate">{designName}</h1>
                 {isDirty && <span className="text-rose-700 dark:text-rose-400 flex-shrink-0">•</span>}
               </button>
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-shrink-0">
               <span className="font-mono text-slate-500 dark:text-slate-400 text-xs hidden sm:block">
                 {widthInches}&quot; × {heightInches}&quot; @ {meshCount} mesh
               </span>
               {/* Draft toggle */}
               <button
                 onClick={() => setDesignInfo({ isDraft: !isDraft })}
-                className={`px-2 py-0.5 rounded text-xs font-medium transition-colors ${
+                aria-label={isDraft ? "Draft. Mark as complete" : "Complete. Mark as draft"}
+                className={`px-3 h-10 md:px-2 md:h-auto md:py-0.5 rounded text-xs font-medium transition-colors touch-manipulation ${
                   isDraft
-                    ? "bg-slate-500 text-slate-200"
-                    : "bg-slate-700 text-slate-400 hover:bg-slate-600"
+                    ? "border border-slate-900 dark:border-white text-slate-900 dark:text-white"
+                    : "border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-slate-500"
                 }`}
                 title={isDraft ? "Click to mark as complete" : "Click to mark as draft"}
               >
-                {isDraft ? "DRAFT" : "Complete"}
+                {isDraft ? "Draft" : "Complete"}
               </button>
             </div>
           </div>
