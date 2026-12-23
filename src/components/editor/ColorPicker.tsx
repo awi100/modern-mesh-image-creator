@@ -293,7 +293,7 @@ export default function ColorPicker() {
       {unbuyableUsed.length > 0 && (
         <div className="px-4 py-3 border-b border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40">
           <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
-            {unbuyableUsed.length === 1 ? "1 colour cannot be kitted" : `${unbuyableUsed.length} colours cannot be kitted`}
+            {unbuyableUsed.length === 1 ? "1 color cannot be kitted" : `${unbuyableUsed.length} colors cannot be kitted`}
           </p>
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
             DMC {unbuyableUsed.join(", ")} {unbuyableUsed.length === 1 ? "is" : "are"} stranded cotton
@@ -307,12 +307,12 @@ export default function ColorPicker() {
         <div className="px-4 py-3 border-b border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40">
           <p className="text-xs font-semibold text-sky-800 dark:text-sky-300">
             {restrictedUsed.length === 1
-              ? "1 colour is slow to restock"
-              : `${restrictedUsed.length} colours are slow to restock`}
+              ? "1 color is slow to restock"
+              : `${restrictedUsed.length} colors are slow to restock`}
           </p>
           <p className="text-xs text-sky-700 dark:text-sky-400 mt-1">
             DMC {restrictedUsed.join(", ")} {restrictedUsed.length === 1 ? "is" : "are"} sold as
-            Pearl Cotton Size 5 only through DMC&apos;s own new-colours bundle. Fine to keep —
+            Pearl Cotton Size 5 only through DMC&apos;s own new-colors bundle. Fine to keep —
             just check the skeins are here before this design is printed.
           </p>
         </div>
@@ -355,7 +355,7 @@ export default function ColorPicker() {
           onClick={() => setShowReplacePanel(!showReplacePanel)}
           className={`w-full py-2 px-3 rounded-lg text-sm flex items-center justify-center gap-2 ${
             showReplacePanel
-              ? "bg-orange-600 text-white"
+              ? "bg-white text-slate-900"
               : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
           }`}
         >
@@ -388,7 +388,7 @@ export default function ColorPicker() {
               onClick={() => setSelectingFor('from')}
               className={`flex-1 p-2 rounded-lg border-2 transition-all ${
                 selectingFor === 'from'
-                  ? 'border-orange-500 bg-slate-700'
+                  ? 'border-white bg-slate-700'
                   : 'border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
               }`}
             >
@@ -423,7 +423,7 @@ export default function ColorPicker() {
               onClick={() => setSelectingFor('to')}
               className={`flex-1 p-2 rounded-lg border-2 transition-all ${
                 selectingFor === 'to'
-                  ? 'border-orange-500 bg-slate-700'
+                  ? 'border-white bg-slate-700'
                   : 'border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
               }`}
             >
@@ -449,7 +449,7 @@ export default function ColorPicker() {
 
           {/* Selection hint */}
           {selectingFor && (
-            <p className="text-xs text-orange-400 text-center">
+            <p className="text-xs text-slate-300 text-center">
               Click a color below to select the &quot;{selectingFor}&quot; color
             </p>
           )}
@@ -458,7 +458,7 @@ export default function ColorPicker() {
           <button
             onClick={handleReplace}
             disabled={!replaceFrom || !replaceTo}
-            className="w-full py-2 px-3 rounded-lg text-sm bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full py-2 px-3 rounded-lg text-sm bg-rose-900 text-white hover:bg-rose-950 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Replace All
           </button>
@@ -559,7 +559,7 @@ export default function ColorPicker() {
         <div className="p-3 border-b border-slate-700 bg-sky-900/30 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs text-sky-300 uppercase tracking-wider font-medium">
-              Confirm colour
+              Confirm color
             </span>
             <button
               onClick={() => setPendingRestricted(null)}
@@ -590,7 +590,7 @@ export default function ColorPicker() {
               : inStockSet.size > 0
               ? "We hold none of it right now."
               : "Check stock before committing a design to it."}{" "}
-            Use it only if this is the colour you actually want.
+            Use it only if this is the color you actually want.
           </p>
 
           <div className="flex gap-2">
@@ -688,7 +688,7 @@ export default function ColorPicker() {
             // On the panel, not in a title: a tooltip is invisible on the
             // touch devices this editor is used on.
             <p className="text-[10px] text-amber-400 text-center">
-              Out of stock is temporary; this is not. Using it anyway leaves a colour the kit cannot
+              Out of stock is temporary; this is not. Using it anyway leaves a color the kit cannot
               be packed with.
             </p>
           )}
@@ -706,7 +706,7 @@ export default function ColorPicker() {
               className="flex-1 py-2 px-3 rounded-lg text-sm bg-slate-600 text-white hover:bg-slate-500"
               title={
                 isUnbuyable(recommendation.selected.dmcNumber)
-                  ? "Out of stock is temporary; this is not. The design will carry a colour that cannot be kitted."
+                  ? "Out of stock is temporary; this is not. The design will carry a color that cannot be kitted."
                   : undefined
               }
             >

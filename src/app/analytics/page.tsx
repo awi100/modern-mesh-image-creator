@@ -315,7 +315,7 @@ export default function AnalyticsPage() {
       <div className="dark min-h-screen bg-slate-900 flex items-center justify-center">
         <div className="text-center">
           <p className="text-red-400 mb-4">Failed to load analytics</p>
-          <button onClick={() => mutate()} className="px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600">
+          <button onClick={() => mutate()} className="min-h-10 md:min-h-0 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600">
             Retry
           </button>
         </div>
@@ -328,9 +328,9 @@ export default function AnalyticsPage() {
       {/* Header */}
       <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-40 safe-area-top">
         <div className="max-w-7xl mx-auto px-4 pt-2"><SectionNav /></div>
-        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex items-center gap-4">
-            <Link href="/" className="text-slate-400 hover:text-white" title="Home">
+            <Link href="/" className="w-10 h-10 -m-2 flex items-center justify-center text-slate-400 hover:text-white" title="Home">
               <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
               </svg>
@@ -346,7 +346,7 @@ export default function AnalyticsPage() {
                 {isValidating && <span className="text-slate-600">· refreshing…</span>}
               </p>
             </div>
-            <button onClick={() => mutate()} className="p-1.5 text-slate-400 hover:text-white" title="Refresh now">
+            <button onClick={() => mutate()} className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-white" title="Refresh now">
               <svg className={`w-5 h-5 ${isValidating ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
@@ -359,9 +359,9 @@ export default function AnalyticsPage() {
               <button
                 key={days}
                 onClick={() => setPeriodDays(days)}
-                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                   periodDays === days
-                    ? "bg-rose-900 text-white"
+                    ? "bg-white text-slate-900"
                     : "text-slate-400 hover:text-white hover:bg-slate-700"
                 }`}
               >
@@ -385,7 +385,7 @@ export default function AnalyticsPage() {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                className={`px-4 py-2 rounded-t-lg text-sm font-medium whitespace-nowrap transition-colors ${
+                className={`min-h-10 md:min-h-0 px-4 py-2 rounded-t-lg text-sm font-medium whitespace-nowrap transition-colors ${
                   activeTab === tab.id
                     ? "bg-slate-700 text-white"
                     : "text-slate-400 hover:text-white hover:bg-slate-800"
@@ -818,7 +818,7 @@ export default function AnalyticsPage() {
                 <Link
                   key={color.dmcNumber}
                   href={`/inventory/color/${color.dmcNumber}`}
-                  className="flex items-center gap-3 p-3 bg-slate-700/50 rounded-lg hover:bg-slate-700 transition-colors"
+                  className="min-h-10 md:min-h-0 flex items-center gap-3 p-3 bg-slate-700/50 rounded-lg hover:bg-slate-700 transition-colors"
                 >
                   <span className="text-slate-500 text-sm w-4">{i + 1}</span>
                   <div

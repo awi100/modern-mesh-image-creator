@@ -198,7 +198,7 @@ export default function KitComparePage() {
                     else next.add(folderName);
                     return next;
                   })}
-                  className="w-full px-4 py-3 flex items-center justify-between hover:bg-slate-700/50 transition-colors"
+                  className="min-h-10 md:min-h-0 w-full px-4 py-3 flex items-center justify-between hover:bg-slate-700/50 transition-colors"
                 >
                   <div className="flex items-center gap-2">
                     <svg className={`w-4 h-4 text-slate-400 transition-transform ${isCollectionExpanded ? "rotate-90" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">

@@ -385,7 +385,8 @@ const createInitialState = () => {
     layers: [initialLayer] as Layer[],
     activeLayerIndex: 0,
     currentTool: "pencil" as Tool,
-    currentColor: DMC_PEARL_COTTON[0],
+    // Black: the palette opens on Snow White, which cannot be seen on a blank canvas
+    currentColor: getDmcColorByNumber("310") ?? DMC_PEARL_COTTON[0],
     selection: null,
     selectionStart: null,
     moveStart: null,

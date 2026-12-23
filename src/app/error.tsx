@@ -39,13 +39,13 @@ export default function Error({
         <div className="flex gap-3 justify-center">
           <button
             onClick={() => reset()}
-            className="px-4 py-2 bg-rose-900 text-white rounded-lg hover:bg-rose-950 transition-colors"
+            className="min-h-10 md:min-h-0 px-4 py-2 bg-rose-900 text-white rounded-lg hover:bg-rose-950 transition-colors"
           >
             Try again
           </button>
           <Link
             href="/"
-            className="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 transition-colors"
+            className="inline-flex items-center min-h-10 md:min-h-0 px-4 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 transition-colors"
           >
             Go home
           </Link>

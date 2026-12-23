@@ -138,7 +138,7 @@ export default function EventsPage() {
             <button
               onClick={sync}
               disabled={syncing}
-              className="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white rounded-lg text-sm font-medium disabled:opacity-50"
+              className="min-h-10 md:min-h-0 px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white rounded-lg text-sm font-medium disabled:opacity-50"
             >
               {syncing ? "Syncing…" : "Sync from Ticket Tailor"}
             </button>

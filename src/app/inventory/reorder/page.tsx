@@ -153,7 +153,7 @@ export default function ReorderPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={copyList}
-              className="px-3 py-1.5 text-sm font-medium bg-rose-900 hover:bg-rose-800 text-white rounded-lg disabled:opacity-40"
+              className="min-h-10 md:min-h-0 px-3 py-1.5 text-sm font-medium bg-rose-900 hover:bg-rose-800 text-white rounded-lg disabled:opacity-40"
               disabled={!summary || summary.reorderNow + summary.reorderSoon === 0}
             >
               {copied ? "Copied!" : `Copy ${meta.label.toLowerCase()} list`}
@@ -175,8 +175,8 @@ export default function ReorderPage() {
               <button
                 key={k}
                 onClick={() => setKind(k)}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                  kind === k ? "bg-rose-900 text-white" : "text-slate-300 hover:bg-slate-700"
+                className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${
+                  kind === k ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-300 hover:bg-slate-700"
                 }`}
               >
                 {KIND_META[k].label}
@@ -211,8 +211,8 @@ export default function ReorderPage() {
                 <button
                   key={w}
                   onClick={() => setLeadWeeks((p) => ({ ...p, [kind]: w }))}
-                  className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                    lead === w ? "bg-rose-900 text-white" : "text-slate-300 hover:bg-slate-700"
+                  className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                    lead === w ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-300 hover:bg-slate-700"
                   }`}
                 >
                   {w}w
@@ -228,8 +228,8 @@ export default function ReorderPage() {
                   key={w}
                   onClick={() => setSafetyWeeks(w)}
                   title={`Flag anything under ${lead + w} weeks of supply`}
-                  className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                    safetyWeeks === w ? "bg-rose-900 text-white" : "text-slate-300 hover:bg-slate-700"
+                  className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                    safetyWeeks === w ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-300 hover:bg-slate-700"
                   }`}
                 >
                   +{w}w
@@ -245,8 +245,8 @@ export default function ReorderPage() {
                   key={m}
                   onClick={() => setTargetMonths(m)}
                   title={`Order enough to last ~${m} months`}
-                  className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                    targetMonths === m ? "bg-rose-900 text-white" : "text-slate-300 hover:bg-slate-700"
+                  className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                    targetMonths === m ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-300 hover:bg-slate-700"
                   }`}
                 >
                   {m}mo

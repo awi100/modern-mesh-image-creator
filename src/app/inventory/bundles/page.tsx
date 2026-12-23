@@ -98,7 +98,7 @@ export default function BundlesPage() {
         <div className="max-w-4xl mx-auto px-3 md:px-4 py-3 md:py-4 flex items-center justify-between gap-2">
           <h1 className="text-white font-semibold text-lg">Bundles</h1>
           <div className="flex items-center gap-2">
-            {!draft && <button onClick={() => setDraft(emptyDraft())} className="px-3 py-1.5 text-sm font-medium bg-rose-900 hover:bg-rose-800 text-white rounded-lg">New bundle</button>}
+            {!draft && <button onClick={() => setDraft(emptyDraft())} className="min-h-10 md:min-h-0 px-3 py-1.5 text-sm font-medium bg-rose-900 hover:bg-rose-800 text-white rounded-lg">New bundle</button>}
             <Link href="/inventory" className="text-sm text-slate-400 hover:text-white">← Inventory</Link>
           </div>
         </div>
@@ -153,7 +153,7 @@ export default function BundlesPage() {
                     <input type="number" min={1} value={c.quantity} onChange={(e) => setComp(i, { quantity: Math.max(1, Number(e.target.value) || 1) })}
                       className="w-16 px-2 py-1.5 bg-slate-900 border border-slate-600 rounded text-white text-sm text-center" title="Quantity" />
                     <button onClick={() => setDraft({ ...draft, components: draft.components.filter((_, j) => j !== i) })}
-                      className="p-1.5 text-slate-500 hover:text-red-400" title="Remove">✕</button>
+                      className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-1.5 text-slate-500 hover:text-red-400" title="Remove">✕</button>
                   </div>
                 ))}
               </div>
@@ -167,8 +167,8 @@ export default function BundlesPage() {
             </label>
 
             <div className="flex items-center gap-2">
-              <button onClick={save} disabled={saving} className="px-4 py-2 text-sm font-medium bg-rose-900 hover:bg-rose-800 disabled:opacity-50 text-white rounded-lg">{saving ? "Saving…" : "Save bundle"}</button>
-              <button onClick={() => setDraft(null)} className="px-4 py-2 text-sm text-slate-400 hover:text-white">Cancel</button>
+              <button onClick={save} disabled={saving} className="min-h-10 md:min-h-0 px-4 py-2 text-sm font-medium bg-rose-900 hover:bg-rose-800 disabled:opacity-50 text-white rounded-lg">{saving ? "Saving…" : "Save bundle"}</button>
+              <button onClick={() => setDraft(null)} className="min-h-10 md:min-h-0 px-4 py-2 text-sm text-slate-400 hover:text-white">Cancel</button>
             </div>
           </div>
         )}
@@ -193,8 +193,8 @@ export default function BundlesPage() {
                   <p className="text-xs text-slate-400 mt-1">{b.components.map(componentSummary).join(" · ") || "No components"}</p>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
-                  <button onClick={() => startEdit(b)} className="px-2 py-1 text-xs text-slate-300 hover:text-white bg-slate-700 rounded">Edit</button>
-                  <button onClick={() => remove(b)} className="px-2 py-1 text-xs text-red-400 hover:text-red-300">Delete</button>
+                  <button onClick={() => startEdit(b)} className="min-h-10 md:min-h-0 px-2 py-1 text-xs text-slate-300 hover:text-white bg-slate-700 rounded">Edit</button>
+                  <button onClick={() => remove(b)} className="min-h-10 md:min-h-0 px-2 py-1 text-xs text-red-400 hover:text-red-300">Delete</button>
                 </div>
               </div>
             ))}

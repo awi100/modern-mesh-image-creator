@@ -152,7 +152,7 @@ export function unbuyableAmong(dmcNumbers: Iterable<string>): string[] {
 export function availabilityNote(dmcNumber: string): string | null {
   switch (availabilityInPearl5(dmcNumber)) {
     case "unavailable":
-      return "DMC does not make this colour in Pearl Cotton Size 5 — it is stranded cotton only, so a kit cannot be packed with it.";
+      return "DMC does not make this color in Pearl Cotton Size 5 — it is stranded cotton only, so a kit cannot be packed with it.";
     case "available":
       return "Sold as Pearl Cotton Size 5.";
     default:

@@ -33,7 +33,7 @@ export default function BufferPicker({
             title={b.hint}
             aria-pressed={value === b.value}
             className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-              value === b.value ? "bg-rose-900 text-white" : "text-slate-300 hover:bg-slate-700"
+              value === b.value ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-300 hover:bg-slate-700"
             }`}
           >
             {b.label}

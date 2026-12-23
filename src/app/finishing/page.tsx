@@ -211,7 +211,7 @@ export default function FinishingPage() {
               resetForm();
               setShowForm(true);
             }}
-            className="px-4 py-2 bg-rose-900 text-white rounded-lg hover:bg-rose-950 text-sm"
+            className="min-h-10 md:min-h-0 px-4 py-2 bg-rose-900 text-white rounded-lg hover:bg-rose-950 text-sm"
           >
             New Project
           </button>
@@ -325,13 +325,13 @@ export default function FinishingPage() {
               <button
                 onClick={handleSubmit}
                 disabled={!form.designId || !form.person}
-                className="px-4 py-2 bg-rose-900 text-white rounded-lg text-sm hover:bg-rose-950 disabled:opacity-50"
+                className="min-h-10 md:min-h-0 px-4 py-2 bg-rose-900 text-white rounded-lg text-sm hover:bg-rose-950 disabled:opacity-50"
               >
                 {editingId ? "Save" : "Add Project"}
               </button>
               <button
                 onClick={resetForm}
-                className="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg text-sm hover:bg-slate-600"
+                className="min-h-10 md:min-h-0 px-4 py-2 bg-slate-700 text-slate-300 rounded-lg text-sm hover:bg-slate-600"
               >
                 Cancel
               </button>
@@ -345,9 +345,9 @@ export default function FinishingPage() {
             <button
               key={s}
               onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${
+              className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-lg text-sm transition-colors ${
                 statusFilter === s
-                  ? "bg-rose-900 text-white"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "bg-slate-800 text-slate-400 hover:text-white"
               }`}
             >
@@ -418,7 +418,7 @@ export default function FinishingPage() {
                     {project.status === "wip" && (
                       <button
                         onClick={() => markFinished(project)}
-                        className="text-xs px-2 py-1 bg-emerald-900/30 text-emerald-400 rounded hover:bg-emerald-900/50"
+                        className="min-h-10 md:min-h-0 text-xs px-2 py-1 bg-emerald-900/30 text-emerald-400 rounded hover:bg-emerald-900/50"
                       >
                         Mark Finished
                       </button>

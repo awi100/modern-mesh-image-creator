@@ -85,7 +85,7 @@ function SectionNavInner() {
             aria-current={active ? "page" : undefined}
             className={`px-3 py-2.5 md:py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
               active
-                ? "bg-rose-900 text-white"
+                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white"
             }`}
           >

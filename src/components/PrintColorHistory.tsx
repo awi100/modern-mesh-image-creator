@@ -94,7 +94,7 @@ export function PrintColorHistory({
       });
       if (!res.ok) throw new Error(`Save failed (${res.status})`);
       const data = await res.json();
-      if (data.unchanged) setError("These colours match the last saved run — nothing to record.");
+      if (data.unchanged) setError("These colors match the last saved run — nothing to record.");
       else { setError(null); setNote(""); }
       await load();
     } catch (e) {
@@ -106,7 +106,7 @@ export function PrintColorHistory({
 
   const restore = async (r: Revision) => {
     const when = new Date(r.createdAt).toLocaleDateString();
-    if (!confirm(`Bring back the print colours from ${when}? The current ones stay in the history.`)) return;
+    if (!confirm(`Bring back the print colors from ${when}? The current ones stay in the history.`)) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/designs/${designId}/print-colors`, {
@@ -129,7 +129,7 @@ export function PrintColorHistory({
   return (
     <div className="bg-slate-800 rounded-xl border border-slate-700">
       <div className="p-4 border-b border-slate-700">
-        <h2 className="text-lg font-semibold text-white">Print Colour History</h2>
+        <h2 className="text-lg font-semibold text-white">Print Color History</h2>
         <p className="text-sm text-slate-400 mt-1">
           What was sent to the printer each time, so this run can be compared with the last.
         </p>
@@ -148,13 +148,13 @@ export function PrintColorHistory({
           disabled={busy}
           className="px-4 py-2 border border-slate-600 hover:bg-slate-700 text-white rounded-lg text-sm font-medium disabled:opacity-50 whitespace-nowrap"
         >
-          {busy ? "Saving..." : "Save these colours"}
+          {busy ? "Saving..." : "Save these colors"}
         </button>
       </div>
 
       {unsaved && (
         <p className="px-4 py-2 text-xs text-amber-400 border-b border-slate-700">
-          The colours have moved since the last entry — save them to keep a record of this run.
+          The colors have moved since the last entry — save them to keep a record of this run.
         </p>
       )}
       {error && <p className="px-4 py-2 text-xs text-red-400 border-b border-slate-700">{error}</p>}
@@ -163,7 +163,7 @@ export function PrintColorHistory({
         <p className="p-4 text-sm text-slate-500">Loading…</p>
       ) : revisions.length === 0 ? (
         <p className="p-4 text-sm text-slate-500">
-          No history yet. The colours in use now are recorded automatically the first time you adjust one.
+          No history yet. The colors in use now are recorded automatically the first time you adjust one.
         </p>
       ) : (
         <ul className="divide-y divide-slate-700">
@@ -185,7 +185,7 @@ export function PrintColorHistory({
                     </div>
                     {r.note && <p className="text-sm text-slate-400 mt-1">{r.note}</p>}
                     <p className="text-xs text-slate-500 mt-1">
-                      {count === 0 ? "No adjustments — stock DMC colours" : `${count} colour${count === 1 ? "" : "s"} adjusted`}
+                      {count === 0 ? "No adjustments — stock DMC colors" : `${count} color${count === 1 ? "" : "s"} adjusted`}
                       {r.changed.length > 0 && ` · ${r.changed.length} changed from the entry before`}
                     </p>
                   </div>
@@ -212,9 +212,9 @@ export function PrintColorHistory({
                     {r.changed.map((c) => (
                       <span key={c.dmcNumber} className="inline-flex items-center gap-1 text-xs text-slate-400 bg-slate-900 rounded px-2 py-1">
                         <span className="text-slate-300">{c.dmcNumber}</span>
-                        <Swatch hex={c.from ?? baseHex(c.dmcNumber)} title={c.from ?? "stock colour"} />
+                        <Swatch hex={c.from ?? baseHex(c.dmcNumber)} title={c.from ?? "stock color"} />
                         <span className="text-slate-600">→</span>
-                        <Swatch hex={c.to ?? baseHex(c.dmcNumber)} title={c.to ?? "stock colour"} />
+                        <Swatch hex={c.to ?? baseHex(c.dmcNumber)} title={c.to ?? "stock color"} />
                         {c.to === null && <span className="text-slate-600">reset</span>}
                       </span>
                     ))}

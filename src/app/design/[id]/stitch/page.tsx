@@ -498,7 +498,7 @@ export default function StitchPage() {
               <label className="flex items-center gap-2 py-2.5 md:py-0 text-slate-300"><input type="checkbox" checked={isolate} onChange={(e) => setIsolate(e.target.checked)} /> Isolate color</label>
               <label className="flex items-center gap-2 py-2.5 md:py-0 text-slate-300"><input type="checkbox" checked={showSymbols} onChange={(e) => setShowSymbols(e.target.checked)} /> Symbols</label>
             </div>
-            <button onClick={() => setActiveColor(null)} className={`w-full text-left px-2 py-1.5 rounded text-sm ${activeColor === null ? "bg-slate-700 text-white" : "text-slate-300 hover:bg-slate-700/60"}`}>
+            <button onClick={() => setActiveColor(null)} className={`min-h-10 md:min-h-0 w-full text-left px-2 py-1.5 rounded text-sm ${activeColor === null ? "bg-slate-700 text-white" : "text-slate-300 hover:bg-slate-700/60"}`}>
               All colors {activeColor === null && <span className="text-slate-400">(tap any cell)</span>}
             </button>
           </div>
@@ -510,7 +510,7 @@ export default function StitchPage() {
               const isActive = activeColor === c.dmc;
               return (
                 <div key={c.dmc} className={`rounded-lg border ${isActive ? "border-emerald-600 bg-slate-700/60" : "border-transparent hover:bg-slate-700/40"}`}>
-                  <button onClick={() => setActiveColor(isActive ? null : c.dmc)} className="w-full flex items-center gap-2 p-1.5 text-left">
+                  <button onClick={() => setActiveColor(isActive ? null : c.dmc)} className="min-h-10 md:min-h-0 w-full flex items-center gap-2 p-1.5 text-left">
                     <span className="w-7 h-7 rounded flex items-center justify-center text-xs font-bold flex-shrink-0" style={{ backgroundColor: c.hex, color: textOn(c.hex) }}>{c.symbol}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1 text-sm">

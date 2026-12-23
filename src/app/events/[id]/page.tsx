@@ -402,13 +402,13 @@ export default function EventDetailPage() {
                   )}
                   {(x.kind === "voided_after_confirm" || x.kind === "override_changed_after_confirm") && (x.ttTicketIds ?? []).map((tid) => (
                     <button key={tid} onClick={() => ticketStock(tid, "restore")} disabled={busy}
-                      className="ml-2 px-2 py-0.5 rounded bg-amber-900/60 text-amber-100 hover:bg-amber-800 text-xs disabled:opacity-50">
+                      className="min-h-10 md:min-h-0 ml-2 px-2 py-0.5 rounded bg-amber-900/60 text-amber-100 hover:bg-amber-800 text-xs disabled:opacity-50">
                       Put this one back
                     </button>
                   ))}
                   {x.kind === "no_answer" && (
                     <button onClick={excludeUnanswered} disabled={busy}
-                      className="ml-2 px-2 py-0.5 rounded bg-amber-900/60 text-amber-100 hover:bg-amber-800 text-xs disabled:opacity-50">
+                      className="min-h-10 md:min-h-0 ml-2 px-2 py-0.5 rounded bg-amber-900/60 text-amber-100 hover:bg-amber-800 text-xs disabled:opacity-50">
                       Leave them out
                     </button>
                   )}
@@ -416,7 +416,7 @@ export default function EventDetailPage() {
                     <span className="ml-2 inline-flex flex-wrap gap-1">
                       {(x.ttTicketIds ?? []).map((tid) => (
                         <button key={tid} onClick={() => ticketStock(tid, "deduct")} disabled={busy}
-                          className="px-2 py-0.5 rounded bg-emerald-900/60 text-emerald-100 hover:bg-emerald-800 text-xs disabled:opacity-50">
+                          className="min-h-10 md:min-h-0 px-2 py-0.5 rounded bg-emerald-900/60 text-emerald-100 hover:bg-emerald-800 text-xs disabled:opacity-50">
                           Deduct {d.attendees.find((a) => a.ttTicketId === tid)?.attendeeName ?? tid}
                         </button>
                       ))}
@@ -440,7 +440,7 @@ export default function EventDetailPage() {
                   </div>
                   <DesignPicker onPick={(designId) => mapAnswer(u.answer, designId)} disabled={busy} />
                   <button onClick={() => mapAnswer(u.answer, null)} disabled={busy}
-                    className="px-3 py-2 text-xs text-slate-400 hover:text-white disabled:opacity-50 whitespace-nowrap">
+                    className="min-h-10 md:min-h-0 px-3 py-2 text-xs text-slate-400 hover:text-white disabled:opacity-50 whitespace-nowrap">
                     Not a canvas
                   </button>
                 </div>
@@ -508,7 +508,7 @@ export default function EventDetailPage() {
         {allDeducted(parts) && (
           <div className="text-right">
             <button onClick={() => undo(null)} disabled={busy}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 rounded-lg text-sm disabled:opacity-50">
+              className="min-h-10 md:min-h-0 px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 rounded-lg text-sm disabled:opacity-50">
               {busy ? "Working…" : "Undo both — put it all back"}
             </button>
           </div>
@@ -532,7 +532,7 @@ export default function EventDetailPage() {
                     onClick={() => setAttendeeSort(active ? flipAttendeeSort(attendeeSort) : fallback)}
                     aria-pressed={active}
                     title={active ? "Click again to reverse" : `Sort by ${ATTENDEE_SORT_LABELS[fallback]}`}
-                    className={`px-2 py-1 rounded-lg border transition-colors ${
+                    className={`min-h-10 md:min-h-0 px-2 py-1 rounded-lg border transition-colors ${
                       active
                         ? "bg-sky-900/60 border-sky-500 text-sky-200"
                         : "bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-400 hover:text-white"}`}
@@ -631,7 +631,7 @@ function PartCard({
       >
         <DeductionTable rows={rows} part={part} />
         <button onClick={onUndo} disabled={busy}
-          className="mt-4 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-sm disabled:opacity-50">
+          className="min-h-10 md:min-h-0 mt-4 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-sm disabled:opacity-50">
           {busy ? "Working…" : `Put the ${noun} back`}
         </button>
       </Card>
@@ -720,7 +720,7 @@ function PartCard({
       )}
 
       <button onClick={onDeduct} disabled={busy || !p.canConfirm}
-        className="px-5 py-3 bg-rose-900 hover:bg-rose-800 text-white rounded-lg font-medium disabled:opacity-40 disabled:cursor-not-allowed">
+        className="min-h-10 md:min-h-0 px-5 py-3 bg-rose-900 hover:bg-rose-800 text-white rounded-lg font-medium disabled:opacity-40 disabled:cursor-not-allowed">
         {busy ? "Deducting…"
           : p.total > 0
             ? `Deduct ${p.total} ${partNoun(part, p.total)} from home`

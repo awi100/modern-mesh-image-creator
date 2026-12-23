@@ -60,6 +60,9 @@ function generatePreviewImage(
   return canvas.toDataURL("image/png", 0.8);
 }
 
+/** Dispatched on window to save the design, as the Save button does. */
+export const SAVE_REQUEST_EVENT = "modernmesh:save-request";
+
 interface HeaderProps {
   onShowImageImport: () => void;
   onShowCanvasResize: () => void;
@@ -113,7 +116,12 @@ export default function Header({
   // The last Save was refused because the session had expired.
   const authFailedRef = useRef(false);
 
+  const savingRef = useRef(false);
+
   const handleSave = useCallback(async () => {
+    // Cmd+S twice on a new design would create it twice
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     // What this save covers; anything edited while it is in flight is not in it.
     const covered = readSaveState();
@@ -223,6 +231,7 @@ export default function Header({
         showToast("Failed to save. Please try again.", "error");
       }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }, [
@@ -262,8 +271,15 @@ export default function Header({
       authFailedRef.current = false;
       void handleSaveRef.current();
     };
+    // Cmd+S, sent by the editor's key handler. Auto-save does not cover a new
+    // design until it has been saved once.
+    const onSaveRequest = () => void handleSaveRef.current();
     window.addEventListener(SESSION_RESTORED_EVENT, onRestored);
-    return () => window.removeEventListener(SESSION_RESTORED_EVENT, onRestored);
+    window.addEventListener(SAVE_REQUEST_EVENT, onSaveRequest);
+    return () => {
+      window.removeEventListener(SESSION_RESTORED_EVENT, onRestored);
+      window.removeEventListener(SAVE_REQUEST_EVENT, onSaveRequest);
+    };
   }, []);
 
   const handleNameSubmit = () => {
@@ -281,7 +297,7 @@ export default function Header({
               onClick={() => router.push("/")}
               className="flex-shrink-0 flex items-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             >
-              <div className="w-8 h-8 border border-slate-300 dark:border-slate-600 rounded-lg flex items-center justify-center">
+              <div className="w-10 h-10 md:w-8 md:h-8 border border-slate-300 dark:border-slate-600 rounded-lg flex items-center justify-center">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                 </svg>
@@ -343,7 +359,7 @@ export default function Header({
             <Tooltip label="Kit" position="bottom">
               <Link
                 href={`/design/${designId}/kit`}
-                className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation flex items-center"
+                className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation flex items-center"
               >
                 <span className="md:hidden">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -357,7 +373,7 @@ export default function Header({
           <Tooltip label="Text" position="bottom">
             <button
               onClick={onShowTextDialog}
-              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
               <span className="md:hidden">Aa</span>
               <span className="hidden md:inline">Text</span>
@@ -366,7 +382,7 @@ export default function Header({
           <Tooltip label="Shapes" position="bottom">
             <button
               onClick={onShowShapeDialog}
-              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
               <span className="md:hidden">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -379,7 +395,7 @@ export default function Header({
           <Tooltip label="Import" position="bottom">
             <button
               onClick={onShowImageImport}
-              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
               <ImagePlus className="w-4 h-4 md:hidden" aria-hidden="true" />
               <span className="hidden md:inline">Import</span>
@@ -388,7 +404,7 @@ export default function Header({
           <Tooltip label="Resize" position="bottom">
             <button
               onClick={onShowCanvasResize}
-              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
               <Scaling className="w-4 h-4 md:hidden" aria-hidden="true" />
               <span className="hidden md:inline">Resize</span>
@@ -397,7 +413,7 @@ export default function Header({
           <Tooltip label="Export" position="bottom">
             <button
               onClick={onShowExport}
-              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
               <Download className="w-4 h-4 md:hidden" aria-hidden="true" />
               <span className="hidden md:inline">Export</span>
@@ -406,7 +422,7 @@ export default function Header({
           <Tooltip label="Preview" position="bottom">
             <button
               onClick={onShowDesignPreview}
-              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
               <Eye className="w-4 h-4 md:hidden" aria-hidden="true" />
               <span className="hidden md:inline">Preview</span>
@@ -462,7 +478,7 @@ export default function Header({
           <button
             onClick={handleSave}
             disabled={saving || autoSaveStatus === 'saving'}
-            className="sticky right-0 ml-auto md:static px-3 md:px-4 py-1.5 bg-rose-900 text-white rounded-lg hover:bg-rose-950 disabled:opacity-50 text-sm font-medium touch-manipulation"
+            className="sticky right-0 ml-auto md:static min-h-10 md:min-h-0 px-3 md:px-4 py-1.5 bg-rose-900 text-white rounded-lg hover:bg-rose-950 disabled:opacity-50 text-sm font-medium touch-manipulation"
           >
             {saving || autoSaveStatus === 'saving' ? "..." : designId ? "Save" : "Save"}
           </button>

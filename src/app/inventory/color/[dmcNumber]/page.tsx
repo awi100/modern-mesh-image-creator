@@ -193,7 +193,7 @@ export default function ColorDetailPage() {
       setPendingBackup("");
     } catch (error) {
       console.error("Error setting backup:", error);
-      saveFailed("the backup colour");
+      saveFailed("the backup color");
     } finally {
       setSavingBackup(false);
     }
@@ -314,9 +314,9 @@ export default function ColorDetailPage() {
                   type="button"
                   onClick={() => selectThreadSize(sz)}
                   aria-pressed={threadSize === sz}
-                  className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                  className={`min-h-10 md:min-h-0 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
                     threadSize === sz
-                      ? "bg-rose-900 text-white"
+                      ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                       : "bg-slate-700 text-slate-300 hover:bg-slate-600"
                   }`}
                   title={sz === 3 ? "Size 3 — used by 13ct intro kits" : "Size 5 — used by 18ct canvases"}
@@ -405,7 +405,7 @@ export default function ColorDetailPage() {
                 <button
                   onClick={() => handleSetBackup(pendingBackup)}
                   disabled={savingBackup || !pendingBackup.trim()}
-                  className="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 font-medium"
+                  className="min-h-10 md:min-h-0 px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 font-medium"
                 >
                   {savingBackup ? "Saving..." : "Save"}
                 </button>
@@ -414,7 +414,7 @@ export default function ColorDetailPage() {
                     setEditingBackup(false);
                     setPendingBackup("");
                   }}
-                  className="px-4 py-2 bg-slate-600 text-slate-300 rounded-lg hover:bg-slate-500"
+                  className="min-h-10 md:min-h-0 px-4 py-2 bg-slate-600 text-slate-300 rounded-lg hover:bg-slate-500"
                 >
                   Cancel
                 </button>
@@ -510,7 +510,7 @@ export default function ColorDetailPage() {
                     setPendingBackup(backupDmcNumber);
                     setEditingBackup(true);
                   }}
-                  className="px-4 py-2 bg-slate-600 text-slate-300 rounded-lg hover:bg-slate-500 text-sm"
+                  className="min-h-10 md:min-h-0 px-4 py-2 bg-slate-600 text-slate-300 rounded-lg hover:bg-slate-500 text-sm"
                 >
                   Change
                 </button>
@@ -519,7 +519,7 @@ export default function ColorDetailPage() {
           ) : (
             <button
               onClick={() => setEditingBackup(true)}
-              className="w-full py-4 border-2 border-dashed border-slate-600 rounded-lg text-slate-400 hover:text-amber-400 hover:border-amber-600 transition-colors"
+              className="min-h-10 md:min-h-0 w-full py-4 border-2 border-dashed border-slate-600 rounded-lg text-slate-400 hover:text-amber-400 hover:border-amber-600 transition-colors"
             >
               + Add backup color
             </button>
@@ -546,7 +546,7 @@ export default function ColorDetailPage() {
                 <Link
                   key={design.id}
                   href={`/design/${design.id}/info`}
-                  className="flex items-center gap-4 p-3 bg-slate-700/50 rounded-lg hover:bg-slate-700 transition-colors"
+                  className="min-h-10 md:min-h-0 flex items-center gap-4 p-3 bg-slate-700/50 rounded-lg hover:bg-slate-700 transition-colors"
                 >
                   {design.previewImageUrl ? (
                     <img
@@ -616,7 +616,7 @@ export default function ColorDetailPage() {
                   <Link
                     key={design.id}
                     href={`/design/${design.id}/info`}
-                    className="flex items-center gap-4 p-3 bg-slate-700/50 rounded-lg hover:bg-slate-700 transition-colors"
+                    className="min-h-10 md:min-h-0 flex items-center gap-4 p-3 bg-slate-700/50 rounded-lg hover:bg-slate-700 transition-colors"
                   >
                     {design.previewImageUrl ? (
                       <img
