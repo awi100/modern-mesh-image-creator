@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useMemo } from "react";
 import { useEditorStore } from "@/lib/store";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 
@@ -12,6 +12,7 @@ export default function MetricsPanel() {
     meshCount,
     gridWidth,
     gridHeight,
+    layers,
     getCompositeGrid,
     stitchType,
     bufferPercent,
@@ -22,8 +23,9 @@ export default function MetricsPanel() {
     getTotalStitches,
   } = useEditorStore();
 
-  // Get composite grid for preview
-  const grid = getCompositeGrid();
+  // The picture for the preview, new only when a layer changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const grid = useMemo(() => getCompositeGrid(), [layers, getCompositeGrid]);
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
   const usedColors = getUsedColors();
@@ -69,7 +71,7 @@ export default function MetricsPanel() {
         }
       }
     }
-  }, [getCompositeGrid, gridWidth, gridHeight]);
+  }, [grid, gridWidth, gridHeight]);
 
   return (
     <div className="bg-white dark:bg-slate-800 lg:border-l border-slate-200 dark:border-slate-700 w-full lg:w-72 flex flex-col overflow-auto flex-shrink-0">

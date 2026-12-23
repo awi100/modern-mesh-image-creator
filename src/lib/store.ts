@@ -550,17 +550,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   replaceAllColor: (oldColor, newColor) => {
-    const { layers, activeLayerIndex } = get();
-    const activeLayer = layers[activeLayerIndex];
-    if (!activeLayer || activeLayer.locked) return;
+    // The dialogs offer every colour in the picture, whichever layer it is on,
+    // so this covers every layer that shows. It used to change only the active
+    // one, and did nothing at all to a colour drawn somewhere else.
+    const has = (layer: Layer) =>
+      layer.visible && !layer.locked && layer.grid.some((row) => row.includes(oldColor));
+    if (!get().layers.some(has)) return;
 
     get().saveToHistory();
-    const newGrid = replaceColor(activeLayer.grid, oldColor, newColor);
-
-    const newLayers = [...layers];
-    newLayers[activeLayerIndex] = { ...activeLayer, grid: newGrid };
-
-    set({ layers: newLayers, isDirty: true });
+    set((state) => ({
+      layers: state.layers.map((layer) =>
+        has(layer) ? { ...layer, grid: replaceColor(layer.grid, oldColor, newColor) } : layer
+      ),
+      isDirty: true,
+    }));
   },
 
   drawRectangle: (x1, y1, x2, y2, color, filled) => {
