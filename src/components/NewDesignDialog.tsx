@@ -230,13 +230,13 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
                 onClick={() => handleSelectPreset(preset.width, preset.height)}
                 className={`p-3 text-left rounded-lg border transition-colors ${
                   widthInches === preset.width && heightInches === preset.height && !showCustom
-                    ? "bg-rose-900/30 border-rose-800"
+                    ? "bg-rose-50 dark:bg-rose-900/30 border-rose-800"
                     : "bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500"
                 }`}
               >
                 <p className={`font-medium ${
                   widthInches === preset.width && heightInches === preset.height && !showCustom
-                    ? "text-rose-300"
+                    ? "text-rose-800 dark:text-rose-300"
                     : "text-slate-900 dark:text-white"
                 }`}>
                   {preset.name}
@@ -248,11 +248,11 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
               onClick={() => setShowCustom(true)}
               className={`p-3 text-left rounded-lg border transition-colors ${
                 showCustom
-                  ? "bg-rose-900/30 border-rose-800"
+                  ? "bg-rose-50 dark:bg-rose-900/30 border-rose-800"
                   : "bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500"
               }`}
             >
-              <p className={`font-medium ${showCustom ? "text-rose-300" : "text-slate-900 dark:text-white"}`}>
+              <p className={`font-medium ${showCustom ? "text-rose-800 dark:text-rose-300" : "text-slate-900 dark:text-white"}`}>
                 Custom Size
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">Enter dimensions</p>
@@ -329,13 +329,13 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
                     onClick={() => handleSelectPreset(preset.widthInches, preset.heightInches)}
                     className={`p-3 text-left rounded-lg border transition-colors relative group ${
                       widthInches === preset.widthInches && heightInches === preset.heightInches && !showCustom
-                        ? "bg-rose-900/30 border-rose-800"
+                        ? "bg-rose-50 dark:bg-rose-900/30 border-rose-800"
                         : "bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500"
                     }`}
                   >
                     <p className={`font-medium pr-12 ${
                       widthInches === preset.widthInches && heightInches === preset.heightInches && !showCustom
-                        ? "text-rose-300"
+                        ? "text-rose-800 dark:text-rose-300"
                         : "text-slate-900 dark:text-white"
                     }`}>
                       {preset.name}
@@ -441,11 +441,11 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
         )}
 
         {/* Preview info */}
-        <div className="mb-6 p-3 bg-rose-900/20 border border-rose-800/30 rounded-lg">
-          <p className="text-sm text-rose-300">
+        <div className="mb-6 p-3 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800/30 rounded-lg">
+          <p className="text-sm text-rose-700 dark:text-rose-300">
             Canvas: <span className="text-slate-900 dark:text-white font-medium">{widthInches}" × {heightInches}"</span> at {meshCount} mesh
           </p>
-          <p className="text-sm text-rose-300">
+          <p className="text-sm text-rose-700 dark:text-rose-300">
             Grid: <span className="text-slate-900 dark:text-white font-medium">{gridWidth} × {gridHeight}</span> stitches
           </p>
         </div>
