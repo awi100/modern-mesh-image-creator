@@ -631,7 +631,7 @@ export default function KitPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+      <div className="dark min-h-screen bg-slate-900 flex items-center justify-center">
         <div className="text-white flex items-center gap-3">
           <svg className="animate-spin h-6 w-6" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -645,7 +645,7 @@ export default function KitPage() {
 
   if (!design) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+      <div className="dark min-h-screen bg-slate-900 flex items-center justify-center">
         <div className="text-center">
           <p className="text-white text-lg mb-4">Design not found</p>
           <Link href="/" className="text-rose-400 hover:text-rose-300">
@@ -661,7 +661,7 @@ export default function KitPage() {
   const threadSize = threadSizeForMesh(design.meshCount as MeshCount);
 
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="dark min-h-screen bg-slate-900">
       {/* Header */}
       <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-40 safe-area-top">
         <div className="max-w-5xl mx-auto px-3 md:px-4 py-3 md:py-4 flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3">

@@ -538,12 +538,12 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
                   }}
                   className={`px-3 py-2 text-sm rounded-lg border transition-colors text-left ${
                     newWidthInches === preset.width && newHeightInches === preset.height
-                      ? "bg-rose-900/30 border-rose-800 text-rose-300"
+                      ? "bg-slate-100 dark:bg-slate-700 border-slate-900 dark:border-white text-slate-900 dark:text-white"
                       : "bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500"
                   }`}
                 >
                   {preset.name}
-                  <span className="text-slate-500 ml-1">({preset.width}×{preset.height})</span>
+                  <span className="text-slate-500 dark:text-slate-400 ml-1">({preset.width}×{preset.height})</span>
                 </button>
               ))}
               {customPresets.map((preset) => (
@@ -555,12 +555,12 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
                   }}
                   className={`px-3 py-2 text-sm rounded-lg border transition-colors text-left ${
                     newWidthInches === preset.widthInches && newHeightInches === preset.heightInches
-                      ? "bg-rose-900/30 border-rose-800 text-rose-300"
+                      ? "bg-slate-100 dark:bg-slate-700 border-slate-900 dark:border-white text-slate-900 dark:text-white"
                       : "bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500"
                   }`}
                 >
                   {preset.name}
-                  <span className="text-slate-500 ml-1">({preset.widthInches}×{preset.heightInches})</span>
+                  <span className="text-slate-500 dark:text-slate-400 ml-1">({preset.widthInches}×{preset.heightInches})</span>
                 </button>
               ))}
             </div>
@@ -627,7 +627,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
               <label
                 className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                   resizeMode === "scale"
-                    ? "bg-rose-900/20 border-rose-800"
+                    ? "bg-slate-100 dark:bg-slate-700 border-slate-900 dark:border-white"
                     : "bg-slate-100 dark:bg-slate-700/50 border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500"
                 }`}
               >
@@ -650,7 +650,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
               <label
                 className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                   resizeMode === "crop"
-                    ? "bg-rose-900/20 border-rose-800"
+                    ? "bg-slate-100 dark:bg-slate-700 border-slate-900 dark:border-white"
                     : "bg-slate-100 dark:bg-slate-700/50 border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500"
                 }`}
               >
@@ -675,10 +675,10 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
           {/* Trim to Content */}
           <button
             onClick={handleTrimToContent}
-            className="w-full px-4 py-3 bg-emerald-900/30 border border-emerald-700 rounded-lg text-emerald-300 hover:bg-emerald-800/30 transition-colors text-sm font-medium"
+            className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-sm font-medium"
           >
             Trim to Content
-            <span className="block text-xs text-emerald-400/70 font-normal mt-0.5">
+            <span className="block text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">
               Auto-crop empty space around the design
             </span>
           </button>
@@ -687,7 +687,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
           {resizeMode === "crop" && (
             <div>
               <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">Drag edges to crop</label>
-              <p className="text-xs text-slate-500 mb-3">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
                 Drag the red handles to adjust what gets cropped from each side
               </p>
               <div ref={previewRef} className="relative flex justify-center items-center bg-slate-200 dark:bg-slate-900 rounded-lg p-4">
@@ -708,7 +708,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
                       <div className="w-6 h-0.5 bg-white/70 rounded" />
                     </div>
                     {cropOffsets.top > 0 && (
-                      <span className="absolute left-1/2 -translate-x-1/2 -top-5 text-xs text-rose-400 whitespace-nowrap">
+                      <span className="absolute left-1/2 -translate-x-1/2 -top-5 font-mono text-xs text-slate-900 dark:text-white whitespace-nowrap">
                         -{cropOffsets.top} rows
                       </span>
                     )}
@@ -727,7 +727,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
                       <div className="w-6 h-0.5 bg-white/70 rounded" />
                     </div>
                     {cropOffsets.bottom > 0 && (
-                      <span className="absolute left-1/2 -translate-x-1/2 -bottom-5 text-xs text-rose-400 whitespace-nowrap">
+                      <span className="absolute left-1/2 -translate-x-1/2 -bottom-5 font-mono text-xs text-slate-900 dark:text-white whitespace-nowrap">
                         -{cropOffsets.bottom} rows
                       </span>
                     )}
@@ -746,7 +746,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
                       <div className="w-0.5 h-6 bg-white/70 rounded" />
                     </div>
                     {cropOffsets.left > 0 && (
-                      <span className="absolute top-1/2 -translate-y-1/2 -left-8 text-xs text-rose-400 whitespace-nowrap">
+                      <span className="absolute top-1/2 -translate-y-1/2 -left-8 font-mono text-xs text-slate-900 dark:text-white whitespace-nowrap">
                         -{cropOffsets.left}
                       </span>
                     )}
@@ -765,7 +765,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
                       <div className="w-0.5 h-6 bg-white/70 rounded" />
                     </div>
                     {cropOffsets.right > 0 && (
-                      <span className="absolute top-1/2 -translate-y-1/2 -right-8 text-xs text-rose-400 whitespace-nowrap">
+                      <span className="absolute top-1/2 -translate-y-1/2 -right-8 font-mono text-xs text-slate-900 dark:text-white whitespace-nowrap">
                         -{cropOffsets.right}
                       </span>
                     )}
@@ -779,13 +779,13 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
                   onClick={() => setCropOffsets({ top: 0, bottom: 0, left: 0, right: 0 })}
                   className="mt-2 w-full py-1.5 text-sm text-slate-400 hover:text-white transition-colors"
                 >
-                  ↩️ Reset Crop
+                  Reset crop
                 </button>
               )}
 
               {/* Crop summary */}
               {hasInteractiveCrop && (
-                <div className="mt-2 p-2 bg-rose-900/20 border border-rose-800/50 rounded text-xs text-rose-300">
+                <div className="mt-2 p-2 bg-slate-100 dark:bg-slate-700 rounded text-xs text-slate-700 dark:text-slate-300">
                   Cropping to {effectiveCrop.width} × {effectiveCrop.height} stitches
                 </div>
               )}
@@ -795,7 +795,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
           {/* New size preview */}
           <div className={`p-3 rounded-lg border ${
             isSizeChanged
-              ? "bg-rose-900/20 border-rose-800/50"
+              ? "bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600"
               : "bg-slate-100 dark:bg-slate-700/50 border-slate-300 dark:border-slate-600"
           }`}>
             <div className="flex items-center justify-between mb-1">

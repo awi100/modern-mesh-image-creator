@@ -6,12 +6,11 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 
 export default function HelpPage() {
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="dark min-h-screen bg-slate-900">
       {/* Header */}
       <header className="bg-slate-800 border-b border-slate-700 px-4 py-3 sticky top-0 z-40 safe-area-top">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
-            <span className="text-xl">🧵</span>
             <span className="text-white font-semibold">Modern Mesh</span>
           </Link>
           <Link
@@ -179,16 +178,15 @@ export default function HelpPage() {
             <div className="space-y-4">
               <div className="grid gap-4">
                 {[
-                  { icon: "✏️", name: "Pencil", desc: "Draw single pixels. Tap to place a pixel, or drag to pan the canvas. After a short hold (~120ms), dragging will draw." },
-                  { icon: "✋", name: "Pan", desc: "Move around the canvas without drawing. Perfect for navigating large designs or touch devices." },
-                  { icon: "🖌️", name: "Brush", desc: "Paint multiple pixels at once. Use +/- buttons to adjust size (1-10 pixels)." },
-                  { icon: "🧼", name: "Eraser", desc: "Remove color from pixels. Choose S (1px), M (3px), or L (7px) size." },
-                  { icon: "🪣", name: "Fill", desc: "Flood-fill connected areas with the current color." },
-                  { icon: "⬜", name: "Rectangle", desc: "Click and drag to draw filled rectangles with the current color." },
-                  { icon: "💧", name: "Eyedropper", desc: "Click any pixel to pick its color. Automatically switches to Pencil tool after picking." },
+                  { name: "Pencil", desc: "Draw single pixels. Tap to place a pixel, or drag to pan the canvas. After a short hold (~120ms), dragging will draw." },
+                  { name: "Pan", desc: "Move around the canvas without drawing. Perfect for navigating large designs or touch devices." },
+                  { name: "Brush", desc: "Paint multiple pixels at once. Use +/- buttons to adjust size (1-10 pixels)." },
+                  { name: "Eraser", desc: "Remove color from pixels. Choose S (1px), M (3px), or L (7px) size." },
+                  { name: "Fill", desc: "Flood-fill connected areas with the current color." },
+                  { name: "Rectangle", desc: "Click and drag to draw filled rectangles with the current color." },
+                  { name: "Eyedropper", desc: "Click any pixel to pick its color. Automatically switches to Pencil tool after picking." },
                 ].map((tool) => (
                   <div key={tool.name} className="flex items-start gap-3 p-3 bg-slate-800 rounded-lg">
-                    <span className="text-2xl">{tool.icon}</span>
                     <div>
                       <p className="text-white font-medium">{tool.name}</p>
                       <p className="text-sm text-slate-400">{tool.desc}</p>
@@ -207,14 +205,12 @@ export default function HelpPage() {
             <div className="space-y-4">
               <div className="grid gap-4">
                 <div className="flex items-start gap-3 p-3 bg-slate-800 rounded-lg">
-                  <span className="text-2xl">⬚</span>
                   <div>
                     <p className="text-white font-medium">Select Tool</p>
                     <p className="text-sm text-slate-400">Click and drag to select a rectangular area. Click inside an existing selection and drag to move it.</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3 p-3 bg-slate-800 rounded-lg">
-                  <span className="text-2xl">🪄</span>
                   <div>
                     <p className="text-white font-medium">Magic Wand</p>
                     <p className="text-sm text-slate-400">Click to select all connected pixels of the same color.</p>
@@ -238,8 +234,8 @@ export default function HelpPage() {
               <h3 className="text-lg font-semibold text-white mt-6">Mirror to Opposite Side</h3>
               <p>Create symmetric designs by mirroring your selection to the opposite side of the canvas:</p>
               <ul className="list-disc list-inside space-y-2 ml-4 mt-2">
-                <li><strong className="text-white">Mirror ↔</strong>: Copy and flip your selection to the opposite horizontal side</li>
-                <li><strong className="text-white">Mirror ↕</strong>: Copy and flip your selection to the opposite vertical side</li>
+                <li><strong className="text-white">Mirror H</strong>: Copy and flip your selection to the opposite horizontal side</li>
+                <li><strong className="text-white">Mirror V</strong>: Copy and flip your selection to the opposite vertical side</li>
               </ul>
               <p className="text-sm text-slate-400 mt-2">This is perfect for creating symmetric borders, corners, or balanced compositions. The original selection stays in place while a mirrored copy is placed on the opposite side.</p>
 
@@ -281,10 +277,10 @@ export default function HelpPage() {
               <h3 className="text-lg font-semibold text-white mt-6">Flip Before Pasting</h3>
               <p>While in paste placement mode, you can flip the content before placing it:</p>
               <ul className="list-disc list-inside space-y-2 ml-4">
-                <li><strong className="text-white">↔️ Flip Horizontal</strong>: Mirror the content left-to-right</li>
-                <li><strong className="text-white">↕️ Flip Vertical</strong>: Mirror the content top-to-bottom</li>
+                <li><strong className="text-white">Flip Horizontal</strong>: Mirror the content left-to-right</li>
+                <li><strong className="text-white">Flip Vertical</strong>: Mirror the content top-to-bottom</li>
               </ul>
-              <p className="text-sm text-slate-400 mt-2">The flip buttons appear in the blue placement bar at the top of the canvas.</p>
+              <p className="text-sm text-slate-400 mt-2">The flip buttons appear in the placement bar at the bottom of the canvas.</p>
             </div>
           </section>
 
@@ -298,8 +294,8 @@ export default function HelpPage() {
 
               <h3 className="text-lg font-semibold text-white mt-6">Layer Controls</h3>
               <ul className="list-disc list-inside space-y-2 ml-4">
-                <li><strong className="text-white">👁️ Visibility</strong>: Toggle layer visibility on/off</li>
-                <li><strong className="text-white">🔒 Lock</strong>: Prevent accidental edits to a layer</li>
+                <li><strong className="text-white">Visibility</strong>: Toggle layer visibility on/off</li>
+                <li><strong className="text-white">Lock</strong>: Prevent accidental edits to a layer</li>
                 <li><strong className="text-white">Opacity</strong>: Adjust layer transparency (0-100%)</li>
                 <li><strong className="text-white">Rename</strong>: Click on layer name to edit</li>
               </ul>
@@ -464,7 +460,7 @@ export default function HelpPage() {
               </ul>
 
               <h3 className="text-lg font-semibold text-white mt-6">Eyedropper Tool</h3>
-              <p>Select the Eyedropper tool (💧) and click on any pixel in your design to pick that color.</p>
+              <p>Select the Eyedropper tool and click on any pixel in your design to pick that color.</p>
             </div>
           </section>
 
@@ -507,14 +503,14 @@ export default function HelpPage() {
               <h3 className="text-lg font-semibold text-white mt-6">Transform Options</h3>
               <p>Found in the toolbar. When you have a selection, transforms apply only to the selected area. Without a selection, they apply to the entire canvas.</p>
               <ul className="list-disc list-inside space-y-2 ml-4">
-                <li><strong className="text-white">↔️ Flip Horizontal</strong>: Mirror left-to-right</li>
-                <li><strong className="text-white">↕️ Flip Vertical</strong>: Mirror top-to-bottom</li>
-                <li><strong className="text-white">↻ Rotate 90°</strong>: Rotate clockwise</li>
+                <li><strong className="text-white">Flip Horizontal</strong>: Mirror left-to-right</li>
+                <li><strong className="text-white">Flip Vertical</strong>: Mirror top-to-bottom</li>
+                <li><strong className="text-white">Rotate 90°</strong>: Rotate clockwise</li>
               </ul>
 
               <h3 className="text-lg font-semibold text-white mt-6">Display Options</h3>
               <ul className="list-disc list-inside space-y-2 ml-4">
-                <li><strong className="text-white">#️⃣ Grid</strong>: Show/hide pixel grid lines</li>
+                <li><strong className="text-white">Grid</strong>: Show/hide pixel grid lines</li>
                 <li><strong className="text-white">Aa Symbols</strong>: Show/hide color symbols on pixels (helpful for distinguishing similar colors)</li>
               </ul>
             </div>
@@ -530,20 +526,20 @@ export default function HelpPage() {
               <ul className="list-disc list-inside space-y-2 ml-4">
                 <li><strong className="text-white">Mouse wheel</strong>: Scroll to zoom in/out (zooms toward cursor)</li>
                 <li><strong className="text-white">Pinch gesture</strong>: Two fingers on touch devices</li>
-                <li><strong className="text-white">🔄 Reset button</strong>: Click in toolbar to reset to 100% and recenter</li>
+                <li><strong className="text-white">Reset button</strong>: Click in toolbar to reset to 100% and recenter</li>
               </ul>
               <p className="text-sm text-slate-400">The current zoom level is shown in the toolbar (e.g., "150%").</p>
 
               <h3 className="text-lg font-semibold text-white mt-6">Panning</h3>
               <ul className="list-disc list-inside space-y-2 ml-4">
-                <li><strong className="text-white">✋ Pan tool</strong>: Click and drag to move the canvas freely</li>
+                <li><strong className="text-white">Pan tool</strong>: Click and drag to move the canvas freely</li>
                 <li><strong className="text-white">Pencil tool</strong>: Drag to pan (activates after ~6 pixels of movement)</li>
                 <li><strong className="text-white">Two-finger drag</strong>: On touch devices</li>
               </ul>
 
               <div className="p-4 bg-slate-800 rounded-lg mt-4">
                 <p className="text-white font-medium mb-2">Pro Tip</p>
-                <p className="text-sm text-slate-400">Use the Pan tool (✋) when navigating large designs. It's dedicated to movement only, so you won't accidentally draw.</p>
+                <p className="text-sm text-slate-400">Use the Pan tool when navigating large designs. It's dedicated to movement only, so you won't accidentally draw.</p>
               </div>
             </div>
           </section>
@@ -727,7 +723,7 @@ export default function HelpPage() {
 
               <div className="p-4 bg-slate-800 rounded-lg mt-4">
                 <p className="text-white font-medium mb-2">iPad Tip</p>
-                <p className="text-sm text-slate-400">Use the <strong>Pan tool (✋)</strong> when you want to navigate without accidentally placing pixels. Two fingers always pan and zoom regardless of the active tool.</p>
+                <p className="text-sm text-slate-400">Use the <strong>Pan tool</strong> when you want to navigate without accidentally placing pixels. Two fingers always pan and zoom regardless of the active tool.</p>
               </div>
 
               <div className="p-4 bg-slate-800 rounded-lg mt-4">

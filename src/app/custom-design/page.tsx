@@ -567,7 +567,7 @@ export default function CustomDesignPage() {
   const currentStepIndex = steps.findIndex(s => s.key === currentStep);
 
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="dark min-h-screen bg-slate-900">
       {/* Header */}
       <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-40 safe-area-top">
         <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">

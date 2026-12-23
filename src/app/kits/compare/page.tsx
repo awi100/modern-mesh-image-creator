@@ -140,14 +140,14 @@ export default function KitComparePage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+      <div className="dark min-h-screen bg-slate-900 flex items-center justify-center">
         <div className="text-slate-400">Loading kits...</div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="dark min-h-screen bg-slate-900">
       <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-40 safe-area-top">
         <div className="max-w-6xl mx-auto px-3 md:px-4 pt-2"><SectionNav /></div>
         <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
@@ -204,7 +204,7 @@ export default function KitComparePage() {
                     <svg className={`w-4 h-4 text-slate-400 transition-transform ${isCollectionExpanded ? "rotate-90" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
-                    <span className="text-white font-semibold">📁 {folderName}</span>
+                    <span className="text-white font-semibold">{folderName}</span>
                     <span className="text-xs text-slate-400">
                       {pairs.length} design{pairs.length !== 1 ? "s" : ""}
                       {pairedInCollection > 0 && `, ${pairedInCollection} matched`}

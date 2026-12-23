@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEditorStore } from "@/lib/store";
 import type { MeshCount } from "@/lib/yarn-calculator";
@@ -183,7 +184,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
             onClick={onClose}
             className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           >
-            ✕
+            <X className="w-5 h-5" aria-label="Close" />
           </button>
         </div>
 
@@ -209,7 +210,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
                 onClick={() => setMeshCount(m)}
                 className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${
                   meshCount === m
-                    ? m === 13 ? "bg-purple-700 text-white" : "bg-rose-900 text-white"
+                    ? m === 13 ? "bg-purple-700 text-white" : "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                     : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600"
                 }`}
               >
@@ -230,13 +231,13 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
                 onClick={() => handleSelectPreset(preset.width, preset.height)}
                 className={`p-3 text-left rounded-lg border transition-colors ${
                   widthInches === preset.width && heightInches === preset.height && !showCustom
-                    ? "bg-rose-50 dark:bg-rose-900/30 border-rose-800"
+                    ? "bg-slate-100 dark:bg-slate-700 border-slate-900 dark:border-white"
                     : "bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500"
                 }`}
               >
                 <p className={`font-medium ${
                   widthInches === preset.width && heightInches === preset.height && !showCustom
-                    ? "text-rose-800 dark:text-rose-300"
+                    ? "text-slate-900 dark:text-white"
                     : "text-slate-900 dark:text-white"
                 }`}>
                   {preset.name}
@@ -248,11 +249,11 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
               onClick={() => setShowCustom(true)}
               className={`p-3 text-left rounded-lg border transition-colors ${
                 showCustom
-                  ? "bg-rose-50 dark:bg-rose-900/30 border-rose-800"
+                  ? "bg-slate-100 dark:bg-slate-700 border-slate-900 dark:border-white"
                   : "bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500"
               }`}
             >
-              <p className={`font-medium ${showCustom ? "text-rose-800 dark:text-rose-300" : "text-slate-900 dark:text-white"}`}>
+              <p className={`font-medium ${showCustom ? "text-slate-900 dark:text-white" : "text-slate-900 dark:text-white"}`}>
                 Custom Size
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">Enter dimensions</p>
@@ -329,13 +330,13 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
                     onClick={() => handleSelectPreset(preset.widthInches, preset.heightInches)}
                     className={`p-3 text-left rounded-lg border transition-colors relative group ${
                       widthInches === preset.widthInches && heightInches === preset.heightInches && !showCustom
-                        ? "bg-rose-50 dark:bg-rose-900/30 border-rose-800"
+                        ? "bg-slate-100 dark:bg-slate-700 border-slate-900 dark:border-white"
                         : "bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500"
                     }`}
                   >
                     <p className={`font-medium pr-12 ${
                       widthInches === preset.widthInches && heightInches === preset.heightInches && !showCustom
-                        ? "text-rose-800 dark:text-rose-300"
+                        ? "text-slate-900 dark:text-white"
                         : "text-slate-900 dark:text-white"
                     }`}>
                       {preset.name}
@@ -344,7 +345,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
                     <div className="absolute top-1 right-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button
                         onClick={(e) => handleStartEdit(preset, e)}
-                        className="p-1 text-slate-500 hover:text-rose-400"
+                        className="p-1 text-slate-500 dark:text-slate-400 hover:text-rose-400"
                         title="Edit preset"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -353,7 +354,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
                       </button>
                       <button
                         onClick={(e) => handleDeletePreset(preset.id, e)}
-                        className="p-1 text-slate-500 hover:text-red-400"
+                        className="p-1 text-slate-500 dark:text-slate-400 hover:text-red-400"
                         title="Delete preset"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

@@ -63,7 +63,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#881337",
+  themeColor: "#74303d",
   width: "device-width",
   initialScale: 1,
   // Pinch-zoom stays enabled (WCAG 1.4.4). This was disabled to stop iOS

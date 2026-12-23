@@ -5,6 +5,7 @@
 // src/lib/round-canvas.ts for why a stamped circle falls short.
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { X } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import { compositeLayers } from "@/lib/color-utils";
 import { useToast } from "@/components/Toast";
@@ -106,7 +107,7 @@ export function RoundGuideStatus({ guide }: { guide: RoundGuideState }) {
   return (
     <div className="absolute bottom-5 left-3 z-20 max-w-[calc(100%-1.5rem)] bg-white/95 dark:bg-slate-800/95 backdrop-blur-sm rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs text-slate-700 dark:text-slate-200">
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="font-semibold text-sky-700 dark:text-sky-300">◯ {guide.inches}in round</span>
+        <span className="font-semibold text-slate-900 dark:text-white">{guide.inches}in round</span>
         {rim > 0 ? (
           <>
             <span>
@@ -122,14 +123,14 @@ export function RoundGuideStatus({ guide }: { guide: RoundGuideState }) {
             </button>
           </>
         ) : (
-          <span className="text-emerald-700 dark:text-emerald-400">✓ stitched all the way round</span>
+          <span className="text-emerald-700 dark:text-emerald-400">Stitched all the way round</span>
         )}
         <button
           onClick={guide.hide}
-          className="ml-auto text-slate-400 hover:text-slate-700 dark:hover:text-white"
+          className="ml-auto text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white"
           title="Hide the round guide"
         >
-          ✕
+          <X className="w-3.5 h-3.5" aria-label="Hide the round guide" />
         </button>
       </div>
       {holes > 0 && (

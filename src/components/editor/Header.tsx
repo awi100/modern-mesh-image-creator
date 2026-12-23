@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useEffect, useRef } from "react";
+import { Download, Eye, ImagePlus, Scaling } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEditorStore } from "@/lib/store";
@@ -272,16 +273,16 @@ export default function Header({
 
   return (
     <header className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-2 md:px-4 py-2 md:py-3 safe-area-top">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
         {/* Left side - Logo and name */}
-        <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-1">
+        <div className="flex items-center gap-2 md:gap-4 min-w-0 basis-full md:basis-0 flex-1">
           <Tooltip label="Home" position="bottom">
             <button
               onClick={() => router.push("/")}
               className="flex-shrink-0 flex items-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             >
-              <div className="w-8 h-8 bg-gradient-to-br from-rose-900 to-rose-800 rounded-lg flex items-center justify-center">
-                <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div className="w-8 h-8 border border-slate-300 dark:border-slate-600 rounded-lg flex items-center justify-center">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                 </svg>
               </div>
@@ -306,14 +307,14 @@ export default function Header({
                   setTempName(designName);
                   setEditingName(true);
                 }}
-                className="text-slate-900 dark:text-white text-sm md:text-base font-medium hover:text-rose-600 dark:hover:text-rose-400 transition-colors flex items-center gap-1 truncate max-w-full"
+                className="text-slate-900 dark:text-white text-sm md:text-base font-medium hover:underline underline-offset-4 flex items-center gap-1 truncate max-w-full"
               >
                 <span className="truncate">{designName}</span>
-                {isDirty && <span className="text-rose-400 flex-shrink-0">•</span>}
+                {isDirty && <span className="text-rose-700 dark:text-rose-400 flex-shrink-0">•</span>}
               </button>
             )}
             <div className="flex items-center gap-2">
-              <span className="text-slate-500 text-xs md:text-sm hidden sm:block">
+              <span className="font-mono text-slate-500 dark:text-slate-400 text-xs hidden sm:block">
                 {widthInches}&quot; × {heightInches}&quot; @ {meshCount} mesh
               </span>
               {/* Draft toggle */}
@@ -332,14 +333,15 @@ export default function Header({
           </div>
         </div>
 
-        {/* Right side - Actions */}
-        <div className="flex items-center gap-1 md:gap-2 flex-shrink-0">
+        {/* Right side - Actions. On a phone they are a row of their own that
+            scrolls sideways, with Save always in view. */}
+        <div className="flex items-center gap-1 md:gap-2 w-full md:w-auto flex-shrink-0 overflow-x-auto md:overflow-visible">
           {/* Show icons on mobile, text on desktop */}
           {designId && (
             <Tooltip label="Kit" position="bottom">
               <Link
                 href={`/design/${designId}/kit`}
-                className="p-2 md:px-3 md:py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 text-sm touch-manipulation flex items-center"
+                className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation flex items-center"
               >
                 <span className="md:hidden">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -353,7 +355,7 @@ export default function Header({
           <Tooltip label="Text" position="bottom">
             <button
               onClick={onShowTextDialog}
-              className="p-2 md:px-3 md:py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 text-sm touch-manipulation"
+              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
               <span className="md:hidden">Aa</span>
               <span className="hidden md:inline">Text</span>
@@ -362,7 +364,7 @@ export default function Header({
           <Tooltip label="Shapes" position="bottom">
             <button
               onClick={onShowShapeDialog}
-              className="p-2 md:px-3 md:py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 text-sm touch-manipulation"
+              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
               <span className="md:hidden">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -375,36 +377,36 @@ export default function Header({
           <Tooltip label="Import" position="bottom">
             <button
               onClick={onShowImageImport}
-              className="p-2 md:px-3 md:py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 text-sm touch-manipulation"
+              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
-              <span className="md:hidden">📷</span>
+              <ImagePlus className="w-4 h-4 md:hidden" aria-hidden="true" />
               <span className="hidden md:inline">Import</span>
             </button>
           </Tooltip>
           <Tooltip label="Resize" position="bottom">
             <button
               onClick={onShowCanvasResize}
-              className="p-2 md:px-3 md:py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 text-sm touch-manipulation"
+              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
-              <span className="md:hidden">📐</span>
+              <Scaling className="w-4 h-4 md:hidden" aria-hidden="true" />
               <span className="hidden md:inline">Resize</span>
             </button>
           </Tooltip>
           <Tooltip label="Export" position="bottom">
             <button
               onClick={onShowExport}
-              className="p-2 md:px-3 md:py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 text-sm touch-manipulation"
+              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
-              <span className="md:hidden">📤</span>
+              <Download className="w-4 h-4 md:hidden" aria-hidden="true" />
               <span className="hidden md:inline">Export</span>
             </button>
           </Tooltip>
           <Tooltip label="Preview" position="bottom">
             <button
               onClick={onShowDesignPreview}
-              className="p-2 md:px-3 md:py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 text-sm touch-manipulation"
+              className="p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
-              <span className="md:hidden">👁️</span>
+              <Eye className="w-4 h-4 md:hidden" aria-hidden="true" />
               <span className="hidden md:inline">Preview</span>
             </button>
           </Tooltip>
@@ -434,18 +436,18 @@ export default function Header({
               )}
               {autoSaveStatus === 'saved' && (
                 <>
-                  <svg className="w-3 h-3 text-green-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-3 h-3 text-green-700 dark:text-green-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
-                  <span className="text-green-400">Saved</span>
+                  <span>Saved</span>
                 </>
               )}
               {autoSaveStatus === 'error' && (
                 <>
-                  <svg className="w-3 h-3 text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-3 h-3 text-red-700 dark:text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
-                  <span className="text-red-400 whitespace-nowrap">Not saved</span>
+                  <span className="text-red-700 dark:text-red-400 whitespace-nowrap">Not saved</span>
                 </>
               )}
               {autoSaveStatus === 'idle' && lastSavedAt && !isDirty && (
@@ -458,7 +460,7 @@ export default function Header({
           <button
             onClick={handleSave}
             disabled={saving || autoSaveStatus === 'saving'}
-            className="px-3 md:px-4 py-1.5 bg-rose-900 text-white rounded-lg hover:bg-rose-950 disabled:opacity-50 text-sm font-medium touch-manipulation"
+            className="sticky right-0 ml-auto md:static px-3 md:px-4 py-1.5 bg-rose-900 text-white rounded-lg hover:bg-rose-950 disabled:opacity-50 text-sm font-medium touch-manipulation"
           >
             {saving || autoSaveStatus === 'saving' ? "..." : designId ? "Save" : "Save"}
           </button>

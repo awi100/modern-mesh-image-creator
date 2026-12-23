@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useCallback, useRef } from "react";
+import { Folder } from "lucide-react";
 import { mutApi } from "@/lib/mut-api";
 import { useToast } from "@/components/Toast";
 import Link from "next/link";
@@ -405,7 +406,7 @@ export default function KitsPage() {
     // The nav stays put while loading. Without it the first paint is a
     // spinner with no way out but the back button.
     return (
-      <div className="min-h-screen bg-slate-900">
+      <div className="dark min-h-screen bg-slate-900">
         <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-40 safe-area-top">
           <div className="max-w-5xl mx-auto px-3 md:px-4 pt-2 pb-2"><SectionNav /></div>
         </header>
@@ -423,7 +424,7 @@ export default function KitsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="dark min-h-screen bg-slate-900">
       {/* Header */}
       <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-40 safe-area-top">
         <div className="max-w-7xl mx-auto px-4 pt-2"><SectionNav /></div>
@@ -527,7 +528,7 @@ export default function KitsPage() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
                   <span className="text-slate-400">
-                    {group.folderId ? "📁" : "📂"}
+                    <Folder className="w-4 h-4" aria-hidden="true" />
                   </span>
                   <h2 className="text-white font-semibold flex-1 text-left">{group.folderName}</h2>
                   <div className="flex items-center gap-3 text-sm">

@@ -200,9 +200,9 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
                 isDragging
                   ? "opacity-50"
                   : isDropTarget
-                  ? "border-rose-500 border-2 bg-rose-900/20"
+                  ? "border-slate-900 dark:border-white border-2 bg-slate-100 dark:bg-slate-700"
                   : isActive
-                  ? "bg-rose-900/30 border-rose-800"
+                  ? "bg-slate-100 dark:bg-slate-700 border-slate-900 dark:border-white"
                   : "bg-slate-100 dark:bg-slate-700/50 border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500"
               } ${!isEditing ? "cursor-grab active:cursor-grabbing" : ""}`}
             >
@@ -285,7 +285,7 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
                     }}
                     className={`p-1 rounded ${
                       layer.locked
-                        ? "text-yellow-400 hover:text-yellow-300"
+                        ? "text-slate-900 dark:text-white"
                         : "text-slate-400 dark:text-slate-500 hover:text-slate-500 dark:hover:text-slate-400"
                     }`}
                   >
@@ -387,7 +387,7 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
       </div>
 
       {/* Footer with layer count */}
-      <div className="p-2 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-500 text-center">
+      <div className="p-2 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 text-center">
         {layers.length} / 10 layers
       </div>
     </div>

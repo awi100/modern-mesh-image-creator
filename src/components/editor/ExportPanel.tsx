@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { X } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import { exportArtworkPdf, exportImagePdf, exportPrintOrderPdf, exportStitchGuideImage, generatePreviewImage, generateFullResImage, generateOneToOneImage } from "@/lib/pdf-export";
 import { useToast } from "@/components/Toast";
@@ -161,7 +162,7 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
             className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             disabled={exporting}
           >
-            ✕
+            <X className="w-5 h-5" aria-label="Close" />
           </button>
         </div>
 
@@ -185,7 +186,6 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
             className="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors text-left disabled:opacity-50"
           >
             <div className="flex items-center gap-3">
-              <span className="text-2xl">🖼️</span>
               <div>
                 <p className="text-slate-900 dark:text-white font-medium">Print Artwork (PDF)</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -202,7 +202,6 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
             className="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors text-left disabled:opacity-50"
           >
             <div className="flex items-center gap-3">
-              <span className="text-2xl">📄</span>
               <div>
                 <p className="text-slate-900 dark:text-white font-medium">Image PDF (300 DPI)</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -216,10 +215,9 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
           <button
             onClick={handleExportPrintOrder}
             disabled={exporting}
-            className="w-full p-4 bg-emerald-50 dark:bg-emerald-900/30 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-800/30 transition-colors text-left disabled:opacity-50 border border-emerald-200 dark:border-emerald-700"
+            className="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors text-left disabled:opacity-50"
           >
             <div className="flex items-center gap-3">
-              <span className="text-2xl">🖨️</span>
               <div>
                 <p className="text-slate-900 dark:text-white font-medium">Print Order PDF</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -236,7 +234,6 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
             className="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors text-left disabled:opacity-50"
           >
             <div className="flex items-center gap-3">
-              <span className="text-2xl">📋</span>
               <div>
                 <p className="text-slate-900 dark:text-white font-medium">Stitch Guide (PNG)</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -250,10 +247,9 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
           <button
             onClick={handleExportOneToOne}
             disabled={exporting}
-            className="w-full p-4 bg-rose-900/50 rounded-lg hover:bg-rose-800/50 transition-colors text-left disabled:opacity-50 border border-rose-700"
+            className="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors text-left disabled:opacity-50"
           >
             <div className="flex items-center gap-3">
-              <span className="text-2xl">🎯</span>
               <div>
                 <p className="text-slate-900 dark:text-white font-medium">Canvas Print (1:1)</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -271,7 +267,6 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
               className="flex-1 p-4 bg-slate-100 dark:bg-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors text-left disabled:opacity-50"
             >
               <div className="flex items-center gap-3">
-                <span className="text-2xl">📷</span>
                 <div>
                   <p className="text-slate-900 dark:text-white font-medium">PNG</p>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -286,7 +281,6 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
               className="flex-1 p-4 bg-slate-100 dark:bg-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors text-left disabled:opacity-50"
             >
               <div className="flex items-center gap-3">
-                <span className="text-2xl">🖼️</span>
                 <div>
                   <p className="text-slate-900 dark:text-white font-medium">JPEG</p>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -296,7 +290,7 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
               </div>
             </button>
           </div>
-          <p className="text-xs text-slate-500 text-center">
+          <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
             Image size: {gridWidth} × {gridHeight} cells × {meshCount} = {gridWidth * meshCount} × {gridHeight * meshCount} px
           </p>
         </div>

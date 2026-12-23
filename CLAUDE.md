@@ -1581,6 +1581,20 @@ These features exist in the public app but NOT in this internal app:
 
 ## Development Notes
 
+### Look of the app
+
+- **Colours are remapped in the theme** (`@theme` in `src/app/globals.css`, the
+  same in both apps): `slate-*` is a true neutral and `rose-*` is one muted
+  burgundy. Burgundy is for the main action on a screen. Selected and toggled
+  states are ink (`bg-slate-900 text-white dark:bg-white dark:text-slate-900`),
+  links are ink with an underline, and red/amber/green mean status only.
+- **Depth is a 1px border.** The `shadow-*` utilities draw a hairline ring.
+- Icons come from `lucide-react`, never emoji. Numbers, sizes and other
+  metadata are `font-mono`.
+- Most pages here were built dark-only. Their root carries a `dark` class so
+  shared pieces inside them (the section nav, the mesh filter) use their dark
+  colours when the system theme is light. Drop it if a page gets a light mode.
+
 ### Adding Features to Both Apps
 
 If adding a feature that should be in both apps:

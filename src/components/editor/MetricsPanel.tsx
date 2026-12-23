@@ -75,7 +75,7 @@ export default function MetricsPanel() {
     <div className="bg-white dark:bg-slate-800 lg:border-l border-slate-200 dark:border-slate-700 w-full lg:w-72 flex flex-col overflow-auto flex-shrink-0">
       {/* Design Preview */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-        <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wider">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
           Preview
         </h3>
         <div className="flex justify-center bg-slate-100 dark:bg-slate-700 rounded-lg p-2">
@@ -85,14 +85,14 @@ export default function MetricsPanel() {
             style={{ imageRendering: "pixelated" }}
           />
         </div>
-        <p className="text-center text-xs text-slate-500 mt-2">
+        <p className="text-center text-xs text-slate-500 dark:text-slate-400 mt-2">
           {usedColors.length} color{usedColors.length !== 1 ? "s" : ""} used
         </p>
       </div>
 
       {/* Design Info */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-        <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wider">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
           Design Info
         </h3>
         <div className="space-y-2 text-sm">
@@ -121,7 +121,7 @@ export default function MetricsPanel() {
 
       {/* Yarn Settings */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-        <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wider">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
           Yarn Calculation
         </h3>
 
@@ -167,12 +167,12 @@ export default function MetricsPanel() {
 
       {/* Yarn Usage by Color */}
       <div className="p-4 flex-1 overflow-auto">
-        <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wider">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
           Yarn by Color
         </h3>
 
         {yarnUsage.length === 0 ? (
-          <p className="text-slate-500 text-sm">No stitches yet</p>
+          <p className="text-slate-500 dark:text-slate-400 text-sm">No stitches yet</p>
         ) : (
           <div className="space-y-2">
             {yarnUsage.map((usage) => {
@@ -198,7 +198,7 @@ export default function MetricsPanel() {
                   </div>
                   <div className="text-right">
                     <p className="text-slate-500 dark:text-slate-400 text-xs">{usage.yarnYards.toFixed(1)} yd</p>
-                    <p className="text-slate-900 dark:text-white text-sm">{usage.withBuffer.toFixed(1)} yd <span className="text-slate-500 text-xs">w/ buffer</span></p>
+                    <p className="text-slate-900 dark:text-white text-sm">{usage.withBuffer.toFixed(1)} yd <span className="text-slate-500 dark:text-slate-400 text-xs">w/ buffer</span></p>
                     <p className="text-slate-500 dark:text-slate-400 text-xs">{usage.skeinsNeeded} skein{usage.skeinsNeeded !== 1 ? "s" : ""}</p>
                   </div>
                 </div>

@@ -78,7 +78,7 @@ export default function BatchActionBar({
             className="w-full py-2 text-left text-sm text-slate-200 hover:bg-slate-600"
             style={{ paddingLeft: `${12 + depth * 12}px`, paddingRight: '12px' }}
           >
-            {depth > 0 ? "📂" : "📁"} {folder.name}
+            {folder.name}
           </button>
           {children.length > 0 && renderBatchFolderOptions(children, depth + 1)}
         </React.Fragment>

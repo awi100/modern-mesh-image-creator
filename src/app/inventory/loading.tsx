@@ -1,6 +1,6 @@
 export default function InventoryLoading() {
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="dark min-h-screen bg-slate-900">
       {/* Header skeleton */}
       <header className="bg-slate-800 border-b border-slate-700 px-4 py-3">
         <div className="max-w-6xl mx-auto flex items-center justify-between">

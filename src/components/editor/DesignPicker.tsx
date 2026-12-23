@@ -71,11 +71,11 @@ export default function DesignPicker({ excludeId, busyId, disabled, onPick }: De
         className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-800"
       />
       {designs === null ? (
-        <p className="text-sm text-slate-500 py-6 text-center">Loading designs...</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">Loading designs...</p>
       ) : loadError ? (
-        <p className="text-sm text-rose-500 py-6 text-center">{loadError}</p>
+        <p className="text-sm text-red-700 dark:text-red-400 py-6 text-center">{loadError}</p>
       ) : filtered.length === 0 ? (
-        <p className="text-sm text-slate-500 py-6 text-center">
+        <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">
           {search.trim() ? "No designs match that search." : "No other designs yet."}
         </p>
       ) : (
@@ -101,9 +101,9 @@ export default function DesignPicker({ excludeId, busyId, disabled, onPick }: De
                 </span>
                 <span className="flex-1 min-w-0 text-sm text-slate-900 dark:text-white truncate">
                   {design.name}
-                  {design.isDraft && <span className="ml-1 text-xs text-slate-500">(Draft)</span>}
+                  {design.isDraft && <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">(Draft)</span>}
                 </span>
-                <span className="text-xs text-slate-500 flex-shrink-0">
+                <span className="text-xs text-slate-500 dark:text-slate-400 flex-shrink-0">
                   {busyId === design.id
                     ? "Adding..."
                     : `${design.meshCount}ct · ${design.gridWidth} × ${design.gridHeight}`}

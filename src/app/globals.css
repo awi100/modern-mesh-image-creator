@@ -4,13 +4,15 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fafafa;
+  --foreground: #111111;
+  --hairline: #e5e5e5;
 }
 
 .dark {
-  --background: #0a0a0a;
+  --background: #111111;
   --foreground: #ededed;
+  --hairline: #333333;
 }
 
 @theme inline {
@@ -20,10 +22,84 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* The palette. Every screen is written against Tailwind's `slate` and `rose`,
+   so those two scales are redefined here rather than renamed in every file:
+   `slate` is a true neutral, `rose` is one muted burgundy, the accent. Status
+   colours (red, amber, green) keep Tailwind's values, because they carry
+   meaning. Don't add another decorative hue. */
+@theme {
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f5f5f5;
+  --color-slate-200: #e5e5e5;
+  --color-slate-300: #d4d4d4;
+  --color-slate-400: #a3a3a3;
+  --color-slate-500: #6b6b6b;
+  --color-slate-600: #525252;
+  --color-slate-700: #333333;
+  --color-slate-800: #1c1c1c;
+  --color-slate-900: #111111;
+  --color-slate-950: #0a0a0a;
+
+  --color-rose-50: #faf5f6;
+  --color-rose-100: #f3e6e8;
+  --color-rose-200: #e8cfd3;
+  --color-rose-300: #ddb3ba;
+  --color-rose-400: #d096a0;
+  --color-rose-500: #a85a68;
+  --color-rose-600: #8f4350;
+  --color-rose-700: #823a47;
+  --color-rose-800: #7f3845;
+  --color-rose-900: #74303d;
+  --color-rose-950: #5c2530;
+
+  /* Depth is a 1px line, not a blur: every shadow utility draws a hairline. */
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 0 1px var(--hairline);
+  --shadow-lg: 0 0 0 1px var(--hairline);
+  --shadow-xl: 0 0 0 1px var(--hairline);
+  --shadow-2xl: 0 0 0 1px var(--hairline);
+
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.5rem;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+@layer base {
+  /* Sliders and checkboxes, which the browser otherwise paints blue. */
+  :root {
+    accent-color: var(--color-slate-900);
+  }
+
+  .dark {
+    accent-color: var(--color-slate-200);
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-rose-700);
+    outline-offset: 2px;
+  }
+
+  .dark :focus-visible {
+    outline-color: var(--color-rose-400);
+  }
+
+  ::selection {
+    background: var(--color-rose-200);
+    color: #111111;
+  }
 }
 
 /* Mobile safe area for navigation */

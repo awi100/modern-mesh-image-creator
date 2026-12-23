@@ -97,7 +97,7 @@ export default function SessionExpiryHandler() {
         </p>
         <button
           onClick={goToLogin}
-          className="mt-5 w-full rounded-xl bg-gradient-to-r from-rose-900 to-rose-800 px-4 py-3 font-medium text-white transition-all hover:from-rose-950 hover:to-rose-900 focus:outline-none focus:ring-2 focus:ring-rose-700"
+          className="mt-5 w-full rounded-xl bg-rose-900 px-4 py-3 font-medium text-white transition-all hover:bg-rose-950 focus:outline-none focus:ring-2 focus:ring-rose-700"
         >
           Log in again
         </button>

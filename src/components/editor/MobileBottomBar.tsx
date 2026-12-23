@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Info, Redo2, Undo2 } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 
 interface MobileBottomBarProps {
@@ -17,7 +18,7 @@ export default function MobileBottomBar({ onShowColors, onShowMetrics, onShowLay
       {/* Current color indicator + open color picker */}
       <button
         onClick={onShowColors}
-        className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600"
+        className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600"
         title="Color Picker"
       >
         <div
@@ -32,18 +33,18 @@ export default function MobileBottomBar({ onShowColors, onShowMetrics, onShowLay
         <button
           onClick={undo}
           disabled={!canUndo()}
-          className="p-3 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="p-3 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
           title="Undo"
         >
-          <span className="text-lg">↩️</span>
+          <Undo2 className="w-5 h-5" aria-hidden="true" />
         </button>
         <button
           onClick={redo}
           disabled={!canRedo()}
-          className="p-3 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="p-3 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
           title="Redo"
         >
-          <span className="text-lg">↪️</span>
+          <Redo2 className="w-5 h-5" aria-hidden="true" />
         </button>
       </div>
 
@@ -51,7 +52,7 @@ export default function MobileBottomBar({ onShowColors, onShowMetrics, onShowLay
       {onShowLayers && (
         <button
           onClick={onShowLayers}
-          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600"
+          className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600"
           title="Layers Panel"
         >
           <svg className="w-5 h-5 text-slate-900 dark:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -64,10 +65,10 @@ export default function MobileBottomBar({ onShowColors, onShowMetrics, onShowLay
       {/* Info panel */}
       <button
         onClick={onShowMetrics}
-        className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600"
+        className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600"
         title="Design Info"
       >
-        <span className="text-lg">📊</span>
+        <Info className="w-5 h-5 text-slate-900 dark:text-white" aria-hidden="true" />
         <span className="text-slate-900 dark:text-white text-sm hidden xs:inline">Info</span>
       </button>
     </div>

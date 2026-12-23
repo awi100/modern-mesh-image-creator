@@ -286,7 +286,7 @@ export default function ColorPicker() {
             </div>
           </div>
         ) : (
-          <p className="text-slate-500">No color selected</p>
+          <p className="text-slate-500 dark:text-slate-400">No color selected</p>
         )}
       </div>
 
@@ -370,7 +370,7 @@ export default function ColorPicker() {
       {showReplacePanel && (
         <div className="p-3 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-750 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">Replace Color</span>
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Replace Color</span>
             <button
               onClick={handleCloseReplace}
               className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white p-1"
@@ -403,15 +403,15 @@ export default function ColorPicker() {
               ) : (
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded border-2 border-dashed border-slate-500 flex items-center justify-center">
-                    <span className="text-slate-500 text-lg">+</span>
+                    <span className="text-slate-500 dark:text-slate-400 text-lg">+</span>
                   </div>
-                  <span className="text-slate-500 text-xs">Select</span>
+                  <span className="text-slate-500 dark:text-slate-400 text-xs">Select</span>
                 </div>
               )}
             </button>
 
             {/* Arrow */}
-            <div className="text-slate-500">
+            <div className="text-slate-500 dark:text-slate-400">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
               </svg>
@@ -438,9 +438,9 @@ export default function ColorPicker() {
               ) : (
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded border-2 border-dashed border-slate-500 flex items-center justify-center">
-                    <span className="text-slate-500 text-lg">+</span>
+                    <span className="text-slate-500 dark:text-slate-400 text-lg">+</span>
                   </div>
-                  <span className="text-slate-500 text-xs">Select</span>
+                  <span className="text-slate-500 dark:text-slate-400 text-xs">Select</span>
                 </div>
               )}
             </button>
@@ -488,7 +488,7 @@ export default function ColorPicker() {
       {showRemovePanel && (
         <div className="p-3 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-750 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">Remove Color</span>
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Remove Color</span>
             <button
               onClick={handleCloseRemove}
               className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white p-1"
@@ -525,9 +525,9 @@ export default function ColorPicker() {
             ) : (
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded border-2 border-dashed border-slate-500 flex items-center justify-center">
-                  <span className="text-slate-500 text-lg">+</span>
+                  <span className="text-slate-500 dark:text-slate-400 text-lg">+</span>
                 </div>
-                <span className="text-slate-500 text-sm">Click to select a color</span>
+                <span className="text-slate-500 dark:text-slate-400 text-sm">Click to select a color</span>
               </div>
             )}
           </button>
@@ -648,7 +648,7 @@ export default function ColorPicker() {
             </div>
 
             {/* Arrow */}
-            <svg className="w-5 h-5 text-slate-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="w-5 h-5 text-slate-500 dark:text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
             </svg>
 
@@ -740,7 +740,7 @@ export default function ColorPicker() {
         </div>
 
         {filteredColors.length === 0 && (
-          <p className="text-slate-500 text-center py-4 text-sm">
+          <p className="text-slate-500 dark:text-slate-400 text-center py-4 text-sm">
             {searchQuery ? "No colors found" : "No colors used yet"}
           </p>
         )}

@@ -246,7 +246,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
     const cellWidth = canvasWidth / gridWidth;
     const cellHeight = canvasHeight / gridHeight;
 
-    ctx.fillStyle = "#1e293b";
+    ctx.fillStyle = "#1c1c1c";
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
     for (let y = 0; y < displayGrid.length; y++) {
@@ -428,7 +428,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                   onClick={() => setSource(value)}
                   className={`flex-1 px-3 py-2 text-sm ${
                     source === value
-                      ? "bg-rose-900 text-white"
+                      ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                       : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                   }`}
                 >
@@ -442,7 +442,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
         {source === "design" ? (
           <>
             <div className="flex-1 overflow-y-auto p-6">
-              <p className="text-xs text-slate-500 mb-3">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
                 Adds the design on top as its own layer. Size and position it on the canvas, then
                 press Done. Nothing already on the canvas is touched.
               </p>
@@ -534,7 +534,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                 }}
                 className="w-full"
               />
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Fewer colors = simpler design, more colors = more detail
               </p>
             </div>
@@ -593,7 +593,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                 {mappedCount > 0 && (
                   <button
                     onClick={() => setColorMappings(new Map())}
-                    className="text-xs text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
+                    className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
                   >
                     Reset all
                   </button>
@@ -626,7 +626,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                         {/* Arrow if mapped */}
                         {mappedTo && (
                           <>
-                            <svg className="w-4 h-4 text-slate-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <svg className="w-4 h-4 text-slate-500 dark:text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                             </svg>
                             <div
@@ -672,7 +672,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                             }}
                             className={`px-2 py-1 text-xs rounded transition-colors ${
                               isEditing
-                                ? "bg-rose-900 text-white"
+                                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                                 : "bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-500"
                             }`}
                           >
@@ -714,7 +714,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                             ))}
                           </div>
                           {filteredColors.length === 100 && (
-                            <p className="text-[10px] text-slate-500 mt-1 text-center">
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 text-center">
                               Type to search more colors
                             </p>
                           )}
@@ -739,7 +739,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
               disabled={atLayerLimit}
               className={`flex-1 px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed ${
                 effectiveMode === "layer"
-                  ? "bg-rose-900 text-white"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"
               }`}
             >
@@ -749,14 +749,14 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
               onClick={() => setImportMode("replace")}
               className={`flex-1 px-3 py-2 text-sm ${
                 effectiveMode === "replace"
-                  ? "bg-rose-900 text-white"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"
               }`}
             >
               Replace design
             </button>
           </div>
-          <p className="text-xs text-slate-500 mt-2">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
             {atLayerLimit
               ? "Layer limit reached (10) — this will replace the design."
               : placesOnCanvas

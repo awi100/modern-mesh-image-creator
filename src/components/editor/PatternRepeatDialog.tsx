@@ -102,18 +102,18 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
   if (!selection || !selectedPattern) {
     return (
       <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-        <div className="bg-slate-800 rounded-xl w-full max-w-md p-6 shadow-xl">
+        <div className="bg-white dark:bg-slate-800 rounded-xl w-full max-w-md p-6 shadow-xl">
           <div className="text-center">
-            <svg className="w-16 h-16 mx-auto mb-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="w-16 h-16 mx-auto mb-4 text-slate-500 dark:text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
             </svg>
-            <h2 className="text-xl font-semibold text-white mb-2">No Selection</h2>
-            <p className="text-slate-400 mb-4">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white mb-2">No Selection</h2>
+            <p className="text-slate-600 dark:text-slate-400 mb-4">
               Please select an area first using the selection tool, then use pattern repeat.
             </p>
             <button
               onClick={onClose}
-              className="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600"
+              className="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600"
             >
               Close
             </button>
@@ -125,18 +125,18 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-slate-800 rounded-xl w-full max-w-md shadow-xl">
+      <div className="bg-white dark:bg-slate-800 rounded-xl w-full max-w-md shadow-xl">
         {/* Header */}
-        <div className="p-4 border-b border-slate-700 flex items-center justify-between">
+        <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-semibold text-white">Pattern Repeat</h2>
-            <p className="text-sm text-slate-400">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Pattern Repeat</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
               Tile your selection across the canvas
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700"
+            className="p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -147,13 +147,13 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
         {/* Content */}
         <div className="p-4 space-y-4">
           {/* Selection info */}
-          <div className="p-3 bg-slate-700/50 rounded-lg text-sm text-slate-300">
+          <div className="p-3 bg-slate-100 dark:bg-slate-700/50 rounded-lg text-sm text-slate-700 dark:text-slate-300">
             Selection: {selectedPattern.width} × {selectedPattern.height} pixels
           </div>
 
           {/* Direction */}
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
               Repeat Direction
             </label>
             <div className="flex gap-2">
@@ -163,8 +163,8 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
                   onClick={() => setDirection(dir)}
                   className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium capitalize ${
                     direction === dir
-                      ? "bg-rose-900 text-white"
-                      : "bg-slate-700 text-slate-300 hover:bg-slate-600"
+                      ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                      : "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
                   }`}
                 >
                   {dir}
@@ -177,7 +177,7 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
           <div className="grid grid-cols-2 gap-4">
             {direction !== "vertical" && (
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Horizontal Repeats
                 </label>
                 <input
@@ -186,13 +186,13 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
                   max={20}
                   value={repeatX}
                   onChange={(e) => setRepeatX(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
+                  className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white"
                 />
               </div>
             )}
             {direction !== "horizontal" && (
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Vertical Repeats
                 </label>
                 <input
@@ -201,7 +201,7 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
                   max={20}
                   value={repeatY}
                   onChange={(e) => setRepeatY(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
+                  className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white"
                 />
               </div>
             )}
@@ -211,7 +211,7 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
           <div className="grid grid-cols-2 gap-4">
             {direction !== "vertical" && (
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Horizontal Gap
                 </label>
                 <input
@@ -220,13 +220,13 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
                   max={50}
                   value={gapX}
                   onChange={(e) => setGapX(Math.max(0, parseInt(e.target.value) || 0))}
-                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
+                  className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white"
                 />
               </div>
             )}
             {direction !== "horizontal" && (
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Vertical Gap
                 </label>
                 <input
@@ -235,23 +235,23 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
                   max={50}
                   value={gapY}
                   onChange={(e) => setGapY(Math.max(0, parseInt(e.target.value) || 0))}
-                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
+                  className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white"
                 />
               </div>
             )}
           </div>
 
           {/* Preview info */}
-          <div className="p-3 bg-slate-700/30 rounded-lg text-sm text-slate-400">
+          <div className="p-3 bg-slate-100 dark:bg-slate-700/30 rounded-lg text-sm text-slate-600 dark:text-slate-400">
             Will create {(direction === "vertical" ? 1 : repeatX) * (direction === "horizontal" ? 1 : repeatY) - 1} additional copies
           </div>
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-700 flex justify-end gap-2">
+        <div className="p-4 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-2">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600"
+            className="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600"
           >
             Cancel
           </button>

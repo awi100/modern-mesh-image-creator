@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { X } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import { getDmcColorByNumber, DMC_PEARL_COTTON, DmcColor, searchDmcColors } from "@/lib/dmc-pearl-cotton";
 import {
@@ -54,7 +55,7 @@ function TextColorPicker({
               onClick={onClose}
               className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             >
-              ✕
+              <X className="w-5 h-5" aria-label="Close" />
             </button>
           </div>
           <input
@@ -74,7 +75,7 @@ function TextColorPicker({
                 onClick={() => onSelect(color)}
                 className={`p-2 rounded-lg border-2 transition-all text-center ${
                   currentColor?.dmcNumber === color.dmcNumber
-                    ? "border-rose-500 ring-2 ring-rose-500/30"
+                    ? "border-slate-900 ring-1 ring-slate-900 dark:border-white dark:ring-white"
                     : "border-slate-200 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-400"
                 }`}
               >
@@ -91,12 +92,12 @@ function TextColorPicker({
             ))}
           </div>
           {filteredColors.length > 100 && (
-            <p className="text-center text-sm text-slate-500 mt-3">
+            <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-3">
               Showing first 100 results. Search to narrow down.
             </p>
           )}
           {filteredColors.length === 0 && (
-            <p className="text-center text-slate-500 py-8">No colors found</p>
+            <p className="text-center text-slate-500 dark:text-slate-400 py-8">No colors found</p>
           )}
         </div>
       </div>
@@ -190,9 +191,9 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
       if (canvas) {
         const ctx = canvas.getContext("2d");
         if (ctx) {
-          ctx.fillStyle = "#1e293b";
+          ctx.fillStyle = "#1c1c1c";
           ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.fillStyle = "#64748b";
+          ctx.fillStyle = "#a3a3a3";
           ctx.font = "14px sans-serif";
           ctx.textAlign = "center";
           ctx.fillText("Type text above to preview", canvas.width / 2, canvas.height / 2);
@@ -220,11 +221,11 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
     const offsetY = Math.floor((maxHeight - totalHeight) / 2);
 
     // Clear canvas
-    ctx.fillStyle = "#1e293b";
+    ctx.fillStyle = "#1c1c1c";
     ctx.fillRect(0, 0, maxWidth, maxHeight);
 
     // Draw grid background
-    ctx.fillStyle = "#334155";
+    ctx.fillStyle = "#333333";
     ctx.fillRect(offsetX, offsetY, totalWidth, totalHeight);
 
     // Draw pixels
@@ -246,7 +247,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
     }
 
     // Draw subtle grid lines
-    ctx.strokeStyle = "#475569";
+    ctx.strokeStyle = "#525252";
     ctx.lineWidth = 0.5;
     for (let x = 0; x <= rendered.width; x++) {
       ctx.beginPath();
@@ -294,7 +295,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
             onClick={onClose}
             className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           >
-            ✕
+            <X className="w-5 h-5" aria-label="Close" />
           </button>
         </div>
 
@@ -346,7 +347,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
             onClick={() => setBold(!bold)}
             className={`px-4 py-2 rounded-lg font-bold transition-colors ${
               bold
-                ? "bg-rose-900 text-white"
+                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                 : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
             }`}
           >
@@ -356,7 +357,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
             onClick={() => setItalic(!italic)}
             className={`px-4 py-2 rounded-lg italic transition-colors ${
               italic
-                ? "bg-rose-900 text-white"
+                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                 : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
             }`}
           >
@@ -367,7 +368,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
             <span className="text-sm text-slate-500 dark:text-slate-400">Color:</span>
             <button
               onClick={() => setShowColorPicker(true)}
-              className="w-8 h-8 rounded border-2 border-slate-500 hover:border-rose-500 transition-colors cursor-pointer"
+              className="w-8 h-8 rounded border-2 border-slate-500 hover:border-slate-900 dark:hover:border-white transition-colors cursor-pointer"
               style={{ backgroundColor: textColor }}
               title={currentColor ? `DMC ${currentColor.dmcNumber} - Click to change` : "Click to select color"}
             />
@@ -393,7 +394,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
               {letterSpacing > 0 ? `+${letterSpacing}` : letterSpacing}
             </span>
           </div>
-          <div className="flex justify-between text-xs text-slate-500 mt-1">
+          <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400 mt-1">
             <span>Tight</span>
             <span>Normal</span>
             <span>Wide</span>
@@ -450,14 +451,14 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
             className="w-full rounded-lg border border-slate-300 dark:border-slate-600"
           />
           {rendered && rendered.width > 0 && (
-            <p className="text-xs text-slate-500 mt-2 text-center">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 text-center">
               Size: {rendered.width} × {rendered.height} stitches
             </p>
           )}
         </div>
 
         {/* Tip */}
-        <p className="text-xs text-slate-500 mb-4">
+        <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
           Tip: Select a DMC color first. After adding, click on the canvas to place the text.
         </p>
 

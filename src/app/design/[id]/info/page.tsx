@@ -121,7 +121,7 @@ export default function DesignInfoPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+      <div className="dark min-h-screen bg-slate-900 flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-rose-500" />
       </div>
     );
@@ -129,7 +129,7 @@ export default function DesignInfoPage() {
 
   if (!design) {
     return (
-      <div className="min-h-screen bg-slate-900 p-6">
+      <div className="dark min-h-screen bg-slate-900 p-6">
         <div className="max-w-4xl mx-auto">
           <Breadcrumb
             items={[
@@ -154,7 +154,7 @@ export default function DesignInfoPage() {
   const totalStitches = design.totalStitches || (design.gridWidth * design.gridHeight);
 
   return (
-    <div className="min-h-screen bg-slate-900 p-4 md:p-6">
+    <div className="dark min-h-screen bg-slate-900 p-4 md:p-6">
       <div className="max-w-4xl mx-auto space-y-6">
         <Breadcrumb
           items={[

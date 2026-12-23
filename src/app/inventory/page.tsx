@@ -1731,7 +1731,7 @@ export default function InventoryPage() {
   const sortedSupplies = sortMode === "default" ? filteredSupplies : frozenSupplies;
 
   return (
-    <div className="min-h-screen bg-slate-900 overflow-x-hidden">
+    <div className="dark min-h-screen bg-slate-900 overflow-x-hidden">
       {/* Header */}
       <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-40 safe-area-top">
         <div className="max-w-7xl mx-auto px-3 md:px-4 pt-2"><SectionNav /></div>
@@ -1739,7 +1739,7 @@ export default function InventoryPage() {
           <div className="flex items-center gap-2 md:gap-3 min-w-0">
             <Link
               href="/"
-              className="w-9 h-9 md:w-10 md:h-10 bg-gradient-to-br from-rose-900 to-rose-800 rounded-xl flex items-center justify-center flex-shrink-0"
+              className="w-9 h-9 md:w-10 md:h-10 bg-rose-900 rounded-xl flex items-center justify-center flex-shrink-0"
             >
               <svg className="w-5 h-5 md:w-6 md:h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
@@ -1757,7 +1757,7 @@ export default function InventoryPage() {
             {activeTab === "threads" && (
               <button
                 onClick={() => openAddForm()}
-                className="px-3 md:px-4 py-2 bg-gradient-to-r from-rose-900 to-rose-800 text-white rounded-lg hover:from-rose-950 hover:to-rose-900 transition-all flex items-center gap-2 text-sm md:text-base"
+                className="px-3 md:px-4 py-2 bg-rose-900 text-white rounded-lg hover:bg-rose-950 transition-all flex items-center gap-2 text-sm md:text-base"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -1990,7 +1990,7 @@ export default function InventoryPage() {
                 {items.length === 0 && (
                   <button
                     onClick={() => openAddForm()}
-                    className="inline-flex items-center gap-2 px-5 md:px-6 py-2.5 md:py-3 bg-gradient-to-r from-rose-900 to-rose-800 text-white rounded-lg hover:from-rose-950 hover:to-rose-900 transition-all text-sm md:text-base"
+                    className="inline-flex items-center gap-2 px-5 md:px-6 py-2.5 md:py-3 bg-rose-900 text-white rounded-lg hover:bg-rose-950 transition-all text-sm md:text-base"
                   >
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -3724,7 +3724,7 @@ export default function InventoryPage() {
               <button
                 onClick={handleAdd}
                 disabled={!selectedColor || adding}
-                className="flex-1 py-2.5 bg-gradient-to-r from-rose-900 to-rose-800 text-white rounded-lg hover:from-rose-950 hover:to-rose-900 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+                className="flex-1 py-2.5 bg-rose-900 text-white rounded-lg hover:bg-rose-950 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
               >
                 {adding ? "Adding..." : "Add to Inventory"}
               </button>

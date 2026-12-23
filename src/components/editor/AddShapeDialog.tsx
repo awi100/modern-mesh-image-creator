@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { X } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import { DmcColor, DMC_PEARL_COTTON } from "@/lib/dmc-pearl-cotton";
 import {
@@ -141,11 +142,11 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
     const offsetY = Math.floor((maxHeight - totalHeight) / 2);
 
     // Clear canvas
-    ctx.fillStyle = "#1e293b";
+    ctx.fillStyle = "#1c1c1c";
     ctx.fillRect(0, 0, maxWidth, maxHeight);
 
     // Draw grid background
-    ctx.fillStyle = "#334155";
+    ctx.fillStyle = "#333333";
     ctx.fillRect(offsetX, offsetY, totalWidth, totalHeight);
 
     // Draw pixels
@@ -164,7 +165,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
     }
 
     // Draw subtle grid lines
-    ctx.strokeStyle = "#475569";
+    ctx.strokeStyle = "#525252";
     ctx.lineWidth = 0.5;
     for (let x = 0; x <= displayWidth; x++) {
       ctx.beginPath();
@@ -205,7 +206,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
             onClick={onClose}
             className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           >
-            ✕
+            <X className="w-5 h-5" aria-label="Close" />
           </button>
         </div>
 
@@ -220,7 +221,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
                   onClick={() => setSelectedShape(shape)}
                   className={`p-2 rounded-lg border transition-colors flex flex-col items-center ${
                     selectedShape.id === shape.id
-                      ? "bg-rose-900/30 border-rose-800"
+                      ? "bg-slate-100 dark:bg-slate-700 border-slate-900 dark:border-white"
                       : "bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500"
                   }`}
                   title={shape.name}
@@ -257,7 +258,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
                   onClick={() => setFilled(mode === "filled")}
                   className={`px-3 py-1 text-xs capitalize ${
                     shapeFill === mode
-                      ? "bg-rose-900 text-white"
+                      ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                       : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                   }`}
                 >
@@ -280,14 +281,14 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
                 onChange={(e) => setSize(Number(e.target.value))}
                 className="w-full"
               />
-              <div className="flex justify-between text-xs text-slate-500 mt-1">
+              <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400 mt-1">
                 <span>5</span>
-                <span className="text-rose-400">{size}</span>
+                <span className="font-mono text-slate-900 dark:text-white">{size}</span>
                 <span>{maxSize}</span>
               </div>
               <button
                 onClick={() => setSize(sliderSizeFor(selectedShape))}
-                className="mt-2 text-xs text-rose-500 hover:text-rose-400 underline"
+                className="mt-2 text-xs text-slate-900 dark:text-white underline underline-offset-2"
               >
                 Fit to canvas ({gridWidth} × {gridHeight})
               </button>
@@ -339,7 +340,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
               </svg>
             </button>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               {selectedColor?.name || "Black"}
             </span>
           </div>
@@ -387,13 +388,13 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
             height={200}
             className="w-full rounded-lg border border-slate-300 dark:border-slate-600"
           />
-          <p className="text-xs text-slate-500 mt-2 text-center">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 text-center">
             Size: {displayWidth} × {displayHeight} stitches
           </p>
         </div>
 
         {/* Tip */}
-        <p className="text-xs text-slate-500 mb-4">
+        <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
           Tip: After adding, click on the canvas to place the shape, then drag to reposition.
           Click Confirm or press Enter to commit.
         </p>
@@ -449,7 +450,8 @@ function ShapeMiniPreview({ shape }: { shape: Shape }) {
     ctx.clearRect(0, 0, size, size);
 
     // Draw pixels
-    ctx.fillStyle = "#f8fafc";
+    // Mid grey: the tile behind it is near-white in light mode, near-black in dark.
+    ctx.fillStyle = "#808080";
     const cellW = drawWidth / srcWidth;
     const cellH = drawHeight / srcHeight;
 

@@ -4,8 +4,8 @@
   "description": "Design and create needlepoint patterns with precision",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#881337",
+  "background_color": "#111111",
+  "theme_color": "#74303d",
   "orientation": "any",
   "icons": [
     {

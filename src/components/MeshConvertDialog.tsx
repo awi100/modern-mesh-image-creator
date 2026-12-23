@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 interface MeshConvertDialogProps {
@@ -100,7 +101,7 @@ export default function MeshConvertDialog({
             disabled={loading}
             className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           >
-            ✕
+            <X className="w-5 h-5" aria-label="Close" />
           </button>
         </div>
 

@@ -193,7 +193,7 @@ export default function FinishingPage() {
   const finishedCount = projects.filter((p) => p.status === "finished").length;
 
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="dark min-h-screen bg-slate-900">
       {/* Header */}
       <header className="bg-slate-800 border-b border-slate-700 px-4 py-3 sticky top-0 z-40 safe-area-top">
         <div className="max-w-5xl mx-auto pb-2"><SectionNav /></div>

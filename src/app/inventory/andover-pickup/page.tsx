@@ -383,7 +383,7 @@ export default function AndoverPickupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="dark min-h-screen bg-slate-900">
       <header className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur border-b border-slate-800">
         <div className="max-w-4xl mx-auto px-4 py-3">
           <SectionNav />

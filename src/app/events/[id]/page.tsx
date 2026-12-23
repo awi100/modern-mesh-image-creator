@@ -792,7 +792,7 @@ function DeductionTable({ rows, part }: { rows: Deduction[]; part: StockPart }) 
 
 function Shell({ children, crumb, right }: { children: React.ReactNode; crumb?: string; right?: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="dark min-h-screen bg-slate-900">
       <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-40 safe-area-top">
         <div className="max-w-5xl mx-auto px-3 md:px-4 pt-2"><SectionNav /></div>
         <div className="max-w-5xl mx-auto px-3 md:px-4 py-3 md:py-4 flex items-center justify-between gap-3">

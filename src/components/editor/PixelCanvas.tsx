@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useEffect, useCallback, useState, useMemo } from "react";
+import { FlipHorizontal2, FlipVertical2 } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { SYMBOLS, hexLuminance } from "@/lib/symbols";
@@ -1338,10 +1339,10 @@ export default function PixelCanvas({
               <div className="w-px h-4 bg-slate-600" />
               <button
                 onClick={clearSelection}
-                className="text-xs text-rose-300 hover:text-rose-200"
+                className="text-xs text-slate-200 hover:text-white underline underline-offset-2"
                 title="Clear selection (Esc)"
               >
-                ✕ selection
+                Clear selection
               </button>
             </>
           )}
@@ -1372,18 +1373,15 @@ export default function PixelCanvas({
       {pendingText && (
         <>
           {/* Sticky bottom action bar - always visible while placing */}
-          <div className="absolute bottom-0 left-0 right-0 bg-blue-600 text-white shadow-2xl border-t-2 border-blue-400 z-30 px-3 py-3">
+          <div className="absolute bottom-0 left-0 right-0 bg-slate-900 dark:bg-slate-800 text-white border-t border-slate-700 z-30 px-3 py-3">
             <div className="flex items-center justify-between gap-3 max-w-5xl mx-auto flex-wrap">
               {/* Status text */}
               <div className="flex items-center gap-2 min-w-0 flex-1">
-                <span className="text-xl flex-shrink-0">
-                  {pendingText.placedPosition ? "✓" : "👆"}
-                </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold uppercase tracking-wide leading-tight">
-                    {pendingText.isPaste ? "Pasting" : pendingText.isDesign ? "Placing Design" : pendingText.isImage ? "Placing Image" : pendingText.isShape ? "Placing Shape" : "Placing Text"}
+                  <p className="text-sm font-semibold leading-tight">
+                    {pendingText.isPaste ? "Pasting" : pendingText.isDesign ? "Placing design" : pendingText.isImage ? "Placing image" : pendingText.isShape ? "Placing shape" : "Placing text"}
                   </p>
-                  <p className="text-xs text-blue-100 leading-tight">
+                  <p className="text-xs text-slate-300 leading-tight">
                     {pendingText.isImage
                       ? "Drag to move, − / + to resize, then press Done"
                       : pendingText.placedPosition
@@ -1395,10 +1393,10 @@ export default function PixelCanvas({
 
               {/* Resize buttons for shapes and text */}
               {isPlaceable(pendingText) && onResizePendingShape && (
-                <div className="flex items-center gap-1 bg-blue-700/60 rounded-lg px-2 py-1">
+                <div className="flex items-center gap-1 rounded-lg">
                   <button
                     onClick={() => onResizePendingShape(-0.25)}
-                    className="w-8 h-8 flex items-center justify-center bg-blue-500 hover:bg-blue-400 rounded text-lg font-bold"
+                    className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-lg font-bold"
                     title="Make smaller"
                   >
                     −
@@ -1408,7 +1406,7 @@ export default function PixelCanvas({
                   </span>
                   <button
                     onClick={() => onResizePendingShape(0.25)}
-                    className="w-8 h-8 flex items-center justify-center bg-blue-500 hover:bg-blue-400 rounded text-lg font-bold"
+                    className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-lg font-bold"
                     title="Make larger"
                   >
                     +
@@ -1418,20 +1416,20 @@ export default function PixelCanvas({
 
               {/* Flip buttons for paste mode */}
               {pendingText.isPaste && (
-                <div className="flex items-center gap-1 bg-blue-700/60 rounded-lg px-2 py-1">
+                <div className="flex items-center gap-1 rounded-lg">
                   <button
                     onClick={onFlipPendingHorizontal}
-                    className="w-8 h-8 flex items-center justify-center bg-blue-500 hover:bg-blue-400 rounded text-sm"
+                    className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-sm"
                     title="Flip Horizontal"
                   >
-                    ↔️
+                    <FlipHorizontal2 className="w-4 h-4" aria-label="Flip horizontal" />
                   </button>
                   <button
                     onClick={onFlipPendingVertical}
-                    className="w-8 h-8 flex items-center justify-center bg-blue-500 hover:bg-blue-400 rounded text-sm"
+                    className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-sm"
                     title="Flip Vertical"
                   >
-                    ↕️
+                    <FlipVertical2 className="w-4 h-4" aria-label="Flip vertical" />
                   </button>
                   <span className="text-xs ml-1 font-mono">
                     {pendingText.width}×{pendingText.height}
@@ -1443,18 +1441,18 @@ export default function PixelCanvas({
               <div className="flex items-center gap-2 flex-shrink-0">
                 <button
                   onClick={onCancelTextPlacement}
-                  className="px-3 py-2 bg-blue-700 hover:bg-blue-800 rounded text-sm font-medium"
+                  className="px-3 py-2 border border-slate-600 hover:bg-slate-700 rounded text-sm font-medium"
                   title="Cancel (Esc)"
                 >
-                  ✕ Cancel
+                  Cancel
                 </button>
                 {isPlaceable(pendingText) && pendingText.placedPosition && (
                   <button
                     onClick={onConfirmPlacement}
-                    className="px-5 py-2 bg-green-500 hover:bg-green-400 rounded text-sm font-bold shadow-lg ring-2 ring-green-300/50"
+                    className="px-5 py-2 bg-rose-900 hover:bg-rose-800 rounded text-sm font-semibold"
                     title="Confirm (Enter)"
                   >
-                    ✓ Done
+                    Done
                   </button>
                 )}
               </div>

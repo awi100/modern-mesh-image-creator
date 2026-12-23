@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEditorStore } from "@/lib/store";
 import { takeHistoryRestore } from "@/lib/history-restore";
@@ -788,7 +789,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
               </button>
-              <div className="mt-2 text-xs text-slate-500 writing-mode-vertical rotate-180" style={{ writingMode: 'vertical-rl' }}>
+              <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 writing-mode-vertical rotate-180" style={{ writingMode: 'vertical-rl' }}>
                 Colors
               </div>
             </div>
@@ -835,7 +836,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
               </button>
-              <div className="mt-2 text-xs text-slate-500 writing-mode-vertical rotate-180" style={{ writingMode: 'vertical-rl' }}>
+              <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 writing-mode-vertical rotate-180" style={{ writingMode: 'vertical-rl' }}>
                 Panels
               </div>
             </div>
@@ -853,7 +854,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                     </svg>
                   </button>
-                  <div className="mt-2 text-xs text-slate-500 writing-mode-vertical rotate-180" style={{ writingMode: 'vertical-rl' }}>
+                  <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 writing-mode-vertical rotate-180" style={{ writingMode: 'vertical-rl' }}>
                     Layers
                   </div>
                 </div>
@@ -911,7 +912,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
                 onClick={() => setShowColorPicker(false)}
                 className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               >
-                ✕
+                <X className="w-5 h-5" aria-label="Close" />
               </button>
             </div>
             <div className="overflow-auto max-h-[calc(70vh-60px)]">
@@ -935,7 +936,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
                 onClick={() => setShowMetrics(false)}
                 className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               >
-                ✕
+                <X className="w-5 h-5" aria-label="Close" />
               </button>
             </div>
             <div className="overflow-auto max-h-[calc(70vh-60px)]">
@@ -959,7 +960,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
                 onClick={() => setShowLayers(false)}
                 className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               >
-                ✕
+                <X className="w-5 h-5" aria-label="Close" />
               </button>
             </div>
             <div className="overflow-auto max-h-[calc(70vh-60px)]">

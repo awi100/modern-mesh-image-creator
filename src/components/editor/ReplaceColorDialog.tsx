@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { X } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import { DMC_PEARL_COTTON, DmcColor, searchDmcColors } from "@/lib/dmc-pearl-cotton";
 
@@ -53,7 +54,7 @@ export default function ReplaceColorDialog({ onClose, mode = "replace" }: Replac
             {mode === "remove" ? "Remove a Color" : "Replace a Color"}
           </h2>
           <button onClick={onClose} className="p-1 text-slate-500 hover:text-slate-900 dark:hover:text-white">
-            ✕
+            <X className="w-5 h-5" aria-label="Close" />
           </button>
         </div>
 
@@ -64,7 +65,7 @@ export default function ReplaceColorDialog({ onClose, mode = "replace" }: Replac
               onClick={() => setPicking("from")}
               className={`flex-1 flex items-center gap-2 p-3 rounded-lg border-2 transition-colors ${
                 picking === "from"
-                  ? "border-rose-500 bg-rose-50 dark:bg-rose-900/20"
+                  ? "border-slate-900 dark:border-white bg-slate-100 dark:bg-slate-700"
                   : "border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700"
               }`}
             >
@@ -72,14 +73,14 @@ export default function ReplaceColorDialog({ onClose, mode = "replace" }: Replac
                 <>
                   <div className="w-8 h-8 rounded border border-slate-400" style={{ backgroundColor: fromColor.hex }} />
                   <div className="text-left flex-1 min-w-0">
-                    <p className="text-xs text-slate-500 uppercase">From</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">From</p>
                     <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
                       DMC {fromColor.dmcNumber}
                     </p>
                   </div>
                 </>
               ) : (
-                <span className="text-sm text-slate-500 mx-auto">
+                <span className="text-sm text-slate-500 dark:text-slate-400 mx-auto">
                   Pick color to {mode === "remove" ? "remove" : "replace"}
                 </span>
               )}
@@ -92,7 +93,7 @@ export default function ReplaceColorDialog({ onClose, mode = "replace" }: Replac
                   onClick={() => setPicking("to")}
                   className={`flex-1 flex items-center gap-2 p-3 rounded-lg border-2 transition-colors ${
                     picking === "to"
-                      ? "border-rose-500 bg-rose-50 dark:bg-rose-900/20"
+                      ? "border-slate-900 dark:border-white bg-slate-100 dark:bg-slate-700"
                       : "border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700"
                   }`}
                 >
@@ -100,14 +101,14 @@ export default function ReplaceColorDialog({ onClose, mode = "replace" }: Replac
                     <>
                       <div className="w-8 h-8 rounded border border-slate-400" style={{ backgroundColor: toColor.hex }} />
                       <div className="text-left flex-1 min-w-0">
-                        <p className="text-xs text-slate-500 uppercase">To</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">To</p>
                         <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
                           DMC {toColor.dmcNumber}
                         </p>
                       </div>
                     </>
                   ) : (
-                    <span className="text-sm text-slate-500 mx-auto">Pick replacement</span>
+                    <span className="text-sm text-slate-500 dark:text-slate-400 mx-auto">Pick replacement</span>
                   )}
                 </button>
               </>
@@ -124,7 +125,7 @@ export default function ReplaceColorDialog({ onClose, mode = "replace" }: Replac
               </div>
               {picking === "from" && usedColors.length > 0 && (
                 <div>
-                  <p className="text-xs text-slate-500 mb-1">Colors in this design</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Colors in this design</p>
                   <div className="grid grid-cols-6 gap-1.5">
                     {usedColors.map((c) => (
                       <button

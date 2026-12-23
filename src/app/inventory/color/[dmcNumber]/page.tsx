@@ -201,7 +201,7 @@ export default function ColorDetailPage() {
 
   if (!colorInfo) {
     return (
-      <div className="min-h-screen bg-slate-900 p-6">
+      <div className="dark min-h-screen bg-slate-900 p-6">
         <div className="max-w-4xl mx-auto">
           <Breadcrumb
             items={[
@@ -242,7 +242,7 @@ export default function ColorDetailPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-900 p-6">
+    <div className="dark min-h-screen bg-slate-900 p-6">
       <div className="max-w-4xl mx-auto space-y-6">
         <Breadcrumb
           items={[
