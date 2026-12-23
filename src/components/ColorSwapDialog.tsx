@@ -268,7 +268,7 @@ export default function ColorSwapDialog({
                                 onClick={() => setSelectingFor(isSelecting ? null : color.dmcNumber)}
                                 className={`px-4 py-2 rounded-lg text-sm transition-colors ${
                                   isSelecting
-                                    ? "bg-rose-900 text-white"
+                                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                                     : "bg-slate-600 text-slate-300 hover:bg-slate-500"
                                 }`}
                               >

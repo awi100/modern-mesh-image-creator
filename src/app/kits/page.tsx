@@ -432,7 +432,7 @@ export default function KitsPage() {
           <div className="flex flex-wrap items-center gap-2 md:gap-4 min-w-0">
             <Link
               href="/"
-              className="text-slate-400 hover:text-white"
+              className="w-10 h-10 -m-2 flex items-center justify-center text-slate-400 hover:text-white"
               title="Home"
             >
               <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -443,7 +443,7 @@ export default function KitsPage() {
             <button
               onClick={() => mutateKits()}
               disabled={loading}
-              className="p-1.5 text-slate-400 hover:text-white disabled:opacity-50"
+              className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-white disabled:opacity-50"
               title="Refresh"
             >
               <svg className={`w-5 h-5 ${loading ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -453,7 +453,7 @@ export default function KitsPage() {
             <span className="text-slate-400 text-sm">({filteredKits.length} designs)</span>
             <Link
               href="/kits/compare"
-              className="px-3 py-1.5 bg-amber-900/50 text-amber-200 rounded-lg hover:bg-amber-800/50 text-sm font-medium"
+              className="inline-flex items-center min-h-10 md:min-h-0 px-3 py-1.5 bg-amber-900/50 text-amber-200 rounded-lg hover:bg-amber-800/50 text-sm font-medium"
             >
               Compare 14ct vs 18ct
             </Link>
@@ -463,9 +463,9 @@ export default function KitsPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setFilter("all")}
-              className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${
+              className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-lg text-sm transition-colors ${
                 filter === "all"
-                  ? "bg-slate-600 text-white"
+                  ? "bg-white text-slate-900"
                   : "text-slate-400 hover:text-white"
               }`}
             >
@@ -473,9 +473,9 @@ export default function KitsPage() {
             </button>
             <button
               onClick={() => setFilter("in-stock")}
-              className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${
+              className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-lg text-sm transition-colors ${
                 filter === "in-stock"
-                  ? "bg-emerald-600 text-white"
+                  ? "bg-white text-slate-900"
                   : "text-slate-400 hover:text-white"
               }`}
             >
@@ -483,9 +483,9 @@ export default function KitsPage() {
             </button>
             <button
               onClick={() => setFilter("out-of-stock")}
-              className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${
+              className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-lg text-sm transition-colors ${
                 filter === "out-of-stock"
-                  ? "bg-red-600 text-white"
+                  ? "bg-white text-slate-900"
                   : "text-slate-400 hover:text-white"
               }`}
             >
@@ -517,7 +517,7 @@ export default function KitsPage() {
                 {/* Collection Header */}
                 <button
                   onClick={() => toggleFolder(group.folderId)}
-                  className="w-full flex items-center gap-3 px-4 py-3 bg-slate-800/50 rounded-lg border border-slate-700 hover:bg-slate-800 transition-colors"
+                  className="min-h-10 md:min-h-0 w-full flex items-center gap-3 px-4 py-3 bg-slate-800/50 rounded-lg border border-slate-700 hover:bg-slate-800 transition-colors"
                 >
                   <svg
                     className={`w-5 h-5 text-slate-400 transition-transform ${isCollapsed ? "" : "rotate-90"}`}
@@ -787,7 +787,7 @@ export default function KitsPage() {
                                                 return next;
                                               });
                                             }}
-                                            className="w-full px-2 py-1 text-[10px] text-slate-400 hover:text-slate-300 hover:bg-slate-700/50 flex items-center justify-center gap-1 border-t border-slate-700/50"
+                                            className="min-h-10 md:min-h-0 w-full px-2 py-1 text-[10px] text-slate-400 hover:text-slate-300 hover:bg-slate-700/50 flex items-center justify-center gap-1 border-t border-slate-700/50"
                                           >
                                             <span>Used in {otherDesigns.length} other design{otherDesigns.length !== 1 ? "s" : ""}</span>
                                             <svg
@@ -806,7 +806,7 @@ export default function KitsPage() {
                                                   key={design.id}
                                                   href={`/design/${design.id}/kit`}
                                                   onClick={(e) => e.stopPropagation()}
-                                                  className="flex items-center gap-2 p-1.5 rounded bg-slate-700/30 hover:bg-slate-700/60 transition-colors"
+                                                  className="min-h-10 md:min-h-0 min-w-10 md:min-w-0 justify-center flex items-center gap-2 p-1.5 rounded bg-slate-700/30 hover:bg-slate-700/60 transition-colors"
                                                 >
                                                   {design.previewImageUrl ? (
                                                     <img
@@ -857,13 +857,13 @@ export default function KitsPage() {
                               <div className="flex gap-2">
                                 <Link
                                   href={`/design/${kit.designId}`}
-                                  className="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm"
+                                  className="inline-flex items-center min-h-10 md:min-h-0 px-4 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm"
                                 >
                                   Edit Design
                                 </Link>
                                 <Link
                                   href={`/design/${kit.designId}/kit`}
-                                  className="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm"
+                                  className="inline-flex items-center min-h-10 md:min-h-0 px-4 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm"
                                 >
                                   Full Kit View
                                 </Link>

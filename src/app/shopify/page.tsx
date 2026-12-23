@@ -76,14 +76,14 @@ export default function ShopifyProductsPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/orders"
-              className="px-3 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm"
+              className="inline-flex items-center min-h-10 md:min-h-0 px-3 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm"
             >
               Orders
             </Link>
             <button
               onClick={fetchProducts}
               disabled={loading}
-              className="px-3 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 disabled:opacity-50 text-sm flex items-center gap-2"
+              className="min-h-10 md:min-h-0 px-3 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 disabled:opacity-50 text-sm flex items-center gap-2"
             >
               <svg className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -159,7 +159,7 @@ export default function ShopifyProductsPage() {
               <div className="bg-purple-900/20 border border-purple-700 rounded-lg overflow-hidden">
                 <button
                   onClick={() => setShowUnmatchedDesigns(!showUnmatchedDesigns)}
-                  className="w-full p-4 flex items-center justify-between hover:bg-purple-900/30 transition-colors"
+                  className="min-h-10 md:min-h-0 w-full p-4 flex items-center justify-between hover:bg-purple-900/30 transition-colors"
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-purple-400 font-medium">
@@ -199,7 +199,7 @@ export default function ShopifyProductsPage() {
                         </div>
                         <Link
                           href={`/design/${design.id}`}
-                          className="px-3 py-1.5 bg-purple-800/50 text-purple-300 rounded-lg hover:bg-purple-700/50 text-sm"
+                          className="inline-flex items-center min-h-10 md:min-h-0 px-3 py-1.5 bg-purple-800/50 text-purple-300 rounded-lg hover:bg-purple-700/50 text-sm"
                         >
                           Edit Design
                         </Link>
@@ -224,7 +224,7 @@ export default function ShopifyProductsPage() {
                   <button
                     key={f.key}
                     onClick={() => setFilter(f.key as FilterType)}
-                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                       filter === f.key
                         ? f.key === "matched"
                           ? "bg-emerald-600 text-white"
@@ -386,7 +386,7 @@ function ProductRow({ product }: { product: ProductWithMatch }) {
           {product.matchedDesign && (
             <Link
               href={`/design/${product.matchedDesign.id}`}
-              className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg"
+              className="inline-flex items-center min-h-10 md:min-h-0 min-w-10 md:min-w-0 justify-center p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg"
               title="View design"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -398,7 +398,7 @@ function ProductRow({ product }: { product: ProductWithMatch }) {
             href={`https://${process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN || "your-store.myshopify.com"}/admin/products/${product.shopifyId.split("/").pop()}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg"
+            className="inline-flex items-center min-h-10 md:min-h-0 min-w-10 md:min-w-0 justify-center p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg"
             title="View in Shopify"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

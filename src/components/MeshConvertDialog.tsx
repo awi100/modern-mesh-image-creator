@@ -129,7 +129,7 @@ export default function MeshConvertDialog({
                 disabled={loading}
                 className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${
                   targetMeshCount === m
-                    ? "bg-rose-900 text-white"
+                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                     : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600"
                 }`}
               >

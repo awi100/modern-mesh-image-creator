@@ -91,7 +91,7 @@ export async function POST(
         data: { printColorOverrides: JSON.stringify(overrides) },
       });
       return recordRevision(tx, id, overrides, "restore",
-        note ?? `Restored the colours from ${target.createdAt.toISOString().slice(0, 10)}`);
+        note ?? `Restored the colors from ${target.createdAt.toISOString().slice(0, 10)}`);
     });
     return NextResponse.json({ restored: true, overrides, revision: result });
   }

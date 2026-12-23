@@ -68,7 +68,7 @@ function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-4 w-full py-3 px-4 bg-rose-900 text-white font-medium rounded-xl hover:bg-rose-950 focus:outline-none focus:ring-2 focus:ring-rose-800 focus:ring-offset-2 focus:ring-offset-slate-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          className="min-h-10 md:min-h-0 mt-4 w-full py-3 px-4 bg-rose-900 text-white font-medium rounded-xl hover:bg-rose-950 focus:outline-none focus:ring-2 focus:ring-rose-800 focus:ring-offset-2 focus:ring-offset-slate-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? (
             <span className="flex items-center justify-center">

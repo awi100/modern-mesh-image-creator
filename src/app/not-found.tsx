@@ -11,7 +11,7 @@ export default function NotFound() {
         </p>
         <Link
           href="/"
-          className="inline-block px-6 py-3 bg-rose-900 text-white rounded-lg hover:bg-rose-950 transition-colors"
+          className="inline-flex items-center min-h-10 md:min-h-0 px-6 py-3 bg-rose-900 text-white rounded-lg hover:bg-rose-950 transition-colors"
         >
           Back to designs
         </Link>

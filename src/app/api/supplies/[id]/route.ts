@@ -176,7 +176,7 @@ export async function PATCH(
         });
         if (!supply) throw new Error("Record to update not found");
         if (!supply.dmcNumber || supply.threadSize === null) {
-          throw new ThreadTransferError("This supply is not linked to a thread colour");
+          throw new ThreadTransferError("This supply is not linked to a thread color");
         }
 
         const item = await tx.inventoryItem.findUnique({

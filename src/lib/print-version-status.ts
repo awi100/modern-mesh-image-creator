@@ -7,12 +7,12 @@
 //
 // That makes "is the print version edited" a real question with no visible
 // answer: the gallery showed only whether a print version existed, so a design
-// whose print colours had never been looked at was indistinguishable from one
+// whose print colors had never been looked at was indistinguishable from one
 // that had been tuned and sent to a printer.
 //
 // The subtlety is that `printColorOverrides` being populated proves nothing.
-// Opening the colours page GENERATES `adjustColorForPrint(hex)` for every
-// colour and saves it, so a design nobody has touched still has a full
+// Opening the colors page GENERATES `adjustColorForPrint(hex)` for every
+// color and saves it, so a design nobody has touched still has a full
 // override map. The only honest test is whether any stored value differs from
 // the value the generator would produce — which is pure arithmetic over the
 // overrides themselves, with no pixel data needed.
@@ -20,10 +20,10 @@
 // "Edited since print" is likewise answered by comparing VALUES, never
 // timestamps. `PUT /api/designs/[id]` rewrites the print version row on every
 // manual save and on the editor's 30-second auto-save, so its `updatedAt`
-// moves constantly without a colour changing; a timestamp test would mark a
+// moves constantly without a color changing; a timestamp test would mark a
 // printed design stale the moment anyone opened it. What was sent to the
 // printer is on the last `source: "print"` revision, so the comparison is that
-// snapshot against the colours in use now.
+// snapshot against the colors in use now.
 
 import { adjustColorForPrint } from "./print-compensation";
 import { getDmcColorByNumber } from "./dmc-pearl-cotton";
@@ -31,13 +31,13 @@ import { getDmcColorByNumber } from "./dmc-pearl-cotton";
 export type PrintStatusKind =
   /** No print version has been created. */
   | "none"
-  /** A print version exists, but its colours are the generated defaults. */
+  /** A print version exists, but its colors are the generated defaults. */
   | "default"
-  /** At least one colour has been moved off its generated value. */
+  /** At least one color has been moved off its generated value. */
   | "adjusted"
-  /** Exported to the printer, and the colours have not moved since. */
+  /** Exported to the printer, and the colors have not moved since. */
   | "printed"
-  /** The colours differ from the ones last sent to the printer. */
+  /** The colors differ from the ones last sent to the printer. */
   | "edited-since-print";
 
 export interface PrintStatusInput {
@@ -57,7 +57,7 @@ export interface PrintStatus {
   label: string;
   /** One sentence for a tooltip. */
   detail: string;
-  /** How many colours sit away from their generated value. */
+  /** How many colors sit away from their generated value. */
   adjustedCount: number;
   /** Does this want someone's attention before the next print run? */
   needsAttention: boolean;
@@ -69,13 +69,13 @@ function toTime(value: string | Date | null | undefined): number | null {
   return Number.isNaN(t) ? null : t;
 }
 
-/** Normalise a hex for comparison: `#AABBCC` and `#aabbcc` are one colour. */
+/** Normalise a hex for comparison: `#AABBCC` and `#aabbcc` are one color. */
 function normalizeHex(hex: string): string {
   return hex.trim().toLowerCase();
 }
 
 /**
- * Do two override maps describe the same print colours?
+ * Do two override maps describe the same print colors?
  *
  * Key order is irrelevant and case is not a difference, so re-saving the same
  * mix is not an edit. A blank value and a missing key both mean "no override",
@@ -105,7 +105,7 @@ export function sameOverrides(
  * How many overrides differ from what the generator would produce?
  *
  * An entry whose DMC number is not in the palette counts as adjusted: it was
- * put there by hand, since the generator only ever writes palette colours.
+ * put there by hand, since the generator only ever writes palette colors.
  */
 export function countAdjustedColors(overrides: Record<string, string> | null): number {
   if (!overrides) return 0;
@@ -164,7 +164,7 @@ export function printVersionStatus(input: PrintStatusInput): PrintStatus {
         kind: "edited-since-print",
         label: "Edited since print",
         detail:
-          "The print colours have changed since the last print export — the printer has the older ones.",
+          "The print colors have changed since the last print export — the printer has the older ones.",
         adjustedCount,
         needsAttention: true,
       };
@@ -174,8 +174,8 @@ export function printVersionStatus(input: PrintStatusInput): PrintStatus {
       label: "Printed",
       detail:
         adjustedCount > 0
-          ? `Exported for print; ${adjustedCount} colour${adjustedCount === 1 ? "" : "s"} adjusted by hand.`
-          : "Exported for print with the generated colours.",
+          ? `Exported for print; ${adjustedCount} color${adjustedCount === 1 ? "" : "s"} adjusted by hand.`
+          : "Exported for print with the generated colors.",
       adjustedCount,
       needsAttention: false,
     };
@@ -184,8 +184,8 @@ export function printVersionStatus(input: PrintStatusInput): PrintStatus {
   if (adjustedCount > 0) {
     return {
       kind: "adjusted",
-      label: "Colours adjusted",
-      detail: `${adjustedCount} print colour${adjustedCount === 1 ? "" : "s"} moved off the generated value. Never exported for print.`,
+      label: "Colors adjusted",
+      detail: `${adjustedCount} print color${adjustedCount === 1 ? "" : "s"} moved off the generated value. Never exported for print.`,
       adjustedCount,
       needsAttention: false,
     };
@@ -193,8 +193,8 @@ export function printVersionStatus(input: PrintStatusInput): PrintStatus {
 
   return {
     kind: "default",
-    label: "Print colours untouched",
-    detail: "The print version is using the automatically generated colours — nobody has reviewed them.",
+    label: "Print colors untouched",
+    detail: "The print version is using the automatically generated colors — nobody has reviewed them.",
     adjustedCount: 0,
     needsAttention: true,
   };
