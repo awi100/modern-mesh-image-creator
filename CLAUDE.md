@@ -1511,7 +1511,7 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/components/editor/Toolbar.tsx`, `LayersPanel.tsx`, `MetricsPanel.tsx`, `MobileBottomBar.tsx` | Editor chrome |
 | `src/components/editor/AddShapeDialog.tsx`, `AddTextDialog.tsx`, `PatternRepeatDialog.tsx` | Dialogs |
 | `src/components/editor/DesignPicker.tsx`, `ReplaceColorDialog.tsx`, `RoundGuide.tsx` | Dialogs and the round guide |
-| the tests of all of the above | `store-history`, `stitch-shading`, `round-canvas`, `shapes`, `text-renderer`, `editor-tools`, `layer-import`, `image-layer`, `placed-design`, `layer-persistence`, `restore-layers`, `Tooltip` |
+| the tests of all of the above | `store-history`, `stitch-shading`, `round-canvas`, `shapes`, `text-renderer`, `editor-tools`, `layer-import`, `image-layer`, `placed-design`, `layer-persistence`, `restore-layers`, `history-restore`, `Tooltip` |
 
 **Shared, but deliberately different.** Port a fix by hand; never copy the
 file over, or one app loses what only it has:
