@@ -1506,6 +1506,7 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/lib/leave-save.ts` | Reopening a design waits for the save sent on leaving it, instead of opening the copy from before it |
 | `src/lib/image-layer.ts`, `placed-design.ts`, `layer-import.ts` | Import a photo or a saved design as a layer |
 | `src/lib/round-canvas.ts`, `editor-tools.ts` | Round ornament guide; tool helpers |
+| `src/lib/photo-crop.ts`, `src/components/CropBox.tsx` | The crop box on From Photo: mouse, touch and arrow keys |
 | `src/components/Tooltip.tsx`, `Toast.tsx`, `Modal.tsx` | Tooltips (with accessible names), toasts, dialogs |
 | `src/components/editor/DesignPreview.tsx` | Preview modal with canvas/completed tabs |
 | `src/components/editor/PixelCanvas.tsx` | Canvas drawing with touch gesture detection |
