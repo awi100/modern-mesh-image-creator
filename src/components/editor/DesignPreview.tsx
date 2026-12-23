@@ -15,6 +15,9 @@ interface DesignPreviewProps {
 
 type PreviewMode = "canvas" | "completed";
 
+/** The largest canvas iOS Safari will draw: 4096 x 4096. */
+const MAX_PREVIEW_PIXELS = 16_777_216;
+
 // What the finished canvas is lying on, seen through the holes of bare mesh.
 // Tan is what the product renders it was modelled on used.
 const BACKDROP_COLORS = [
@@ -53,17 +56,18 @@ export default function DesignPreview({ onClose }: DesignPreviewProps) {
   // Larger cells = more detail visible in thread texture
   useEffect(() => {
     const maxDimension = Math.max(gridWidth, gridHeight);
-    if (maxDimension <= 40) {
-      setCellSize(28);
-    } else if (maxDimension <= 70) {
-      setCellSize(24);
-    } else if (maxDimension <= 100) {
-      setCellSize(20);
-    } else if (maxDimension <= 150) {
-      setCellSize(16);
-    } else {
-      setCellSize(12);
-    }
+    const byDimension =
+      maxDimension <= 40 ? 28
+      : maxDimension <= 70 ? 24
+      : maxDimension <= 100 ? 20
+      : maxDimension <= 150 ? 16
+      : 12;
+    // Capped by area as well: iOS Safari will not draw a canvas of more than
+    // 16,777,216 pixels (4096 x 4096), so a large design got no picture at
+    // all. A 20in design at 18ct is 360 x 360 stitches, 4320 x 4320 px at
+    // 12px a stitch. Smaller stitches are better than a blank preview.
+    const byArea = Math.floor(Math.sqrt(MAX_PREVIEW_PIXELS / Math.max(1, gridWidth * gridHeight)));
+    setCellSize(Math.max(1, Math.min(byDimension, byArea)));
   }, [gridWidth, gridHeight]);
 
   // Generate preview based on mode
