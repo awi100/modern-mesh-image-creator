@@ -124,6 +124,12 @@ export default function Editor({ designId, initialData }: EditorProps) {
   }, []);
   // The design whose leave-save this editor has already waited for once.
   const waitedForRef = useRef<string | null>(null);
+  // The wait the load effect is in, for the copy it was given. React runs
+  // effects twice in development, and the second run found both signals
+  // used up by the first, whose wait its cleanup had cancelled: it loaded
+  // the old copy. It carries on with this wait instead. `ready` null: the
+  // copy is not to be loaded (kept the editor as it was, or loaded already).
+  const holdRef = useRef<{ data: unknown; ready: Promise<void> | null } | null>(null);
   const roundGuide = useRoundGuide();
   const [pendingText, setPendingText] = useState<{
     pixels: (string | null)[][];
@@ -215,47 +221,60 @@ export default function Editor({ designId, initialData }: EditorProps) {
       //   stroke saved over them, or a retry later wrote them over this
       //   visit's work. Wait for it (sending a retry now rather than on its
       //   timer), up to a limit.
-      let leaving = designId ? pendingLeaveSave(designId) : null;
-      if (leaving && waitedForRef.current === designId) leaving = null;
-      const fromHistory = takeHistoryRestore();
-      if (leaving || fromHistory) {
-        const online = typeof navigator === "undefined" || navigator.onLine;
-        const store = useEditorStore.getState();
-        if (!online && !leaving && store.designId === designId) {
-          // Offline, back to the design already in the editor: it holds the
-          // newest copy there is. Next turns a refresh that cannot reach the
-          // server into the browser's offline page, out of the app.
-          setTool("pan");
-          return;
-        }
-        if (online || leaving) {
-          // Nothing of what is on screen may save meanwhile.
-          store.markClean();
-          hold(leaving ? "saving" : "loading");
-          let waiting = true;
-          const ready = leaving
-            ? Promise.race([leaving, new Promise<void>((r) => setTimeout(r, LEAVE_SAVE_WAIT_MS))])
-            : Promise.resolve();
-          if (leaving && designId) {
-            waitedForRef.current = designId;
-            hurryLeaveSave(designId);
+      let ready: Promise<void> | null = null;
+      const held = holdRef.current;
+      if (held && held.data === initialData) {
+        if (!held.ready) return;
+        ready = held.ready;
+      } else {
+        holdRef.current = null;
+        let leaving = designId ? pendingLeaveSave(designId) : null;
+        if (leaving && waitedForRef.current === designId) leaving = null;
+        const fromHistory = takeHistoryRestore();
+        if (leaving || fromHistory) {
+          const online = typeof navigator === "undefined" || navigator.onLine;
+          const store = useEditorStore.getState();
+          if (!online && !leaving && store.designId === designId) {
+            // Offline, back to the design already in the editor: it holds the
+            // newest copy there is. Next turns a refresh that cannot reach the
+            // server into the browser's offline page, out of the app.
+            holdRef.current = { data: initialData, ready: null };
+            setTool("pan");
+            return;
           }
-          void ready.then(() => {
-            if (!waiting) return;
-            if (navigator.onLine) {
-              router.refresh();
-            } else {
-              // Offline: the copy this page has is all there is. The edits
-              // saved on leaving are in the offline queue, and open below
-              // when they were made on this version.
-              loadInitialData(() => waiting);
+          if (online || leaving) {
+            // Nothing of what is on screen may save meanwhile.
+            store.markClean();
+            hold(leaving ? "saving" : "loading");
+            ready = leaving
+              ? Promise.race([leaving, new Promise<void>((r) => setTimeout(r, LEAVE_SAVE_WAIT_MS))])
+              : Promise.resolve();
+            if (leaving && designId) {
+              waitedForRef.current = designId;
+              hurryLeaveSave(designId);
             }
-          });
-          return () => {
-            waiting = false;
-          };
+            holdRef.current = { data: initialData, ready };
+          }
+          // Offline with another design in the editor: this copy is all there is.
         }
-        // Offline with another design in the editor: this copy is all there is.
+      }
+      if (ready) {
+        let waiting = true;
+        void ready.then(() => {
+          if (!waiting) return;
+          if (navigator.onLine) {
+            router.refresh();
+          } else {
+            // Offline: the copy this page has is all there is. The edits
+            // saved on leaving are in the offline queue, and open below
+            // when they were made on this version.
+            holdRef.current = { data: initialData, ready: null };
+            loadInitialData(() => waiting);
+          }
+        });
+        return () => {
+          waiting = false;
+        };
       }
       let current = true;
       loadInitialData(() => current);
@@ -332,6 +351,9 @@ export default function Editor({ designId, initialData }: EditorProps) {
       // re-saved 3 seconds after being opened: version bumped, print version
       // re-synced, with nobody having touched it.
       useEditorStore.getState().markClean();
+      // A save of this design sent after it was last left may have set this
+      // ("Saving…", Save disabled) and then ended without a word.
+      useEditorStore.getState().setAutoSaveStatus("idle");
 
       // Edits made offline in an earlier visit, still waiting to be sent, are
       // not in the copy just loaded. Opened as it was, its first save deleted
