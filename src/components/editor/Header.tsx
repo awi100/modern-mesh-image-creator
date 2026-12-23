@@ -192,7 +192,9 @@ export default function Header({
       setLastSavedAt(new Date());
       // An earlier auto-save failure is resolved by this save.
       if (useEditorStore.getState().autoSaveStatus === 'error') setAutoSaveStatus('idle');
-      if (changedSince(covered)) {
+      // The id this save just gave a new design is not an edit: compared as
+      // one, every first save was followed by a second full save.
+      if (changedSince(designId ? covered : { ...covered, designId: data.id })) {
         // Edited while saving: those edits are in no save yet. Hand them to
         // auto-save rather than marking the design clean.
         triggerSave();
