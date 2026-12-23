@@ -147,6 +147,10 @@ src/
   − / + before Done makes it a layer. A design is trimmed to its stitches,
   never enlarged past its own size, and lands where it was drawn when the
   canvases are the same size (`src/lib/placed-design.ts`)
+- Round ornament guide (◯ in the toolbar): draws the true circle the canvas
+  holds (4in on the 4x4 self-finishing ornaments), marks every bare stitch
+  under it, and **Fill rim** closes the rim. Comes on by itself when a design
+  looks round. See "Round ornaments" below.
 - Auto-save
 - Touch gesture detection (scroll vs draw) with delayed commit system
 
@@ -190,6 +194,35 @@ those renders was copied into a deterministic renderer instead.
 - **The same design renders the same image.** Per-stitch variation is chosen
   by position (`variantFor`), never `Math.random`, so a download matches
   what was on screen.
+
+### Round ornaments: the stitching must reach the true circle
+
+The self-finishing ornaments take a 4in round, cut to the circle, so every
+point within 2in of the centre has to be stitched or bare canvas shows at the
+rim. On 22 Dec 2026 the Gingerbread Ornament was found short in places, and
+all four live 4in ornaments were: Gingerbread 57 bare rim stitches, Christmas
+Cat 131, Boston 113, Spiderweb 210 (it is 70 stitches wide on a 72 canvas),
+falling up to ~1.5 stitches (2mm) inside the circle.
+
+The cause is how a circle becomes stitches. The Circle shape keeps a cell
+when **half** of it is inside (`renderShape`), right for a circle inside a
+picture and wrong for a circle that is the edge of the piece: every rim cell
+less than half inside is left bare. `src/lib/round-canvas.ts` uses the strict
+rule instead, a cell counts if **any** part of the circle covers it, which
+puts thread under every point of the circle at the cost of at most one stitch
+past it.
+
+- **Rim gaps vs holes.** A bare cell under the circle that is open to the
+  outside (through bare cells, diagonals included) is the rim falling short
+  and is filled; one enclosed by stitches is a hole in the picture and is only
+  marked, never filled, because it can be a choice. Gingerbread has one.
+- **Fill rim** gives each gap the colour of the stitch just inside it, so the
+  background carries on as background and a line that runs into the rim (the
+  spiderweb's threads) carries on to the edge. It writes into the bottom
+  visible, unlocked layer, not a layer of its own: a separate rim layer would
+  keep its old colour when the background was recoloured. Saving recomputes
+  the kit, so the extra stitches are in the thread count.
+- Fixing the chart does **not** fix canvases already printed from it.
 
 ### Organization
 - **Folders**: Organize designs into folders (nested supported)

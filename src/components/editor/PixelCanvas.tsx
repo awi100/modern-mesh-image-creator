@@ -55,6 +55,17 @@ interface PixelCanvasProps {
   onFlipPendingVertical?: () => void;
   onConfirmPlacement?: () => void;
   onShowColors?: () => void; // Mobile: open color drawer when current color tapped
+  /**
+   * The round-ornament guide: the true circle, and the bare stitches under it
+   * (rim gaps pink, holes amber). See src/lib/round-canvas.ts.
+   */
+  roundGuide?: {
+    diameter: number;
+    rimGaps: readonly { x: number; y: number }[];
+    holes: readonly { x: number; y: number }[];
+  } | null;
+  /** Floating UI drawn over the canvas area, hidden while placing. */
+  overlay?: React.ReactNode;
 }
 
 export default function PixelCanvas({
@@ -66,6 +77,8 @@ export default function PixelCanvas({
   onFlipPendingVertical,
   onConfirmPlacement,
   onShowColors,
+  roundGuide,
+  overlay,
 }: PixelCanvasProps) {
   const { showToast } = useToast();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -320,6 +333,30 @@ export default function PixelCanvas({
       }
     }
 
+    // Round-ornament guide: bare stitches under the circle, then the circle.
+    if (roundGuide) {
+      ctx.fillStyle = "rgba(236, 72, 153, 0.8)";
+      for (const c of roundGuide.rimGaps) {
+        ctx.fillRect(c.x * cellSize, c.y * cellSize, cellSize, cellSize);
+      }
+      ctx.fillStyle = "rgba(245, 158, 11, 0.9)";
+      for (const c of roundGuide.holes) {
+        ctx.fillRect(c.x * cellSize, c.y * cellSize, cellSize, cellSize);
+      }
+      ctx.strokeStyle = "rgba(2, 132, 199, 0.95)";
+      ctx.lineWidth = Math.max(1.5, cellSize * 0.12);
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(
+        (gridWidth / 2) * cellSize,
+        (gridHeight / 2) * cellSize,
+        (roundGuide.diameter / 2) * cellSize,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+    }
+
     // Draw selection
     if (selection) {
       ctx.fillStyle = "rgba(99, 102, 241, 0.3)";
@@ -437,7 +474,7 @@ export default function PixelCanvas({
       );
       ctx.setLineDash([]);
     }
-  }, [layers, activeLayer, gridWidth, gridHeight, cellSize, showGrid, showSymbols, colorSymbolMap, selection, referenceImageUrl, referenceImageOpacity, zoom, pendingText, textPlacementPos, moveOffset]);
+  }, [layers, activeLayer, gridWidth, gridHeight, cellSize, showGrid, showSymbols, colorSymbolMap, selection, referenceImageUrl, referenceImageOpacity, zoom, pendingText, textPlacementPos, moveOffset, roundGuide]);
 
   useEffect(() => {
     draw();
@@ -1425,6 +1462,8 @@ export default function PixelCanvas({
           </div>
         </>
       )}
+
+      {!pendingText && overlay}
 
       {/* Horizontal scrollbar */}
       {showHScrollbar && (

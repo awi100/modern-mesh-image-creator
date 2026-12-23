@@ -9,6 +9,9 @@ interface ToolbarProps {
   onEnterPasteMode?: () => void;
   onShowPatternRepeat?: () => void;
   onShowReplaceColor?: () => void;
+  /** The round-ornament guide (true circle + bare stitches under it). */
+  roundGuideOn?: boolean;
+  onToggleRoundGuide?: () => void;
 }
 
 const tools: { id: Tool; label: string; icon: string; description: string }[] = [
@@ -23,7 +26,7 @@ const tools: { id: Tool; label: string; icon: string; description: string }[] = 
   { id: "eyedropper", label: "Eyedropper", icon: "💧", description: "Pick a color from the canvas." },
 ];
 
-export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowReplaceColor }: ToolbarProps) {
+export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowReplaceColor, roundGuideOn, onToggleRoundGuide }: ToolbarProps) {
   const {
     currentTool,
     setTool,
@@ -270,6 +273,23 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
             <span className="text-base">Aa</span>
           </button>
         </Tooltip>
+
+        {/* Round-ornament guide toggle */}
+        {onToggleRoundGuide && (
+          <Tooltip label="Round ornament guide" position="bottom">
+            <button
+              onClick={onToggleRoundGuide}
+              aria-pressed={!!roundGuideOn}
+              className={`p-2 rounded-lg transition-colors touch-manipulation ${
+                roundGuideOn
+                  ? "bg-rose-900 text-white"
+                  : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
+              }`}
+            >
+              <span className="text-base leading-none">◯</span>
+            </button>
+          </Tooltip>
+        )}
 
         <div className="w-px h-8 bg-slate-300 dark:bg-slate-600 hidden sm:block" />
 

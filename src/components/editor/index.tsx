@@ -42,6 +42,7 @@ import {
   type DesignLayerSource,
 } from "@/lib/placed-design";
 import { restoreSavedLayers } from "@/lib/restore-layers";
+import { RoundGuideStatus, useRoundGuide } from "./RoundGuide";
 import type { SavedLayers } from "@/lib/layer-persistence";
 
 interface EditorProps {
@@ -96,6 +97,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
   // Session expiration monitoring
   const { isSessionExpired, handleSessionRestored, setIsSessionExpired } = useSessionMonitor();
   const { showToast } = useToast();
+  const roundGuide = useRoundGuide();
   const [pendingText, setPendingText] = useState<{
     pixels: (string | null)[][];
     width: number;
@@ -603,6 +605,8 @@ export default function Editor({ designId, initialData }: EditorProps) {
         onEnterPasteMode={enterPastePlacementMode}
         onShowPatternRepeat={() => setShowPatternRepeat(true)}
         onShowReplaceColor={() => setShowReplaceColor(true)}
+        roundGuideOn={roundGuide.on}
+        onToggleRoundGuide={roundGuide.toggle}
       />
 
       <div className="flex-1 flex overflow-hidden">
@@ -650,6 +654,8 @@ export default function Editor({ designId, initialData }: EditorProps) {
           onFlipPendingVertical={flipPendingVertical}
           onConfirmPlacement={handleConfirmPlacement}
           onShowColors={() => setShowColorPicker(true)}
+          roundGuide={roundGuide.check}
+          overlay={<RoundGuideStatus guide={roundGuide} />}
         />
 
         {/* Right side panels — show on lg+ (desktop / iPad landscape). At
