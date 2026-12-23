@@ -1503,6 +1503,7 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/lib/stitch-shading.ts` | The finished-preview lighting and colour maths |
 | `src/lib/layer-persistence.ts`, `restore-layers.ts`, `design-layers.ts` | Keeping layers between sessions |
 | `src/lib/history-restore.ts` | Back/Forward reloads a design from the server instead of the router's cached copy, whose first stroke saved over newer work |
+| `src/lib/leave-save.ts` | Reopening a design waits for the save sent on leaving it, instead of opening the copy from before it |
 | `src/lib/image-layer.ts`, `placed-design.ts`, `layer-import.ts` | Import a photo or a saved design as a layer |
 | `src/lib/round-canvas.ts`, `editor-tools.ts` | Round ornament guide; tool helpers |
 | `src/components/Tooltip.tsx`, `Toast.tsx` | Tooltips (with accessible names), toasts |
@@ -1511,7 +1512,7 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/components/editor/Toolbar.tsx`, `LayersPanel.tsx`, `MetricsPanel.tsx`, `MobileBottomBar.tsx` | Editor chrome |
 | `src/components/editor/AddShapeDialog.tsx`, `AddTextDialog.tsx`, `PatternRepeatDialog.tsx` | Dialogs |
 | `src/components/editor/DesignPicker.tsx`, `ReplaceColorDialog.tsx`, `RoundGuide.tsx` | Dialogs and the round guide |
-| the tests of all of the above | `store-history`, `stitch-shading`, `round-canvas`, `shapes`, `text-renderer`, `editor-tools`, `layer-import`, `image-layer`, `placed-design`, `layer-persistence`, `restore-layers`, `history-restore`, `Tooltip` |
+| the tests of all of the above | `store-history`, `stitch-shading`, `round-canvas`, `shapes`, `text-renderer`, `editor-tools`, `layer-import`, `image-layer`, `placed-design`, `layer-persistence`, `restore-layers`, `history-restore`, `leave-save`, `Tooltip` |
 
 **Shared, but deliberately different.** Port a fix by hand; never copy the
 file over, or one app loses what only it has:

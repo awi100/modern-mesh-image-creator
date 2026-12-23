@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useEditorStore } from "@/lib/store";
 import { takeHistoryRestore } from "@/lib/history-restore";
+import { pendingLeaveSave, hurryLeaveSave } from "@/lib/leave-save";
 import Header from "./Header";
 import Toolbar from "./Toolbar";
 import PixelCanvas from "./PixelCanvas";
@@ -72,6 +73,10 @@ interface EditorProps {
   };
 }
 
+// How long opening a design waits for the save sent on leaving it. Hurried,
+// that is one request; this only bounds one that hangs.
+const LEAVE_SAVE_WAIT_MS = 20_000;
+
 export default function Editor({ designId, initialData }: EditorProps) {
   const router = useRouter();
   const {
@@ -107,6 +112,18 @@ export default function Editor({ designId, initialData }: EditorProps) {
   // For the load effect, which must not re-run when this changes.
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
+  // Waiting for the latest copy of the design (the load effect): the editor
+  // is covered and its shortcuts are off, because until it arrives the store
+  // still holds whatever was open before. A stroke there went onto that
+  // design, and was saved to it if the wait ran past auto-save's 3 seconds.
+  const [holding, setHolding] = useState<null | "loading" | "saving">(null);
+  const holdingRef = useRef(false);
+  const hold = useCallback((kind: null | "loading" | "saving") => {
+    holdingRef.current = kind !== null;
+    setHolding(kind);
+  }, []);
+  // The design whose leave-save this editor has already waited for once.
+  const waitedForRef = useRef<string | null>(null);
   const roundGuide = useRoundGuide();
   const [pendingText, setPendingText] = useState<{
     pixels: (string | null)[][];
@@ -187,14 +204,99 @@ export default function Editor({ designId, initialData }: EditorProps) {
   // Initialize editor with design data
   useEffect(() => {
     if (initialData) {
-      // Back/Forward restores this page from the router's cache, with the
-      // design as it was when the page was first opened. Ask the server for
-      // it again rather than load that and let the first stroke save it over
-      // newer work. The refresh brings new initialData and this runs again.
-      if (takeHistoryRestore()) {
+      // Two reasons not to load the copy this page was given, and to ask the
+      // server for the design again instead (the refresh brings new
+      // initialData and this runs again):
+      // - Back/Forward restores this page from the router's cache, with the
+      //   design as it was when the page was first opened; its first stroke
+      //   then saved that over newer work.
+      // - The save sent on leaving this design may not have landed yet. The
+      //   copy is from before it: loaded, it hid those edits, and the first
+      //   stroke saved over them, or a retry later wrote them over this
+      //   visit's work. Wait for it (sending a retry now rather than on its
+      //   timer), up to a limit.
+      let leaving = designId ? pendingLeaveSave(designId) : null;
+      if (leaving && waitedForRef.current === designId) leaving = null;
+      const fromHistory = takeHistoryRestore();
+      if (leaving || fromHistory) {
+        const online = typeof navigator === "undefined" || navigator.onLine;
+        const store = useEditorStore.getState();
+        if (!online && !leaving && store.designId === designId) {
+          // Offline, back to the design already in the editor: it holds the
+          // newest copy there is. Next turns a refresh that cannot reach the
+          // server into the browser's offline page, out of the app.
+          setTool("pan");
+          return;
+        }
+        if (online || leaving) {
+          // Nothing of what is on screen may save meanwhile.
+          store.markClean();
+          hold(leaving ? "saving" : "loading");
+          let waiting = true;
+          const ready = leaving
+            ? Promise.race([leaving, new Promise<void>((r) => setTimeout(r, LEAVE_SAVE_WAIT_MS))])
+            : Promise.resolve();
+          if (leaving && designId) {
+            waitedForRef.current = designId;
+            hurryLeaveSave(designId);
+          }
+          void ready.then(() => {
+            if (!waiting) return;
+            if (navigator.onLine) {
+              router.refresh();
+            } else {
+              // Offline: the copy this page has is all there is. The edits
+              // saved on leaving are in the offline queue, and open below
+              // when they were made on this version.
+              loadInitialData(() => waiting);
+            }
+          });
+          return () => {
+            waiting = false;
+          };
+        }
+        // Offline with another design in the editor: this copy is all there is.
+      }
+      let current = true;
+      loadInitialData(() => current);
+      return () => {
+        current = false;
+      };
+    } else {
+      // A new design's first save gives the page its /design/<id> address
+      // with history.replaceState (Header). Back or Forward to that entry
+      // brings THIS page back from the router's cache, not the saved
+      // design's, while the store still holds the saved design's id: the
+      // canvas would open blank and its first stroke would auto-save over
+      // the saved design. Load the saved design instead.
+      if (/^\/design\/(?!new\/?$)[^/]+\/?$/.test(window.location.pathname)) {
+        takeHistoryRestore();
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          // Offline: keep what the editor holds (see above).
+          return;
+        }
+        useEditorStore.getState().markClean();
+        hold("loading");
         router.refresh();
         return;
       }
+
+      // New design - check if store already has values set by NewDesignDialog
+      const currentState = useEditorStore.getState();
+
+      // Only initialize with defaults if the store hasn't been set up
+      // (i.e., if it still has initial values or was reset)
+      if (currentState.gridWidth === 112 && currentState.gridHeight === 112 &&
+          currentState.designName === "Untitled Design") {
+        // Store wasn't configured by NewDesignDialog, use defaults
+        initializeGrid(112, 112);
+      }
+      // Don't reset - preserve any name/dimensions set by NewDesignDialog
+    }
+
+    function loadInitialData(isCurrent: () => boolean) {
+      if (!initialData) return;
+      hold(null);
       // Use skipDirty=true to prevent auto-save from triggering with stale data during initialization
       setDesignInfo({
         designId: designId || null,
@@ -236,44 +338,16 @@ export default function Editor({ designId, initialData }: EditorProps) {
       // them or wrote over them. Open them instead (queued-edits.ts).
       if (designId && typeof initialData.version === "number") {
         noteServerVersion(designId, initialData.version);
-        let current = true;
-        restoreQueuedEdit(designId, initialData.version, () => current)
+        restoreQueuedEdit(designId, initialData.version, isCurrent)
           .then((restored) => {
             if (restored) {
               showToastRef.current("Opened the changes made offline. They save now.", "success");
             }
           })
           .catch((error) => console.error("[Editor] Could not check for offline edits:", error));
-        return () => {
-          current = false;
-        };
       }
-    } else {
-      // A new design's first save gives the page its /design/<id> address
-      // with history.replaceState (Header). Back or Forward to that entry
-      // brings THIS page back from the router's cache, not the saved
-      // design's, while the store still holds the saved design's id: the
-      // canvas would open blank and its first stroke would auto-save over
-      // the saved design. Load the saved design instead.
-      if (/^\/design\/(?!new\/?$)[^/]+\/?$/.test(window.location.pathname)) {
-        takeHistoryRestore();
-        router.refresh();
-        return;
-      }
-
-      // New design - check if store already has values set by NewDesignDialog
-      const currentState = useEditorStore.getState();
-
-      // Only initialize with defaults if the store hasn't been set up
-      // (i.e., if it still has initial values or was reset)
-      if (currentState.gridWidth === 112 && currentState.gridHeight === 112 &&
-          currentState.designName === "Untitled Design") {
-        // Store wasn't configured by NewDesignDialog, use defaults
-        initializeGrid(112, 112);
-      }
-      // Don't reset - preserve any name/dimensions set by NewDesignDialog
     }
-  }, [designId, initialData, setDesignInfo, initializeGrid, setStitchType, setBufferPercent, setReferenceImage, setTool, router]);
+  }, [designId, initialData, setDesignInfo, initializeGrid, setStitchType, setBufferPercent, setReferenceImage, setTool, router, hold]);
 
   // Handle text added from dialog
   const handleTextAdded = useCallback((
@@ -575,6 +649,8 @@ export default function Editor({ designId, initialData }: EditorProps) {
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Waiting for the design: the store holds what was open before.
+      if (holdingRef.current) return;
       // Don't intercept shortcuts when user is typing in an input or textarea
       const activeElement = document.activeElement;
       const isInputFocused = activeElement instanceof HTMLInputElement ||
@@ -646,6 +722,18 @@ export default function Editor({ designId, initialData }: EditorProps) {
 
   return (
     <div className="h-screen flex flex-col bg-slate-100 dark:bg-slate-900 overflow-hidden" style={{ overscrollBehavior: 'none' }}>
+      {holding && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-100/95 dark:bg-slate-900/95"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+            {holding === "saving" ? "Saving your last changes…" : "Loading the latest version…"}
+          </div>
+        </div>
+      )}
       <Header
         onShowImageImport={() => setImageImportSource("photo")}
         onShowCanvasResize={() => setShowCanvasResize(true)}
