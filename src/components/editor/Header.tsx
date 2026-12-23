@@ -181,7 +181,12 @@ export default function Header({
 
       if (!designId) {
         setDesignInfo({ designId: data.id });
-        router.replace(`/design/${data.id}`);
+        // Change the address without navigating. router.replace mounted the
+        // /design/[id] page, whose load treats this as opening a saved design:
+        // it wiped the undo history, switched to Pan, reset the colour, and
+        // reloaded the grid from this save, dropping any stroke drawn while it
+        // was in flight. Every save after this reads the id from the store.
+        window.history.replaceState(null, "", `/design/${data.id}`);
       }
 
       setLastSavedAt(new Date());
