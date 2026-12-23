@@ -1,3 +1,5 @@
+import type { ThreadChoice } from "./threads";
+
 // Yarn usage calculator for needlepoint designs
 // Uses yards-per-square-inch method: convert stitches to canvas area, then
 // multiply by thread consumption rate per square inch.
@@ -141,9 +143,11 @@ export function calculateYarnUsage(
   meshCount: MeshCount,
   stitchType: StitchType,
   bufferPercent: number,
-  settings: YarnCalculationSettings = DEFAULT_SETTINGS
+  // The shared store passes the design's thread. It is always Size 5 here.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _thread?: ThreadChoice
 ): YarnUsage[] {
-  const yardsPerSqIn = getYardsPerSqIn(meshCount, stitchType, settings);
+  const yardsPerSqIn = getYardsPerSqIn(meshCount, stitchType, DEFAULT_SETTINGS);
   const skeinYards = skeinYardsForMesh(meshCount);
 
   // Stitches per square inch = meshCount²
