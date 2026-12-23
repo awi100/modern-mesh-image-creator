@@ -33,7 +33,7 @@ The app supports three canvas mesh counts. Each has a specific thread size:
 
 | Mesh | Thread | Usage |
 |------|--------|-------|
-| 13ct | **none — sourced** | Intro kits. We buy no DMC skeins for them: DFS packs the thread bag. Canvas and bag arrive SEPARATELY, from two suppliers — see below. |
+| 13ct | **DMC embroidery floss — sourced** | Intro kits. We buy no DMC skeins for them: DFS packs the thread bag. Say floss, not Pearl Cotton, anywhere a person or supplier reads it (`threadNameForMesh`). Canvas and bag arrive SEPARATELY, from two suppliers — see below. |
 | 14ct | Size 5 Pearl Cotton, 27 yd | RETIRED — original intro kits, archived designs only |
 | 18ct | Size 5 Pearl Cotton, 27 yd | Main design line (all canvases) — everything we actually buy thread for |
 
