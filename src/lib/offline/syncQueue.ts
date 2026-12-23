@@ -263,12 +263,26 @@ export async function discardQueuedUpdates(
   let discarded = 0;
   for (const item of items) {
     if (only && !only.has(item.id)) continue;
-    if (item.operation === "update" && (item.status === "pending" || item.status === "failed")) {
+    if (item.operation !== "update") continue;
+    if (item.status === "pending" || item.status === "failed") {
       await db.delete("syncQueue", item.id);
       discarded++;
+    } else if (item.status === "processing") {
+      // Being replayed right now, so it cannot be deleted under the replay.
+      // The save that called this carries it, and landed first, so the
+      // replay will be refused as out of date: it was then reported as a
+      // conflict the person had to resolve, for edits already saved.
+      supersededItems.add(item.id);
     }
   }
   return discarded;
+}
+
+/** Queue items mid-replay that a save from this tab has since carried. */
+const supersededItems = new Set<string>();
+
+export function isSupersededItem(id: string): boolean {
+  return supersededItems.has(id);
 }
 
 // Clear all failed items

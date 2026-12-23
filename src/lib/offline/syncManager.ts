@@ -5,8 +5,10 @@ import {
   markItemConflict,
   removeFromSyncQueue,
   getPendingCount,
+  isSupersededItem,
   SyncQueueItem,
 } from "./syncQueue";
+import { noteServerVersion, ownedQueueItems } from "./queued-edits";
 import {
   getOfflineDesign,
   markDesignSynced,
@@ -119,6 +121,12 @@ async function processSyncItem(item: SyncQueueItem): Promise<boolean> {
             base !== null &&
             serverDesign.version > base
           ) {
+            if (isSupersededItem(item.id)) {
+              // Newer only because a save from this tab, which carries these
+              // edits, landed while this one was being replayed.
+              await removeFromSyncQueue(item.id);
+              return true;
+            }
             // Server has newer version - conflict!
             await markDesignConflict(design.id);
             await markItemConflict(item.id);
@@ -156,6 +164,10 @@ async function processSyncItem(item: SyncQueueItem): Promise<boolean> {
             throw new Error("Session expired");
           }
           if (response.status === 409) {
+            if (isSupersededItem(item.id)) {
+              await removeFromSyncQueue(item.id);
+              return true;
+            }
             // Conflict response from server
             await markDesignConflict(design.id);
             await markItemConflict(item.id);
@@ -168,6 +180,13 @@ async function processSyncItem(item: SyncQueueItem): Promise<boolean> {
         const result = await response.json();
         await markDesignSynced(design.id, design.serverId, result.version || 1);
         await removeFromSyncQueue(item.id);
+        // Edits the editor holds (it queued or opened them) are now on the
+        // server at this version, so the editor's next offline save is made
+        // on it. Left at the version before, that save was refused on replay
+        // as a conflict, with nothing actually in conflict.
+        if (ownedQueueItems().has(item.id)) {
+          noteServerVersion(design.serverId, result.version);
+        }
         return true;
       }
 

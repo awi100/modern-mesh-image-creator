@@ -20,7 +20,7 @@
 import pako from "pako";
 import type { SyncQueueItem } from "./db";
 import { getLocalIdForServerId } from "./designStore";
-import { getSyncItemsForDesign } from "./syncQueue";
+import { discardQueuedUpdates, getSyncItemsForDesign } from "./syncQueue";
 
 /** The server version the editor last saw for each design, in this tab. */
 const knownVersions = new Map<string, number>();
@@ -51,6 +51,16 @@ export function claimQueueItem(id: string) {
 
 export function ownedQueueItems(): ReadonlySet<string> {
   return ownedItems;
+}
+
+/**
+ * After a save from the editor lands: the queued edits it holds are in that
+ * save, so replaying them would only be refused as out of date and come up
+ * as a conflict. Auto-save did this; the Save button did not.
+ */
+export async function discardOwnedQueuedEdits(serverId: string): Promise<void> {
+  const localId = await getLocalIdForServerId(serverId);
+  if (localId) await discardQueuedUpdates(localId, ownedItems);
 }
 
 type Payload = Record<string, unknown>;
