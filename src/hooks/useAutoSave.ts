@@ -202,12 +202,21 @@ export function useAutoSave() {
     try {
       const pixelData = compressGridToBytes(grid);
 
-      // Check if we have an existing offline record for this design
-      const offlineDesign = offlineIdRef.current
+      // The offline record of THIS design. The ref is a cache of it, and is
+      // checked: it used to keep the previous design's record when the next
+      // one had none on this device, so that design's saves were written
+      // into the previous design's record, and an offline one was queued
+      // under it. The replay then sent one design's picture to the other.
+      let offlineDesign = offlineIdRef.current
         ? await getOfflineDesign(offlineIdRef.current)
-        : st.designId
-          ? await getOfflineDesign(st.designId)
-          : null;
+        : null;
+      if (offlineDesign && offlineDesign.serverId !== st.designId) offlineDesign = null;
+      if (!offlineDesign && st.designId) {
+        const found = await getOfflineDesign(st.designId);
+        offlineDesign = found && found.serverId === st.designId ? found : null;
+      }
+      // Cache it only for the design on screen.
+      const onScreen = useEditorStore.getState().designId === st.designId;
 
       if (offlineDesign) {
         // Update existing offline design
@@ -221,7 +230,7 @@ export function useAutoSave() {
           isDraft: st.isDraft,
           folderId: st.folderId,
         });
-        offlineIdRef.current = offlineDesign.id;
+        if (onScreen) offlineIdRef.current = offlineDesign.id;
         console.log("[Auto-save] Updated IndexedDB:", offlineDesign.id);
         return offlineDesign.id;
       } else {
@@ -241,7 +250,7 @@ export function useAutoSave() {
           folderId: st.folderId,
           tags: [],
         });
-        offlineIdRef.current = newDesign.id;
+        if (onScreen) offlineIdRef.current = newDesign.id;
         console.log("[Auto-save] Created in IndexedDB:", newDesign.id);
         return newDesign.id;
       }
@@ -530,16 +539,21 @@ export function useAutoSave() {
     performSaveRef.current = performSave;
   }, [performSave]);
 
-  // Set offline ID when design loads
+  // The offline record of the design on screen. Cleared first: the store is
+  // not reset between designs, and when the next design had no record on
+  // this device the previous design's stayed here (see saveToIndexedDB).
   useEffect(() => {
-    if (designId) {
-      // Check if we have an offline copy
-      getOfflineDesign(designId).then((design) => {
-        if (design) {
-          offlineIdRef.current = design.id;
-        }
-      }).catch(console.error);
-    }
+    offlineIdRef.current = null;
+    if (!designId) return;
+    let current = true;
+    getOfflineDesign(designId).then((design) => {
+      if (current && design && design.serverId === designId) {
+        offlineIdRef.current = design.id;
+      }
+    }).catch(console.error);
+    return () => {
+      current = false;
+    };
   }, [designId]);
 
   // Debounced auto-save effect
