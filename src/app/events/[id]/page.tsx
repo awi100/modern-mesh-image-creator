@@ -720,7 +720,7 @@ function PartCard({
       )}
 
       <button onClick={onDeduct} disabled={busy || !p.canConfirm}
-        className="px-5 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium disabled:opacity-40 disabled:cursor-not-allowed">
+        className="px-5 py-3 bg-rose-900 hover:bg-rose-800 text-white rounded-lg font-medium disabled:opacity-40 disabled:cursor-not-allowed">
         {busy ? "Deducting…"
           : p.total > 0
             ? `Deduct ${p.total} ${partNoun(part, p.total)} from home`

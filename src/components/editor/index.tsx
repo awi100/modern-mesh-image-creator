@@ -901,7 +901,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
 
       {/* Mobile Color Picker Drawer */}
       {showColorPicker && (
-        <div className="lg:hidden fixed inset-0 z-50">
+        <Modal className="lg:hidden fixed inset-0 z-50" onClose={() => setShowColorPicker(false)}>
           <div
             className="absolute inset-0 bg-black/50"
             onClick={() => setShowColorPicker(false)}
@@ -920,12 +920,12 @@ export default function Editor({ designId, initialData }: EditorProps) {
               <ColorPicker />
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Mobile Metrics Drawer */}
       {showMetrics && (
-        <div className="lg:hidden fixed inset-0 z-50">
+        <Modal className="lg:hidden fixed inset-0 z-50" onClose={() => setShowMetrics(false)}>
           <div
             className="absolute inset-0 bg-black/50"
             onClick={() => setShowMetrics(false)}
@@ -944,12 +944,12 @@ export default function Editor({ designId, initialData }: EditorProps) {
               <MetricsPanel />
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Mobile Layers Drawer */}
       {showLayers && (
-        <div className="lg:hidden fixed inset-0 z-50">
+        <Modal className="lg:hidden fixed inset-0 z-50" onClose={() => setShowLayers(false)}>
           <div
             className="absolute inset-0 bg-black/50"
             onClick={() => setShowLayers(false)}
@@ -973,7 +973,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
               />
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Modals */}

@@ -24,6 +24,7 @@ import { meshBadgeClassLight } from "@/lib/mesh-badge";
 import Tooltip from "@/components/Tooltip";
 import CountStepper from "@/components/inventory/CountStepper";
 import { skeinsToStock } from "@/lib/kit-stock";
+import { Minus, Plus } from "lucide-react";
 
 interface BackupColorInfo {
   dmcNumber: string;
@@ -145,6 +146,7 @@ function CounterStatCard({
         {editing ? (
           <input
             autoFocus
+            aria-label={label}
             type="number"
             min={0}
             value={draft}
@@ -166,23 +168,25 @@ function CounterStatCard({
             {value}
           </button>
         )}
-        <div className="flex flex-col">
-          <button
-            type="button"
-            onClick={() => onAdjust(1)}
-            className="px-1.5 text-slate-400 hover:text-white leading-none text-sm"
-            aria-label={`Increase ${label.toLowerCase()}`}
-          >
-            +
-          </button>
+        {/* Side by side and finger-sized: stacked 14px apart, a thumb on one
+            pressed the other, and a wrong press here is a wrong stock count. */}
+        <div className="ml-auto flex -my-1 -mr-1">
           <button
             type="button"
             onClick={() => { if (value > 0) onAdjust(-1); }}
             disabled={value <= 0}
-            className="px-1.5 text-slate-400 hover:text-white leading-none text-sm disabled:opacity-30"
+            className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 touch-manipulation disabled:opacity-30"
             aria-label={`Decrease ${label.toLowerCase()}`}
           >
-            −
+            <Minus className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onAdjust(1)}
+            className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 touch-manipulation"
+            aria-label={`Increase ${label.toLowerCase()}`}
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -817,7 +821,7 @@ export default function KitPage() {
                 what it was before and what made it. */}
             <Link
               href={`/inventory/stock-history?design=${design.id}`}
-              className="col-span-full text-xs text-slate-400 hover:text-rose-300 hover:underline justify-self-end"
+              className="col-span-full py-2 text-xs text-slate-400 hover:text-rose-300 hover:underline justify-self-end"
             >
               Stock history →
             </Link>
@@ -838,7 +842,7 @@ export default function KitPage() {
             <Link
               href={`/design/${printVersion.id}/colors`}
               target="_blank"
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium"
+              className="px-4 py-2 border border-slate-600 hover:bg-slate-700 text-white rounded-lg text-sm font-medium"
             >
               Edit Print Version
             </Link>
@@ -846,7 +850,7 @@ export default function KitPage() {
             <button
               onClick={handleCreatePrintVersion}
               disabled={creatingPrintVersion}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium disabled:opacity-50"
+              className="px-4 py-2 border border-slate-600 hover:bg-slate-700 text-white rounded-lg text-sm font-medium disabled:opacity-50"
             >
               {creatingPrintVersion ? "Creating..." : "Create Print Version"}
             </button>
@@ -1329,7 +1333,7 @@ export default function KitPage() {
                         setEditingBackup(`mobile-${item.dmcNumber}`);
                         setPendingBackup("");
                       }}
-                      className={`text-[10px] mt-0.5 ${item.inStock ? "text-slate-500" : "text-amber-500"}`}
+                      className={`text-xs p-2.5 -mr-2.5 -mb-2 touch-manipulation ${item.inStock ? "text-slate-500" : "text-amber-500"}`}
                     >
                       + Backup
                     </button>
@@ -1351,7 +1355,7 @@ export default function KitPage() {
                         return next;
                       });
                     }}
-                    className="w-full px-3 py-1.5 text-[10px] text-slate-400 hover:text-slate-300 hover:bg-slate-700/50 flex items-center justify-center gap-1 border-t border-slate-700/30"
+                    className="w-full px-3 py-3 text-xs text-slate-400 hover:text-slate-300 hover:bg-slate-700/50 flex items-center justify-center gap-1 border-t border-slate-700/30"
                   >
                     <span>Used in {otherDesigns.length} other design{otherDesigns.length !== 1 ? "s" : ""}</span>
                     <svg
@@ -1406,17 +1410,15 @@ export default function KitPage() {
           )}
         </div>
 
-      </div>
-
-      {/* Finishing Projects Section */}
+        {/* Finishing Projects Section */}
       <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-700 flex items-center justify-between">
           <h2 className="text-base font-semibold text-white">Finishing</h2>
           <Link
             href="/finishing"
-            className="text-xs text-rose-400 hover:text-rose-300"
+            className="p-2 -m-2 text-sm text-slate-300 underline underline-offset-2 hover:text-white"
           >
-            View All
+            View all
           </Link>
         </div>
         {loadingFinishing ? (
@@ -1448,13 +1450,14 @@ export default function KitPage() {
             ))}
           </div>
         ) : (
-          <div className="p-8 text-center text-slate-500 text-sm">
+          <div className="p-8 text-center text-slate-400 text-sm">
             No one is stitching this design yet.{" "}
-            <Link href="/finishing" className="text-rose-400 hover:text-rose-300">
+            <Link href="/finishing" className="inline-block py-2 text-slate-300 underline underline-offset-2 hover:text-white">
               Start a project
             </Link>
           </div>
         )}
+      </div>
       </div>
 
       {/* Mesh Convert Dialog */}

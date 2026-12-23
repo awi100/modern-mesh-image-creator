@@ -20,8 +20,12 @@ interface OpenModal {
 // Open dialogs, topmost last: one can open over another (Add Text > color).
 const open: OpenModal[] = [];
 
+// The phone's drawers stay mounted but unseen when the window is widened, and
+// one nobody can see must not hold the keyboard.
+const topmost = () => open.findLast((m) => m.root.checkVisibility?.() ?? true);
+
 function onKeyDownCapture(e: KeyboardEvent) {
-  const top = open[open.length - 1];
+  const top = topmost();
   if (!top) return;
   if (e.key === "Escape") {
     // Mid-composition, Escape belongs to the input method.
@@ -49,7 +53,7 @@ function onKeyDownCapture(e: KeyboardEvent) {
 // React hears keys at the document, the editor's shortcuts at the window, so
 // stopping here reaches the dialog's own handlers and nothing behind it.
 function stopAtDocument(e: KeyboardEvent) {
-  if (open.length > 0) e.stopPropagation();
+  if (topmost()) e.stopPropagation();
 }
 
 interface ModalProps {

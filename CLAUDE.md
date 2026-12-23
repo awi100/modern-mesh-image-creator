@@ -1506,7 +1506,7 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/lib/leave-save.ts` | Reopening a design waits for the save sent on leaving it, instead of opening the copy from before it |
 | `src/lib/image-layer.ts`, `placed-design.ts`, `layer-import.ts` | Import a photo or a saved design as a layer |
 | `src/lib/round-canvas.ts`, `editor-tools.ts` | Round ornament guide; tool helpers |
-| `src/components/Tooltip.tsx`, `Toast.tsx`, `Modal.tsx` | Tooltips (with accessible names), toasts |
+| `src/components/Tooltip.tsx`, `Toast.tsx`, `Modal.tsx` | Tooltips (with accessible names), toasts, dialogs |
 | `src/components/editor/DesignPreview.tsx` | Preview modal with canvas/completed tabs |
 | `src/components/editor/PixelCanvas.tsx` | Canvas drawing with touch gesture detection |
 | `src/components/editor/Toolbar.tsx`, `LayersPanel.tsx`, `MetricsPanel.tsx`, `MobileBottomBar.tsx` | Editor chrome |
@@ -1523,6 +1523,7 @@ file over, or one app loses what only it has:
 | `src/hooks/useAutoSave.ts` | the offline IndexedDB queue | the same save/retry/"Not saved" logic without it |
 | `src/components/editor/ImageImport.tsx` | — | two optional props that gate photo import by plan |
 | `src/components/editor/CanvasResize.tsx` | read-only mesh | a mesh dropdown; its history entries record `meshCount` |
+| `src/components/Breadcrumb.tsx` | dark only | light and dark |
 | `src/components/editor/ColorPicker.tsx`, `ColorSwatch.tsx` | stock, unbuyable and restricted colours | palette ideas and saved palettes |
 | `src/components/editor/Header.tsx`, `index.tsx`, `ExportPanel.tsx` | Kit link, offline indicator, print exports | AI, shopping list, share, shortcuts help, onboarding tour, plan gating, watermarks |
 | `src/lib/pdf-export.ts` | print order and print-colour compensation | watermarks |
@@ -1589,6 +1590,8 @@ These features exist in the public app but NOT in this internal app:
   states are ink (`bg-slate-900 text-white dark:bg-white dark:text-slate-900`),
   links are ink with an underline, and red/amber/green mean status only.
 - **Depth is a 1px border.** The `shadow-*` utilities draw a hairline ring.
+- **Anything pressed on a phone is at least 40px**, stock steppers above all: a
+  wrong press there is a wrong count. Desktop sizes come back at `md:`.
 - **Every dialog is a `<Modal onClose>`** (`src/components/Modal.tsx`), never a
   bare `fixed inset-0` div. It handles Escape, focus and the screen reader name,
   and stops the editor's shortcuts from editing the canvas behind the dialog.
