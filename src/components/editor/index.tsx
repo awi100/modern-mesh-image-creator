@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { useEditorStore } from "@/lib/store";
+import { takeHistoryRestore } from "@/lib/history-restore";
 import Header from "./Header";
 import Toolbar from "./Toolbar";
 import PixelCanvas from "./PixelCanvas";
@@ -67,6 +69,7 @@ interface EditorProps {
 }
 
 export default function Editor({ designId, initialData }: EditorProps) {
+  const router = useRouter();
   const {
     setDesignInfo,
     initializeGrid,
@@ -177,6 +180,14 @@ export default function Editor({ designId, initialData }: EditorProps) {
   // Initialize editor with design data
   useEffect(() => {
     if (initialData) {
+      // Back/Forward restores this page from the router's cache, with the
+      // design as it was when the page was first opened. Ask the server for
+      // it again rather than load that and let the first stroke save it over
+      // newer work. The refresh brings new initialData and this runs again.
+      if (takeHistoryRestore()) {
+        router.refresh();
+        return;
+      }
       // Use skipDirty=true to prevent auto-save from triggering with stale data during initialization
       setDesignInfo({
         designId: designId || null,
@@ -213,6 +224,18 @@ export default function Editor({ designId, initialData }: EditorProps) {
       // re-synced, with nobody having touched it.
       useEditorStore.getState().markClean();
     } else {
+      // A new design's first save gives the page its /design/<id> address
+      // with history.replaceState (Header). Back or Forward to that entry
+      // brings THIS page back from the router's cache, not the saved
+      // design's, while the store still holds the saved design's id: the
+      // canvas would open blank and its first stroke would auto-save over
+      // the saved design. Load the saved design instead.
+      if (/^\/design\/(?!new\/?$)[^/]+\/?$/.test(window.location.pathname)) {
+        takeHistoryRestore();
+        router.refresh();
+        return;
+      }
+
       // New design - check if store already has values set by NewDesignDialog
       const currentState = useEditorStore.getState();
 
@@ -225,7 +248,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
       }
       // Don't reset - preserve any name/dimensions set by NewDesignDialog
     }
-  }, [designId, initialData, setDesignInfo, initializeGrid, setStitchType, setBufferPercent, setReferenceImage, setTool]);
+  }, [designId, initialData, setDesignInfo, initializeGrid, setStitchType, setBufferPercent, setReferenceImage, setTool, router]);
 
   // Handle text added from dialog
   const handleTextAdded = useCallback((
