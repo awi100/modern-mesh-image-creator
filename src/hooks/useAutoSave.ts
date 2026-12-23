@@ -157,14 +157,9 @@ function prepareSave() {
     referenceImageUrl: st.referenceImageUrl,
     referenceImageOpacity: st.referenceImageOpacity,
   };
-  // The server version this picture was made on, when it is sent after the
-  // editor has closed (set on its first send): see performSave.
-  return { st, grid, base64, previewImageUrl, body, baseVersion: undefined as number | undefined };
+  return { st, grid, base64, previewImageUrl, body };
 }
 type PreparedSave = ReturnType<typeof prepareSave>;
-
-/** The server refused a save made on an older version (409). */
-class OutOfDateError extends Error {}
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 export function useAutoSave() {
@@ -273,8 +268,7 @@ export function useAutoSave() {
   const queueForSync = useCallback(async (
     offlineId: string,
     designId: string,
-    body: Record<string, unknown>,
-    madeOn?: number
+    body: Record<string, unknown>
   ) => {
     if (!isIndexedDBAvailable()) return;
 
@@ -290,9 +284,7 @@ export function useAutoSave() {
       // the record's: that moves only when an auto-save in this tab lands,
       // so after opening the design or pressing Save it was stale, and the
       // replay was refused as a conflict it was not.
-      // A save sent after the editor closed carries its own: by now the
-      // editor may have been opened again, at a newer version.
-      const base = madeOn ?? knownServerVersion(designId) ?? offlineDesign.serverVersion;
+      const base = knownServerVersion(designId) ?? offlineDesign.serverVersion;
       const payload = operation === "update" && base != null
         ? { ...body, expectedVersion: base }
         : body;
@@ -349,19 +341,16 @@ export function useAutoSave() {
       return;
     }
     const save = prepared ?? prepareSave();
-    const { st, grid, base64, previewImageUrl } = save;
+    const { st, grid, base64, previewImageUrl, body } = save;
     if (!st.designId) return;
-    // Sent after the editor has closed: on leaving, or a retry of that.
+    // Sent after the editor has closed: on leaving, or a retry of that. Sent
+    // without a version, as every online save is. With one, ordinary races
+    // turned into conflicts for the person's own edits: Save then Home (the
+    // Save is not seen here, so this went out on the version before it), or
+    // a retry after an answer was lost. Opening the design again waits for
+    // this save (leave-save.ts), which is what keeps it from landing on top
+    // of the next visit's work.
     const afterClose = !!prepared && unmountedRef.current;
-    let body: Record<string, unknown> = save.body;
-    if (afterClose) {
-      // Sent with the version it was made on, fixed at its first send, so it
-      // can never land on top of a newer save: the design opened again, or
-      // changed on the colours page. It used to be sent bare, so a retry
-      // could write this older picture over everything saved since.
-      if (save.baseVersion === undefined) save.baseVersion = knownServerVersion(st.designId);
-      if (typeof save.baseVersion === "number") body = { ...body, expectedVersion: save.baseVersion };
-    }
     const finishLeave = () => {
       if (!afterClose) return;
       leaveRef.current?.finish();
@@ -393,7 +382,7 @@ export function useAutoSave() {
       if (!isOnline()) {
         // Offline - queue for later sync
         if (offlineId) {
-          await queueForSync(offlineId, st.designId, save.body, save.baseVersion);
+          await queueForSync(offlineId, st.designId, body);
           console.log("[Auto-save] Saved offline, will sync when online");
           settle(st);
         } else {
@@ -439,9 +428,6 @@ export function useAutoSave() {
           triggerSessionExpired();
           retryCountRef.current = 0;
           throw new Error("Session expired - please sign in again");
-        }
-        if (response.status === 409 && afterClose) {
-          throw new OutOfDateError("Saved since this was made");
         }
 
         throw new Error(`Auto-save failed: ${response.status} ${response.statusText}`);
@@ -497,14 +483,12 @@ export function useAutoSave() {
 
       if (unmountedRef.current) {
         // The editor has closed: retry this same save a few times, unless a
-        // newer one is waiting to go (leaveSaveRef, sent below), it was
-        // refused as out of date, or the design has been opened again and is
-        // waiting for it (hurried). No slow retry: nothing is on screen to
-        // show it is still trying.
-        const outOfDate = error instanceof OutOfDateError;
-        const hurried = leaveRef.current?.hurried ?? false;
+        // newer one is waiting to go (leaveSaveRef, sent below), or the
+        // design has been opened again and is waiting for it (hurried). No
+        // slow retry: nothing is on screen to show it is still trying.
+        const leave = leaveRef.current;
         if (
-          !leaveSaveRef.current && !isAuthError && !outOfDate && !hurried &&
+          !leaveSaveRef.current && !isAuthError && !leave?.hurried &&
           retryCountRef.current < MAX_RETRIES
         ) {
           retryCountRef.current++;
@@ -513,18 +497,20 @@ export function useAutoSave() {
             isSavingRef.current = false;
             performSaveRef.current(true, save);
           };
-          retryTimeoutRef.current = setTimeout(retryNow, retryDelay);
-          leaveRef.current?.waitRetry(retryNow, retryTimeoutRef.current);
+          // Through the leave-save, which an editor opening this design can
+          // hurry; it runs the retry once either way.
+          retryTimeoutRef.current = leave
+            ? leave.scheduleRetry(retryNow, retryDelay)
+            : setTimeout(retryNow, retryDelay);
         } else {
           if (!leaveSaveRef.current) {
-            // Out of retries, signed out, or saved since: never dropped.
-            // Queued with the version it was made on, so it replays when it
-            // can, opens in the editor the next time the design does, or,
-            // if the design changed since, comes up in the conflict dialog.
-            // It was given up with a line in the console nobody reads.
+            // Out of retries, or signed out: never dropped. Queued, so it
+            // replays when it can, opens in the editor the next time the
+            // design does, or, if the design changed since, comes up in the
+            // conflict dialog. It was given up with a line in the console.
             console.error("[Auto-save] Not saved after leaving the editor; queued", { designId: st.designId });
             if (offlineId) {
-              await queueForSync(offlineId, st.designId, save.body, save.baseVersion);
+              await queueForSync(offlineId, st.designId, body);
             }
             finishLeave();
           }

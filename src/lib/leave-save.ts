@@ -12,8 +12,7 @@
  * waiting on a timer (`hurryLeaveSave`), and then asks for the design again.
  */
 
-// Whatever setTimeout returns here, the browser's or Node's.
-type Timer = Parameters<typeof clearTimeout>[0];
+type Timer = ReturnType<typeof setTimeout>;
 
 interface Entry {
   done: Promise<void>;
@@ -29,8 +28,12 @@ const pending = new Map<string, Entry>();
 export interface LeaveSave {
   /** It landed, was queued, or was given up: nothing more will be sent. */
   finish(): void;
-  /** The retry now waiting on `timer`, so an editor waiting can send it now. */
-  waitRetry(run: () => void, timer: Timer): void;
+  /**
+   * Retry in `delayMs`, or at once if an editor is waiting for it. Runs once,
+   * whichever comes first: when the timer itself ran it and the editor then
+   * hurried it, the same save was sent twice. Returns the timer.
+   */
+  scheduleRetry(run: () => void, delayMs: number): Timer;
   /** An editor is waiting for it: the next failure ends it, no more retries. */
   readonly hurried: boolean;
 }
@@ -40,15 +43,17 @@ export function beginLeaveSave(designId: string): LeaveSave {
   const own = new Promise<void>((r) => {
     resolve = r;
   });
+  // One still under way for the same design is waited for as well. Any entry
+  // still listed is: it can have finished itself and still be waiting for an
+  // earlier one, which skipping it would forget.
   const prior = pending.get(designId) ?? null;
   const entry: Entry = {
-    // One still under way for the same design is waited for as well.
-    done: prior && !prior.finished ? Promise.all([prior.done, own]).then(() => undefined) : own,
+    done: prior ? Promise.all([prior.done, own]).then(() => undefined) : own,
     resolve,
     retry: null,
     hurried: false,
     finished: false,
-    prior: prior && !prior.finished ? prior : null,
+    prior,
   };
   pending.set(designId, entry);
 
@@ -62,12 +67,23 @@ export function beginLeaveSave(designId: string): LeaveSave {
       // A later entry waiting on this one is cleared when it finishes itself.
       void entry.done.then(() => {
         if (pending.get(designId) === entry) pending.delete(designId);
+        entry.prior = null;
       });
     },
-    waitRetry(run, timer) {
-      if (entry.finished) return;
-      entry.retry = { run, timer };
-      if (entry.hurried) hurry(entry);
+    scheduleRetry(run, delayMs) {
+      let ran = false;
+      const once = () => {
+        if (ran) return;
+        ran = true;
+        if (entry.retry?.run === once) entry.retry = null;
+        run();
+      };
+      const timer = setTimeout(once, delayMs);
+      if (!entry.finished) {
+        entry.retry = { run: once, timer };
+        if (entry.hurried) hurry(entry);
+      }
+      return timer;
     },
     get hurried() {
       return entry.hurried;
