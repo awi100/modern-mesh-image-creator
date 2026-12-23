@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { processQueue, isIndexedDBAvailable } from "@/lib/offline";
 import { ConflictResolutionDialog } from "@/components/ConflictResolutionDialog";
 import { getDesignsBySyncStatus } from "@/lib/offline/designStore";
@@ -8,6 +8,11 @@ import { getDesignsBySyncStatus } from "@/lib/offline/designStore";
 export default function PWAProvider({ children }: { children: React.ReactNode }) {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
+  // Set only by "Refresh Now". sw.js claims every open page as soon as it
+  // installs, on a first visit and on every update, so reloading on every
+  // controller change reloaded pages nobody asked to reload, with the
+  // update banner (which exists to ask) still on screen.
+  const reloadOnTakeover = useRef(false);
   const [showConflictDialog, setShowConflictDialog] = useState(false);
 
   // Check for conflicts periodically
@@ -39,18 +44,24 @@ export default function PWAProvider({ children }: { children: React.ReactNode })
       return;
     }
 
+    let interval: ReturnType<typeof setInterval> | undefined;
+    // An update check fails whenever the network does (offline, a deploy in
+    // progress). That is harmless, the next check retries, but uncaught it is
+    // reported as an error every five minutes.
+    const checkForUpdate = (reg: ServiceWorkerRegistration) => {
+      reg.update().catch(() => {});
+    };
+
     const registerSW = async () => {
       try {
         const reg = await navigator.serviceWorker.register("/sw.js");
         setRegistration(reg);
 
         // Check for updates on page load
-        reg.update();
+        checkForUpdate(reg);
 
         // Check for updates periodically (every 5 minutes)
-        const interval = setInterval(() => {
-          reg.update();
-        }, 5 * 60 * 1000);
+        interval = setInterval(() => checkForUpdate(reg), 5 * 60 * 1000);
 
         // Listen for new service worker waiting
         reg.addEventListener("updatefound", () => {
@@ -67,7 +78,7 @@ export default function PWAProvider({ children }: { children: React.ReactNode })
 
         // Handle controller change (when new SW takes over)
         navigator.serviceWorker.addEventListener("controllerchange", () => {
-          window.location.reload();
+          if (reloadOnTakeover.current) window.location.reload();
         });
 
         // Listen for messages from service worker
@@ -82,20 +93,26 @@ export default function PWAProvider({ children }: { children: React.ReactNode })
             }
           }
         });
-
-        return () => clearInterval(interval);
       } catch (error) {
         console.error("Service worker registration failed:", error);
       }
     };
 
     registerSW();
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, []);
 
   const handleRefresh = useCallback(() => {
     if (registration?.waiting) {
-      // Tell the waiting service worker to skip waiting
+      // Tell the waiting service worker to skip waiting; reload once it has
+      // taken over.
+      reloadOnTakeover.current = true;
       registration.waiting.postMessage("skipWaiting");
+    } else {
+      // Already active (sw.js skips waiting on install): just reload.
+      window.location.reload();
     }
   }, [registration]);
 
