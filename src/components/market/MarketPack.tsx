@@ -319,7 +319,7 @@ export default function MarketPack({
               onClick={() => setFilter(v)}
               aria-pressed={filter === v}
               className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                filter === v ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"
+                filter === v ? "bg-white text-slate-900" : "text-slate-300 hover:bg-slate-700"
               }`}
             >
               {label} <span className="opacity-70 tabular-nums">{n}</span>

@@ -209,7 +209,7 @@ function StockHistory() {
             <button
               key={s.value}
               onClick={() => setParam({ source: s.value || null })}
-              className={`min-h-10 md:min-h-0 px-3 py-1 text-xs font-medium rounded transition-colors ${source === s.value ? "bg-emerald-800 text-white" : "text-slate-300 hover:bg-slate-700"}`}
+              className={`min-h-10 md:min-h-0 px-3 py-1 text-xs font-medium rounded transition-colors ${source === s.value ? "bg-white text-slate-900" : "text-slate-300 hover:bg-slate-700"}`}
             >
               {s.label}
             </button>

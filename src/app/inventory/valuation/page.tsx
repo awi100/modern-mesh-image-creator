@@ -81,6 +81,7 @@ const money = (n: number) =>
 /** Always en-US. A bare toLocaleString() takes the runtime's locale, which is
  *  not the same on the server as in the browser — the same hydration trap. */
 const count = (n: number) => n.toLocaleString("en-US");
+const plural = (n: number, noun: string) => `${count(n)} ${noun}${n === 1 ? "" : "s"}`;
 
 export default function ValuationPage() {
   const { showToast } = useToast();
@@ -187,7 +188,7 @@ export default function ValuationPage() {
         showToast(why ? `Nothing written — ${why}` : "Nothing to write", "warning");
       } else {
         showToast(
-          `${what}: ${data.written.length} item(s), ${data.totalUnits} units, ${money(data.totalValue)}`,
+          `${what}: ${plural(data.written.length, "item")}, ${plural(data.totalUnits, "unit")}, ${money(data.totalValue)}`,
           "success",
         );
       }
@@ -338,7 +339,7 @@ export default function ValuationPage() {
                   <div className="text-xs text-slate-400">{KIND_LABEL[c.kind]}</div>
                   <div className="text-xl font-semibold text-white">{money(c.value)}</div>
                   <div className="text-xs text-slate-500">
-                    {count(c.units)} units
+                    {plural(c.units, "unit")}
                     {c.uncoveredUnits > 0 && (
                       <span className="text-amber-400"> · {c.uncoveredUnits} no cost</span>
                     )}
@@ -357,9 +358,9 @@ export default function ValuationPage() {
               <div className="mb-4 rounded-xl border border-amber-700 bg-amber-950/40 px-4 py-3 text-sm text-amber-100">
                 <div className="flex flex-wrap items-center gap-3">
                   <span>
-                    <strong>{uncoveredCount} item(s)</strong> holding{" "}
-                    <strong>{count(report.uncoveredUnits)} units</strong> have no cost
-                    behind them, so they count as $0. The total is an understatement until they do.
+                    <strong>{plural(uncoveredCount, "item")}</strong> holding{" "}
+                    <strong>{plural(report.uncoveredUnits, "unit")}</strong> without a cost,
+                    counted as $0. The total is too low until they have one.
                   </span>
                   <button
                     onClick={() => {
@@ -384,7 +385,7 @@ export default function ValuationPage() {
             {report.warnings.length > 0 && (
               <details className="mb-4 rounded-xl border border-slate-700 bg-slate-800/60 px-4 py-3">
                 <summary className="text-sm text-slate-300 cursor-pointer">
-                  {report.warnings.length} thing(s) worth reading before you file this
+                  {plural(report.warnings.length, "thing")} worth reading before you file this
                 </summary>
                 <ul className="mt-2 space-y-1.5 text-xs text-slate-400 list-disc pl-5">
                   {report.warnings.map((w, i) => (
@@ -420,7 +421,7 @@ export default function ValuationPage() {
                 No cost {uncoveredCount}
               </button>
               <span className="text-slate-500 text-xs ml-auto">
-                Showing {rows.length} row(s)
+                Showing {plural(rows.length, "row")}
               </span>
             </div>
 
@@ -471,7 +472,7 @@ export default function ValuationPage() {
                         {r.uncovered > 0 ? (
                           <div className="flex items-center gap-1.5">
                             <span className="text-amber-400 text-xs whitespace-nowrap">
-                              {r.uncovered} units
+                              {plural(r.uncovered, "unit")}
                             </span>
                             <input
                               type="number"

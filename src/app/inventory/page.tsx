@@ -1844,7 +1844,7 @@ export default function InventoryPage() {
               onClick={() => selectTab("market")}
               className={`min-h-10 md:min-h-0 px-2 md:px-4 py-2 rounded-md text-xs md:text-sm font-medium transition-colors flex items-center gap-1 whitespace-nowrap ${
                 activeTab === "market"
-                  ? "bg-emerald-800 text-white"
+                  ? "bg-white text-slate-900"
                   : "text-emerald-400 hover:text-white hover:bg-slate-700"
               }`}
             >
@@ -2893,7 +2893,7 @@ export default function InventoryPage() {
                   onClick={() => selectMarketView(v)}
                   aria-pressed={marketView === v}
                   className={`min-h-10 md:min-h-0 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                    marketView === v ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"
+                    marketView === v ? "bg-white text-slate-900" : "text-slate-300 hover:bg-slate-700"
                   }`}
                 >
                   {label}
@@ -2961,14 +2961,14 @@ export default function InventoryPage() {
             <div className="inline-flex gap-1 bg-slate-800 p-1 rounded-lg border border-slate-700 mb-4">
               <button
                 onClick={() => setMarketSubTab("current")}
-                className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${marketSubTab === "current" ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"}`}
+                className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${marketSubTab === "current" ? "bg-white text-slate-900" : "text-slate-300 hover:bg-slate-700"}`}
               >
                 Current Inventory
                 <span className="ml-1 text-xs opacity-75">({marketDesigns.filter((d) => d.marketCanvasPrinted > 0).length + marketSearchedSupplies.filter((s) => s.marketQuantity > 0).length})</span>
               </button>
               <button
                 onClick={() => setMarketSubTab("zero")}
-                className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${marketSubTab === "zero" ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"}`}
+                className={`min-h-10 md:min-h-0 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${marketSubTab === "zero" ? "bg-white text-slate-900" : "text-slate-300 hover:bg-slate-700"}`}
               >
                 Out of Stock
                 <span className="ml-1 text-xs opacity-75">({marketDesigns.filter((d) => d.marketCanvasPrinted === 0).length + marketSearchedSupplies.filter((s) => s.marketQuantity === 0).length})</span>
