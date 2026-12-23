@@ -307,14 +307,39 @@ const layerPropertyChange = (
 const trimHistory = (history: HistoryEntry[], max: number): HistoryEntry[] =>
   history.length > max ? history.slice(history.length - max) : history;
 
+/**
+ * `restored` with each layer's name, visibility, opacity and lock taken from
+ * the layer of the same id in `live`, where there is one.
+ *
+ * Those four are not edits (see layerPropertyChange), but every history entry
+ * is a full copy of the layers, so stepping to one used to put them back as
+ * they were recorded. Draw, hide another layer, Undo: the hidden layer came
+ * back on, and a save then counted its stitches. Undo, lock a layer, Redo: the
+ * lock came off. A layer that is not live now (Undo of a delete brings it
+ * back) keeps the settings it was recorded with.
+ */
+const withLiveLayerSettings = (restored: Layer[], live: Layer[]): Layer[] => {
+  const byId = new Map(live.map((l) => [l.id, l]));
+  return restored.map((l) => {
+    const now = byId.get(l.id);
+    return now
+      ? { ...l, name: now.name, visible: now.visible, opacity: now.opacity, locked: now.locked }
+      : l;
+  });
+};
+
 /** The state change that makes `history[index]` the live picture. */
-const restoreEntry = (history: HistoryEntry[], index: number) => {
+const restoreEntry = (history: HistoryEntry[], index: number, live: Layer[]) => {
   const entry = history[index];
-  const layers = copyLayers(entry.layers);
+  const recorded = withLiveLayerSettings(entry.layers, live);
+  const layers = copyLayers(recorded);
+  // The entry follows, so it is still a copy of the live picture.
+  const nextHistory = [...history];
+  nextHistory[index] = { ...entry, layers: recorded };
   const updates: Partial<EditorState> = {
     layers,
     activeLayerIndex: entry.activeLayerIndex,
-    history,
+    history: nextHistory,
     historyIndex: index,
     historyTipLayers: layers,
     isDirty: true,
@@ -1195,7 +1220,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       target = state.historyIndex - 1;
     }
 
-    set(restoreEntry(history, target));
+    set(restoreEntry(history, target, state.layers));
   },
 
   redo: () => {
@@ -1205,7 +1230,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (state.historyTipLayers !== state.layers) return;
     if (state.historyIndex >= state.history.length - 1) return;
 
-    set(restoreEntry(state.history, state.historyIndex + 1));
+    set(restoreEntry(state.history, state.historyIndex + 1, state.layers));
   },
 
   canUndo: () => {

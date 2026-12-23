@@ -216,6 +216,56 @@ describe("hiding, locking, renaming or fading a layer", () => {
     expect(row0()).toEqual([null, null, null, null]);
   });
 
+  it("a layer hidden after a stroke stays hidden when the stroke is undone", () => {
+    // Every history entry is a full copy of the layers; stepping to one put
+    // back the visibility it was recorded with, so the hidden layer came back.
+    s().addLayer();
+    s().setActiveLayer(0);
+    stroke(0, "310");
+    s().toggleLayerVisibility(1);
+    s().undo();
+    expect(row0()).toEqual([null, null, null, null]);
+    expect(s().layers[1].visible).toBe(false);
+    s().redo();
+    expect(row0()).toEqual(["310", null, null, null]);
+    expect(s().layers[1].visible).toBe(false);
+  });
+
+  it("a lock set between Undo and Redo survives the Redo", () => {
+    stroke(0, "310");
+    s().undo();
+    s().toggleLayerLock(0);
+    s().redo();
+    expect(row0()).toEqual(["310", null, null, null]);
+    expect(s().layers[0].locked).toBe(true);
+  });
+
+  it("keeps the current name and opacity through Undo", () => {
+    stroke(0, "310");
+    s().renameLayer(0, "Background");
+    s().setLayerOpacity(0, 0.4);
+    s().undo();
+    expect(s().layers[0]).toMatchObject({ name: "Background", opacity: 0.4 });
+  });
+
+  it("a deleted layer comes back with the settings it had", () => {
+    s().addLayer();
+    s().toggleLayerVisibility(1);
+    s().deleteLayer(1);
+    expect(s().layers).toHaveLength(1);
+    s().undo();
+    expect(s().layers).toHaveLength(2);
+    expect(s().layers[1].visible).toBe(false);
+  });
+
+  it("the history tip stays a copy of the live picture after Undo", () => {
+    stroke(0, "310");
+    s().toggleLayerLock(0);
+    s().undo();
+    const { history, historyIndex, layers } = s();
+    expect(history[historyIndex].layers[0].locked).toBe(layers[0].locked);
+  });
+
   it("a layer hidden before a stroke stays hidden when the stroke is undone", () => {
     s().addLayer();
     s().setActiveLayer(0);
