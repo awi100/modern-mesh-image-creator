@@ -591,7 +591,7 @@ export default function PixelCanvas({
         fillArea(coords.x, coords.y, color);
       } else {
         // Silently doing nothing on a button press reads as a broken tool.
-        showToast("Pick a colour before using the fill tool.", "error");
+        showToast("Pick a color before using the fill tool.", "error");
       }
     } else if (currentTool === "eyedropper") {
       // Sample from the composite of all visible layers

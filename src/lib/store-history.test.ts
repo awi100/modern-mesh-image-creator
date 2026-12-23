@@ -277,3 +277,38 @@ describe("hiding, locking, renaming or fading a layer", () => {
     expect(s().layers[1].visible).toBe(false);
   });
 });
+
+describe("replacing a color", () => {
+  const layerRow = (i: number) => s().layers[i].grid[0];
+
+  beforeEach(() => {
+    stroke(0, "321");
+    s().addLayer();
+    // The new layer is the active one, and has none of the color.
+    expect(s().activeLayerIndex).toBe(1);
+  });
+
+  it("finds it on whichever layer it is, and one undo puts it back", () => {
+    s().replaceAllColor("321", "815");
+    expect(layerRow(0)[0]).toBe("815");
+    s().undo();
+    expect(layerRow(0)[0]).toBe("321");
+  });
+
+  it("leaves hidden and locked layers alone", () => {
+    const [bottom] = s().layers;
+    s().toggleLayerVisibility(0);
+    s().replaceAllColor("321", "815");
+    expect(layerRow(0)[0]).toBe("321");
+    s().toggleLayerVisibility(0);
+    s().toggleLayerLock(0);
+    s().replaceAllColor("321", "815");
+    expect(s().layers[0].grid).toEqual(bottom.grid);
+  });
+
+  it("adds no undo step when there is nothing to replace", () => {
+    const before = s().historyIndex;
+    s().replaceAllColor("666", "815");
+    expect(s().historyIndex).toBe(before);
+  });
+});
