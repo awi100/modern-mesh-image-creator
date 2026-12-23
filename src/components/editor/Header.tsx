@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEditorStore } from "@/lib/store";
 import { useAutoSave, readSaveState, changedSince } from "@/hooks/useAutoSave";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import pako from "pako";
-import { triggerSessionExpired } from "@/components/SessionExpiredModal";
+import { triggerSessionExpired, SESSION_RESTORED_EVENT } from "@/components/SessionExpiredModal";
 import { noteServerVersion, discardOwnedQueuedEdits } from "@/lib/offline/queued-edits";
 import { isIndexedDBAvailable } from "@/lib/offline";
 import Tooltip from "@/components/Tooltip";
@@ -109,6 +109,9 @@ export default function Header({
   // Auto-save hook
   const { autoSaveStatus, lastSavedAt, triggerSave } = useAutoSave();
 
+  // The last Save was refused because the session had expired.
+  const authFailedRef = useRef(false);
+
   const handleSave = useCallback(async () => {
     setSaving(true);
     // What this save covers; anything edited while it is in flight is not in it.
@@ -172,6 +175,7 @@ export default function Header({
 
         // If unauthorized (401), trigger session expired modal
         if (response.status === 401) {
+          authFailedRef.current = true;
           triggerSessionExpired();
           throw new Error("Session expired - please sign in again");
         }
@@ -179,6 +183,7 @@ export default function Header({
         throw new Error(`Failed to save: ${response.status} ${response.statusText}`);
       }
 
+      authFailedRef.current = false;
       const data = await response.json();
       // An offline save made after this one is sent back with this version.
       noteServerVersion(data.id, data.version);
@@ -241,6 +246,24 @@ export default function Header({
     triggerSave,
     router,
   ]);
+
+  // Signing in again sends a Save the expired session refused. Auto-save
+  // retries its own saves, but not this one: a new design has no id to
+  // auto-save to, and the dialog says the changes will be saved once you
+  // sign in, so leaving it unsent lost them.
+  const handleSaveRef = useRef(handleSave);
+  useEffect(() => {
+    handleSaveRef.current = handleSave;
+  }, [handleSave]);
+  useEffect(() => {
+    const onRestored = () => {
+      if (!authFailedRef.current) return;
+      authFailedRef.current = false;
+      void handleSaveRef.current();
+    };
+    window.addEventListener(SESSION_RESTORED_EVENT, onRestored);
+    return () => window.removeEventListener(SESSION_RESTORED_EVENT, onRestored);
+  }, []);
 
   const handleNameSubmit = () => {
     setDesignInfo({ designName: tempName });
