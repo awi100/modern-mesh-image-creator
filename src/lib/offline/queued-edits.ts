@@ -34,7 +34,13 @@ const knownVersions = new Map<string, number>();
  */
 export function noteServerVersion(designId: string, version: unknown) {
   if (typeof version === "number" && Number.isFinite(version)) {
-    knownVersions.set(designId, version);
+    // The highest seen. A design's version only goes up, and two saves from
+    // this tab can answer out of order (the Save button and an auto-save
+    // retry, or a replay noted after two IndexedDB reads): taking the last
+    // answer could move this back, and the next offline save would then be
+    // made on a version already superseded, and refused as a conflict.
+    const known = knownVersions.get(designId);
+    if (known === undefined || version > known) knownVersions.set(designId, version);
   }
 }
 
