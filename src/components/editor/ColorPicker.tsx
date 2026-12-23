@@ -355,7 +355,7 @@ export default function ColorPicker() {
           onClick={() => setShowReplacePanel(!showReplacePanel)}
           className={`w-full py-2 px-3 rounded-lg text-sm flex items-center justify-center gap-2 ${
             showReplacePanel
-              ? "bg-orange-600 text-white"
+              ? "bg-white text-slate-900"
               : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
           }`}
         >
@@ -388,7 +388,7 @@ export default function ColorPicker() {
               onClick={() => setSelectingFor('from')}
               className={`flex-1 p-2 rounded-lg border-2 transition-all ${
                 selectingFor === 'from'
-                  ? 'border-orange-500 bg-slate-700'
+                  ? 'border-white bg-slate-700'
                   : 'border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
               }`}
             >
@@ -423,7 +423,7 @@ export default function ColorPicker() {
               onClick={() => setSelectingFor('to')}
               className={`flex-1 p-2 rounded-lg border-2 transition-all ${
                 selectingFor === 'to'
-                  ? 'border-orange-500 bg-slate-700'
+                  ? 'border-white bg-slate-700'
                   : 'border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
               }`}
             >
@@ -449,7 +449,7 @@ export default function ColorPicker() {
 
           {/* Selection hint */}
           {selectingFor && (
-            <p className="text-xs text-orange-400 text-center">
+            <p className="text-xs text-slate-300 text-center">
               Click a color below to select the &quot;{selectingFor}&quot; color
             </p>
           )}
@@ -458,7 +458,7 @@ export default function ColorPicker() {
           <button
             onClick={handleReplace}
             disabled={!replaceFrom || !replaceTo}
-            className="w-full py-2 px-3 rounded-lg text-sm bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full py-2 px-3 rounded-lg text-sm bg-rose-900 text-white hover:bg-rose-950 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Replace All
           </button>
