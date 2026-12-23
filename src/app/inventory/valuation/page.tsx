@@ -272,8 +272,8 @@ export default function ValuationPage() {
               aria-disabled={!asOf}
               className={`px-3 py-1.5 text-sm font-medium text-white rounded-lg ${
                 asOf
-                  ? "bg-rose-900 hover:bg-rose-800"
-                  : "bg-rose-900 opacity-40 pointer-events-none"
+                  ? "border border-slate-600 hover:bg-slate-700"
+                  : "border border-slate-600 opacity-40 pointer-events-none"
               }`}
             >
               Export CSV
@@ -281,7 +281,7 @@ export default function ValuationPage() {
             <button
               onClick={saveSnapshot}
               disabled={busy || !report || !asOf}
-              className="px-3 py-1.5 text-sm font-medium bg-indigo-700 hover:bg-indigo-600 disabled:opacity-40 text-white rounded-lg"
+              className="px-3 py-1.5 text-sm font-medium bg-rose-900 hover:bg-rose-800 disabled:opacity-40 text-white rounded-lg"
             >
               Save count{asOf ? ` as of ${asOf}` : ""}
             </button>

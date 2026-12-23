@@ -304,8 +304,9 @@ export default function ColorDetailPage() {
             <h2 className="text-lg font-semibold text-white">
               Inventory <span className="text-slate-400 font-normal">(Size {threadSize} Pearl Cotton)</span>
             </h2>
-            {/* Size 3 and Size 5 are different SKUs of the same DMC colour.
-                Make it explicit which one you're editing, and switchable. */}
+            {/* Size 3 is retired. The switch shows only for someone who followed an
+                old Size 3 link, so they can get back to the live row. */}
+            {threadSize === 3 && (
             <div className="flex items-center gap-1" role="group" aria-label="Thread size">
               {([3, 5] as const).map((sz) => (
                 <button
@@ -324,6 +325,7 @@ export default function ColorDetailPage() {
                 </button>
               ))}
             </div>
+            )}
           </div>
           <div className="bg-slate-700/50 rounded-lg p-4">
             <div className="flex items-center justify-between mb-4">

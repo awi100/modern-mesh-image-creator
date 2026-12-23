@@ -216,7 +216,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
                 }`}
               >
                 <div>{m} count</div>
-                <div className="text-[10px] opacity-75 mt-0.5">{m === 13 ? "Size 3 thread" : "Size 5 thread"}</div>
+                <div className="text-[10px] opacity-75 mt-0.5">{m === 13 ? "Intro kit" : "Size 5 thread"}</div>
               </button>
             ))}
           </div>

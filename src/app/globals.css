@@ -71,6 +71,12 @@ body {
 }
 
 @layer base {
+  /* slate-500 is a mid grey for light pages; as small text on the dark ones it
+     is 3.2:1. Lift it there, for text only, without touching the palette. */
+  .dark .text-slate-500 {
+    --color-slate-500: #8f8f8f;
+  }
+
   /* Sliders and checkboxes, which the browser otherwise paints blue. */
   :root {
     accent-color: var(--color-slate-900);

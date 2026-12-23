@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { Check, Hand, Minus, Plus } from "lucide-react";
+import { useToast } from "@/components/Toast";
 import { useParams } from "next/navigation";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { SYMBOLS, hexLuminance } from "@/lib/symbols";
@@ -38,6 +40,7 @@ interface ColorInfo {
 }
 
 export default function StitchPage() {
+  const { showToast } = useToast();
   const { id: designId } = useParams<{ id: string }>();
 
   const [design, setDesign] = useState<DesignData | null>(null);
@@ -186,13 +189,17 @@ export default function StitchPage() {
   }, [storageKey]);
 
   // ---- drawing ----
+  // Through a ref, so a frame always runs the latest draw. Calling draw()
+  // directly kept the first render's copy, from before the design had loaded:
+  // it returned at once every time and the chart was never drawn.
+  const drawRef = useRef<() => void>(() => {});
   const scheduleDraw = useCallback(() => {
     if (rafRef.current != null) return;
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null;
-      draw();
+      drawRef.current();
     });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current, container = containerRef.current;
@@ -207,7 +214,7 @@ export default function StitchPage() {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = "#111111";
     ctx.fillRect(0, 0, cw, ch);
 
     const { cell, panX, panY } = viewRef.current;
@@ -275,7 +282,7 @@ export default function StitchPage() {
     }
   }, [design, colors]);
 
-  useEffect(() => { scheduleDraw(); }, [scheduleDraw, design, colors, statsVersion]);
+  useEffect(() => { drawRef.current = draw; scheduleDraw(); }, [draw, scheduleDraw, statsVersion]);
   useEffect(() => {
     const onResize = () => scheduleDraw();
     window.addEventListener("resize", onResize);
@@ -382,8 +389,31 @@ export default function StitchPage() {
   };
 
   // ---- bulk actions ----
+  // One press here can throw away weeks of marking, so it can be taken back.
+  // Stitches marked after the press are kept: only the cells it changed return.
+  const offerUndo = (message: string, before: Uint8Array) => {
+    if (!design) return;
+    const after = bitsRef.current.slice();
+    const grid = design.grid;
+    if (before.every((b, i) => b === after[i])) return;
+    showToast(message, "info", {
+      duration: 8000,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          bitsRef.current = bitsRef.current.map((b, i) => {
+            const changed = before[i] ^ after[i];
+            return (b & ~changed) | (before[i] & changed);
+          });
+          recomputeStats(grid, bitsRef.current);
+          scheduleDraw(); commitChange();
+        },
+      },
+    });
+  };
   const bulkColor = (dmc: string, target: boolean) => {
     if (!design) return;
+    const before = bitsRef.current.slice();
     const { w } = dims.current;
     for (let y = 0; y < design.grid.length; y++) {
       for (let x = 0; x < w; x++) {
@@ -394,12 +424,15 @@ export default function StitchPage() {
     }
     recomputeStats(design.grid, bitsRef.current);
     scheduleDraw(); commitChange();
+    offerUndo(target ? `DMC ${dmc} marked as stitched` : `DMC ${dmc} cleared`, before);
   };
   const resetAll = () => {
-    if (!design || !confirm("Reset all stitching progress for this design?")) return;
+    if (!design) return;
+    const before = bitsRef.current.slice();
     bitsRef.current = new Uint8Array(bitsRef.current.length);
     recomputeStats(design.grid, bitsRef.current);
     scheduleDraw(); commitChange();
+    offerUndo("All progress cleared", before);
   };
 
   // ---- derived (recomputed on statsVersion) ----
@@ -408,11 +441,11 @@ export default function StitchPage() {
   void statsVersion; // ensure re-read of refs on bump
 
   return (
-    <div className="h-screen flex flex-col bg-slate-900 text-white overflow-hidden">
+    <div className="dark h-dvh flex flex-col bg-slate-900 text-white overflow-hidden">
       {/* Header */}
       <header className="flex items-center gap-3 px-3 md:px-4 py-2 bg-slate-800 border-b border-slate-700 flex-shrink-0">
-        <Link href={`/design/${designId}/info`} className="text-sm text-slate-400 hover:text-white">← Back</Link>
-        <h1 className="font-semibold truncate">{design?.name ?? "Stitch"}<span className="text-slate-500 font-normal text-sm ml-2">Stitch-along</span></h1>
+        <Link href={`/design/${designId}/info`} className="py-2 text-sm text-slate-400 hover:text-white whitespace-nowrap">← Back</Link>
+        <h1 className="font-semibold truncate">{design?.name ?? "Stitch"}<span className="hidden sm:inline text-slate-500 font-normal text-sm ml-2">Stitch-along</span></h1>
         <div className="ml-auto flex items-center gap-2 text-sm">
           <div className="hidden sm:flex items-center gap-2">
             <div className="w-32 h-2 rounded-full bg-slate-700 overflow-hidden">
@@ -424,9 +457,11 @@ export default function StitchPage() {
         </div>
       </header>
 
-      <div className="flex flex-1 min-h-0">
+      {/* Side by side needs the width: on a phone the 256px list left a third of
+          the screen for the chart, so there it goes underneath. */}
+      <div className="flex flex-col md:flex-row flex-1 min-h-0">
         {/* Canvas */}
-        <div className="relative flex-1 min-w-0">
+        <div className="relative flex-1 min-w-0 min-h-0">
           <div ref={containerRef} className="absolute inset-0">
             <canvas
               ref={canvasRef}
@@ -442,33 +477,33 @@ export default function StitchPage() {
           {loading && <div className="absolute inset-0 grid place-items-center text-slate-400">Loading chart…</div>}
 
           {/* Floating controls */}
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-slate-800/95 border border-slate-700 rounded-full px-1.5 py-1 shadow-lg">
-            <button onClick={() => setMode("stitch")} className={`px-3 py-1.5 rounded-full text-sm font-medium ${mode === "stitch" ? "bg-emerald-700 text-white" : "text-slate-300 hover:bg-slate-700"}`} title="Tap cells to mark stitched">✓ Stitch</button>
-            <button onClick={() => setMode("move")} className={`px-3 py-1.5 rounded-full text-sm font-medium ${mode === "move" ? "bg-sky-700 text-white" : "text-slate-300 hover:bg-slate-700"}`} title="Drag to pan">✋ Move</button>
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-slate-800/95 border border-slate-700 rounded-full px-1.5 py-1 whitespace-nowrap">
+            <button onClick={() => setMode("stitch")} aria-pressed={mode === "stitch"} className={`flex items-center gap-1.5 px-3 h-10 md:h-8 rounded-full text-sm font-medium touch-manipulation ${mode === "stitch" ? "bg-white text-slate-900" : "text-slate-300 hover:bg-slate-700"}`} title="Tap cells to mark stitched"><Check className="w-4 h-4" aria-hidden="true" /> Stitch</button>
+            <button onClick={() => setMode("move")} aria-pressed={mode === "move"} className={`flex items-center gap-1.5 px-3 h-10 md:h-8 rounded-full text-sm font-medium touch-manipulation ${mode === "move" ? "bg-white text-slate-900" : "text-slate-300 hover:bg-slate-700"}`} title="Drag to pan"><Hand className="w-4 h-4" aria-hidden="true" /> Move</button>
             <span className="w-px h-5 bg-slate-600 mx-1" />
-            <button onClick={() => { const c = containerRef.current!; zoomAt(c.clientWidth / 2, c.clientHeight / 2, 1 / 1.2); }} className="w-8 h-8 rounded-full text-slate-300 hover:bg-slate-700 text-lg">−</button>
-            <button onClick={() => { const c = containerRef.current!; zoomAt(c.clientWidth / 2, c.clientHeight / 2, 1.2); }} className="w-8 h-8 rounded-full text-slate-300 hover:bg-slate-700 text-lg">+</button>
-            <button onClick={() => { fitToView(); scheduleDraw(); }} className="px-2.5 py-1.5 rounded-full text-xs text-slate-300 hover:bg-slate-700">Fit</button>
+            <button onClick={() => { const c = containerRef.current!; zoomAt(c.clientWidth / 2, c.clientHeight / 2, 1 / 1.2); }} aria-label="Zoom out" className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center rounded-full text-slate-300 hover:bg-slate-700 touch-manipulation"><Minus className="w-4 h-4" aria-hidden="true" /></button>
+            <button onClick={() => { const c = containerRef.current!; zoomAt(c.clientWidth / 2, c.clientHeight / 2, 1.2); }} aria-label="Zoom in" className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center rounded-full text-slate-300 hover:bg-slate-700 touch-manipulation"><Plus className="w-4 h-4" aria-hidden="true" /></button>
+            <button onClick={() => { fitToView(); scheduleDraw(); }} className="px-3 h-10 md:h-8 rounded-full text-xs text-slate-300 hover:bg-slate-700">Fit</button>
           </div>
         </div>
 
         {/* Sidebar */}
-        <aside className="w-64 md:w-72 flex-shrink-0 bg-slate-800 border-l border-slate-700 flex flex-col">
-          <div className="p-3 border-b border-slate-700 space-y-2">
+        <aside className="h-[42dvh] md:h-auto md:w-72 flex-shrink-0 bg-slate-800 border-t md:border-t-0 md:border-l border-slate-700 overflow-y-auto md:overflow-visible md:flex md:flex-col">
+          <div className="px-3 py-2 md:py-3 border-b border-slate-700 space-y-1 md:space-y-2">
             <div className="sm:hidden flex items-center gap-2">
               <div className="flex-1 h-2 rounded-full bg-slate-700 overflow-hidden"><div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} /></div>
               <span className="tabular-nums text-sm">{pct}%</span>
             </div>
             <div className="flex items-center justify-between text-xs">
-              <label className="flex items-center gap-1.5 text-slate-300"><input type="checkbox" checked={isolate} onChange={(e) => setIsolate(e.target.checked)} /> Isolate color</label>
-              <label className="flex items-center gap-1.5 text-slate-300"><input type="checkbox" checked={showSymbols} onChange={(e) => setShowSymbols(e.target.checked)} /> Symbols</label>
+              <label className="flex items-center gap-2 py-2.5 md:py-0 text-slate-300"><input type="checkbox" checked={isolate} onChange={(e) => setIsolate(e.target.checked)} /> Isolate color</label>
+              <label className="flex items-center gap-2 py-2.5 md:py-0 text-slate-300"><input type="checkbox" checked={showSymbols} onChange={(e) => setShowSymbols(e.target.checked)} /> Symbols</label>
             </div>
             <button onClick={() => setActiveColor(null)} className={`w-full text-left px-2 py-1.5 rounded text-sm ${activeColor === null ? "bg-slate-700 text-white" : "text-slate-300 hover:bg-slate-700/60"}`}>
               All colors {activeColor === null && <span className="text-slate-400">(tap any cell)</span>}
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+          <div className="md:flex-1 md:overflow-y-auto p-2 space-y-1">
             {colors.map((c) => {
               const done = doneByColorRef.current[c.dmc] || 0;
               const complete = done >= c.total;
@@ -488,8 +523,8 @@ export default function StitchPage() {
                   </button>
                   <div className="flex items-center gap-1 px-1.5 pb-1.5">
                     <div className="flex-1 h-1 rounded-full bg-slate-600 overflow-hidden"><div className="h-full bg-emerald-500" style={{ width: `${c.total ? Math.round((done / c.total) * 100) : 0}%` }} /></div>
-                    <button onClick={() => bulkColor(c.dmc, true)} className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-800/70 hover:bg-emerald-700 text-emerald-200" title="Mark all done">all ✓</button>
-                    <button onClick={() => bulkColor(c.dmc, false)} className="text-[10px] px-1.5 py-0.5 rounded bg-slate-600 hover:bg-slate-500 text-slate-200" title="Clear this color">clear</button>
+                    <button onClick={() => bulkColor(c.dmc, true)} aria-label={`Mark all of DMC ${c.dmc} stitched`} className="text-xs px-3 h-10 md:h-6 md:px-2 rounded text-slate-300 hover:bg-slate-600 touch-manipulation">All done</button>
+                    <button onClick={() => bulkColor(c.dmc, false)} aria-label={`Clear DMC ${c.dmc}`} className="text-xs px-3 h-10 md:h-6 md:px-2 rounded text-slate-300 hover:bg-slate-600 touch-manipulation">Clear</button>
                   </div>
                 </div>
               );
@@ -497,8 +532,8 @@ export default function StitchPage() {
           </div>
 
           <div className="p-2 border-t border-slate-700">
-            <button onClick={resetAll} className="w-full text-xs py-1.5 rounded bg-red-900/50 hover:bg-red-900 text-red-300">Reset all progress</button>
-            <p className="text-[10px] text-slate-500 mt-1.5 text-center">Progress saves on this device. In Stitch mode, drag to mark a row or area.</p>
+            <button onClick={resetAll} className="w-full text-xs h-10 md:h-8 rounded border border-slate-600 text-red-400 hover:bg-slate-700">Reset all progress</button>
+            <p className="text-xs text-slate-400 mt-1.5 text-center">Progress saves on this device. In Stitch mode, drag to mark a row or area.</p>
           </div>
         </aside>
       </div>

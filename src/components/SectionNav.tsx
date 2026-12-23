@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 /**
@@ -42,7 +42,13 @@ const ALSO_UNDER: Record<string, string[]> = {
   // nowhere here for that reason.
 };
 
+// On a phone the row runs off the right edge after Kits, which hid that Market,
+// Tools and Analytics exist: the fade says there is more.
+const NAV_CLASS =
+  "flex items-center gap-1 overflow-x-auto max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]";
+
 function SectionNavInner() {
+  const navRef = useRef<HTMLElement>(null);
   const pathname = usePathname();
   const search = useSearchParams();
   // Market and Inventory are the same route with a different tab, so the query
@@ -59,8 +65,17 @@ function SectionNavInner() {
     return (ALSO_UNDER[href] ?? []).some((p) => pathname === p || pathname.startsWith(p + "/"));
   };
 
+  // Bring the tab you are on into view, without scrolling the page itself.
+  useEffect(() => {
+    const nav = navRef.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !tab) return;
+    nav.scrollLeft += tab.getBoundingClientRect().left - nav.getBoundingClientRect().left
+      - (nav.clientWidth - tab.offsetWidth) / 2;
+  }, [pathname, onMarketTab]);
+
   return (
-    <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Sections">
+    <nav ref={navRef} className={NAV_CLASS} aria-label="Sections">
       {SECTION_LINKS.map((s) => {
         const active = isActive(s.href);
         return (
@@ -68,7 +83,7 @@ function SectionNavInner() {
             key={s.href}
             href={s.href}
             aria-current={active ? "page" : undefined}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
+            className={`px-3 py-2.5 md:py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
               active
                 ? "bg-rose-900 text-white"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white"
@@ -100,12 +115,12 @@ export default function SectionNav() {
 
 function SectionNavSkeleton() {
   return (
-    <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Sections">
+    <nav className={NAV_CLASS} aria-label="Sections">
       {SECTION_LINKS.map((s) => (
         <Link
           key={s.href}
           href={s.href}
-          className="px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap flex-shrink-0 text-slate-600 dark:text-slate-300"
+          className="px-3 py-2.5 md:py-1.5 rounded-lg text-sm font-medium whitespace-nowrap flex-shrink-0 text-slate-600 dark:text-slate-300"
         >
           {s.label}
         </Link>

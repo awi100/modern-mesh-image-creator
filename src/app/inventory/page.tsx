@@ -340,15 +340,12 @@ export default function InventoryPage() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [addSearch, setAddSearch] = useState("");
   const [selectedColor, setSelectedColor] = useState<DmcColor | null>(null);
-  // Which SKU "Add Thread" creates. 13ct intro kits use Size 3 and 18ct uses
-  // Size 5, and they are separate inventory rows, so this has to be a choice —
-  // it was pinned to 5, which made Size 3 stock unaddable from the one dialog
-  // whose whole job is adding stock.
-  const [addSize, setAddSize] = useState<ThreadSize>(5);
-  // Opens the Add Thread dialog on the size currently being viewed.
+  // "Add Thread" only ever creates Size 5: Size 3 is retired (see CLAUDE.md),
+  // and a row added under it would be stock nothing reads.
+  const addSize: ThreadSize = 5;
+  // Opens the Add Thread dialog, on a colour if one was picked.
   const openAddForm = (color?: DmcColor) => {
     if (color) setSelectedColor(color);
-    setAddSize(sizeFilter ?? 5);
     setAddSkeinsDraft(null);
     setShowAddForm(true);
   };
@@ -1014,7 +1011,6 @@ export default function InventoryPage() {
         setAddSearch("");
         setAddSkeins("1");
         setAddSkeinsDraft(null);
-        setAddSize(5);
         setShowAddForm(false);
       }
     } catch (error) {
@@ -1945,8 +1941,8 @@ export default function InventoryPage() {
                 placeholder="Search by DMC number or name..."
                 className="flex-1 px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-800"
               />
-              {/* Size 3 and Size 5 are different SKUs, so this has to be filterable */}
-              <div className="flex gap-2" role="group" aria-label="Thread size filter">
+              {/* Size 3 is retired: only worth filtering if some is still held. */}
+              {items.some((i) => i.size === 3) && <div className="flex gap-2" role="group" aria-label="Thread size filter">
                 {([null, 3, 5] as const).map((sz) => (
                   <button
                     key={String(sz)}
@@ -1962,7 +1958,7 @@ export default function InventoryPage() {
                     {sz === null ? "All sizes" : `Size ${sz}`}
                   </button>
                 ))}
-              </div>
+              </div>}
             </div>
 
             {/* Thread list */}
@@ -3335,8 +3331,7 @@ export default function InventoryPage() {
             {/* Info box */}
             <div className="p-4 bg-amber-900/20 border border-amber-800/50 rounded-lg mb-4">
               <p className="text-sm text-slate-300">
-                <strong className="text-white">Bobbin Inventory.</strong> Bobbins are sized per kit in whole yards and tracked
-                per thread size (Size 3 for 13ct, Size 5 for 18ct — different SKUs).
+                <strong className="text-white">Bobbin Inventory.</strong> Bobbins are sized per kit in whole yards. All are Size 5 thread.
                 A bobbin covers needs within ±0.2 yards of its size — a 3-yard bobbin works for 2.8–3.2 yards.
                 Larger bobbins can cover smaller needs in a pinch (a 4-yard bobbin works for a 3-yard design).
                 Small amounts are finger-wrapped at assembly; large amounts use a full skein.
@@ -3573,7 +3568,7 @@ export default function InventoryPage() {
 
       {/* Add Thread Modal */}
       {showAddForm && (
-        <Modal className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClose={() => { setShowAddForm(false); setSelectedColor(null); setAddSearch(""); setAddSkeins("1"); setAddSkeinsDraft(null); setAddSize(5); }}>
+        <Modal className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClose={() => { setShowAddForm(false); setSelectedColor(null); setAddSearch(""); setAddSkeins("1"); setAddSkeinsDraft(null); }}>
           <div className="bg-slate-800 rounded-xl border border-slate-700 w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
             <div className="p-4 border-b border-slate-700 flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">Add Thread to Inventory</h2>
@@ -3584,7 +3579,6 @@ export default function InventoryPage() {
                   setAddSearch("");
                   setAddSkeins("1");
                   setAddSkeinsDraft(null);
-                  setAddSize(5);
                 }}
                 aria-label="Close"
                 className="p-2.5 -m-1.5 text-slate-400 hover:text-white"
@@ -3670,31 +3664,6 @@ export default function InventoryPage() {
                 </>
               )}
 
-              {/* Thread size — a different SKU per size, not a label */}
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">Thread Size</label>
-                <div className="grid grid-cols-2 gap-2" role="group" aria-label="Thread size">
-                  {([3, 5] as const).map((sz) => (
-                    <button
-                      key={sz}
-                      type="button"
-                      onClick={() => setAddSize(sz)}
-                      aria-pressed={addSize === sz}
-                      className={`py-2 px-4 rounded-lg border text-center transition-colors ${
-                        addSize === sz
-                          ? "border-rose-700 bg-rose-900/40 text-white"
-                          : "border-slate-600 bg-slate-700/50 text-slate-300 hover:bg-slate-700"
-                      }`}
-                    >
-                      <span className="text-sm font-medium">Size {sz}</span>
-                      <span className="block text-xs text-slate-400">
-                        {sz === 3 ? "13ct intro kits" : "18ct canvases"}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {/* Skeins input */}
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-1">
@@ -3725,7 +3694,6 @@ export default function InventoryPage() {
                   setAddSearch("");
                   setAddSkeins("1");
                   setAddSkeinsDraft(null);
-                  setAddSize(5);
                 }}
                 className="flex-1 py-2.5 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm font-medium"
               >

@@ -294,7 +294,7 @@ export default function ColorSwapPage() {
   return (
     <div className="dark min-h-screen bg-slate-900">
       <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-40 safe-area-top">
-        <div className="max-w-5xl mx-auto px-3 md:px-4 py-3 md:py-4 flex items-center justify-between gap-3">
+        <div className="max-w-5xl mx-auto px-3 md:px-4 py-3 md:py-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex items-center gap-3 min-w-0">
             <Breadcrumb items={[
               { label: "Designs", href: "/" },
@@ -302,18 +302,18 @@ export default function ColorSwapPage() {
               { label: "Print Colors" },
             ]} />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3 ml-auto">
             {saving ? (
               <span className="text-xs text-amber-400">Saving...</span>
             ) : saveError ? (
-              <span className="text-xs font-medium text-red-400">Not saved — check connection / log in</span>
+              <span className="text-xs font-medium text-red-400">Not saved. Check your connection, or sign in again.</span>
             ) : lastSaved ? (
               <span className="text-xs text-slate-500">Saved {lastSaved}</span>
             ) : null}
             <button
               onClick={handleExportPrintOrder}
               disabled={exportingPdf}
-              className="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white rounded-lg text-sm font-medium disabled:opacity-50"
+              className="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white rounded-lg text-sm font-medium whitespace-nowrap disabled:opacity-50"
             >
               {exportingPdf ? "Exporting..." : "Export Print PDF"}
             </button>
@@ -349,7 +349,7 @@ export default function ColorSwapPage() {
         {/* Color list with sliders */}
         <div>
             <div className="bg-slate-800 rounded-xl border border-slate-700">
-              <div className="p-4 border-b border-slate-700 flex items-center justify-between">
+              <div className="p-4 border-b border-slate-700 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold text-white">Print Colors ({colors.length})</h2>
                   <p className="text-sm text-slate-400 mt-1">Adjust lightness for each color. Changes preview in real-time.</p>

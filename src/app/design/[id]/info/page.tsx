@@ -133,7 +133,6 @@ export default function DesignInfoPage() {
         <div className="max-w-4xl mx-auto">
           <Breadcrumb
             items={[
-              { label: "Home", href: "/" },
               { label: "Design Not Found" },
             ]}
           />
@@ -158,7 +157,6 @@ export default function DesignInfoPage() {
       <div className="max-w-4xl mx-auto space-y-6">
         <Breadcrumb
           items={[
-            { label: "Home", href: "/" },
             ...(design.folder ? [{ label: design.folder.name, href: `/?folder=${design.folder.id}` }] : []),
             { label: design.name },
           ]}
@@ -253,7 +251,7 @@ export default function DesignInfoPage() {
             </Link>
             <Link
               href={`/design/${design.id}/stitch`}
-              className="px-4 py-2 bg-emerald-800 text-white rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-2 text-sm font-medium"
+              className="px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors flex items-center gap-2 text-sm font-medium"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
