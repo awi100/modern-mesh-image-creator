@@ -47,6 +47,7 @@ export {
   getNextPendingItem,
   getQueueStats,
   clearSyncHistoryForDesign,
+  discardQueuedUpdates,
   clearAllFailedItems,
   hasPendingSyncs,
   getPendingCount,

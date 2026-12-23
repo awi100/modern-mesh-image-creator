@@ -4,7 +4,7 @@ import React, { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEditorStore } from "@/lib/store";
-import { useAutoSave } from "@/hooks/useAutoSave";
+import { useAutoSave, readSaveState, changedSince } from "@/hooks/useAutoSave";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import pako from "pako";
 import { triggerSessionExpired } from "@/components/SessionExpiredModal";
@@ -95,6 +95,7 @@ export default function Header({
     setDesignInfo,
     markClean,
     setLastSavedAt,
+    setAutoSaveStatus,
   } = useEditorStore();
 
   const [saving, setSaving] = useState(false);
@@ -104,10 +105,12 @@ export default function Header({
   const { showToast } = useToast();
 
   // Auto-save hook
-  const { autoSaveStatus, lastSavedAt } = useAutoSave();
+  const { autoSaveStatus, lastSavedAt, triggerSave } = useAutoSave();
 
   const handleSave = useCallback(async () => {
     setSaving(true);
+    // What this save covers; anything edited while it is in flight is not in it.
+    const covered = readSaveState();
 
     try {
       // The flat grid is the design everything else reads; the layers go
@@ -181,8 +184,16 @@ export default function Header({
         router.replace(`/design/${data.id}`);
       }
 
-      markClean();
       setLastSavedAt(new Date());
+      // An earlier auto-save failure is resolved by this save.
+      if (useEditorStore.getState().autoSaveStatus === 'error') setAutoSaveStatus('idle');
+      if (changedSince(covered)) {
+        // Edited while saving: those edits are in no save yet. Hand them to
+        // auto-save rather than marking the design clean.
+        triggerSave();
+      } else {
+        markClean();
+      }
     } catch (error) {
       console.error("[Manual save] Error:", error);
       // Don't show toast for session expired - the modal handles it
@@ -210,6 +221,8 @@ export default function Header({
     setDesignInfo,
     markClean,
     setLastSavedAt,
+    setAutoSaveStatus,
+    triggerSave,
     router,
   ]);
 
@@ -364,7 +377,13 @@ export default function Header({
 
           {/* Auto-save status indicator - fixed width to prevent layout shift */}
           {designId && (
-            <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 w-20 justify-end">
+            // A failed save shows at every width: on a phone the status is
+            // otherwise hidden, and a failure that keeps retrying must not be.
+            <div
+              className={`${autoSaveStatus === 'error' ? 'flex' : 'hidden sm:flex'} items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 w-20 justify-end`}
+              role="status"
+              title={autoSaveStatus === 'error' ? "Your latest changes aren't saved yet. Retrying automatically; keep this tab open." : undefined}
+            >
               {autoSaveStatus === 'saving' && (
                 <>
                   <svg className="w-3 h-3 animate-spin flex-shrink-0" fill="none" viewBox="0 0 24 24">
@@ -387,7 +406,7 @@ export default function Header({
                   <svg className="w-3 h-3 text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
-                  <span className="text-red-400">Error</span>
+                  <span className="text-red-400 whitespace-nowrap">Not saved</span>
                 </>
               )}
               {autoSaveStatus === 'idle' && lastSavedAt && !isDirty && (

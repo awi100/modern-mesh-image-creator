@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { isAuthenticated } from "@/lib/session";
 import { countStitchesByColor } from "@/lib/color-utils";
 import { calculateYarnUsage, MeshCount, getKitSkeinCount } from "@/lib/yarn-calculator";
@@ -73,9 +74,11 @@ export async function PUT(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  let versionChecked = false;
   try {
     const { id } = await params;
     const body = await request.json();
+    versionChecked = typeof body?.expectedVersion === "number";
 
     const {
       name,
@@ -94,6 +97,7 @@ export async function PUT(
       tagIds,
       previewImageUrl,
       layerData,
+      expectedVersion,
     } = body;
 
     // Convert base64 to Buffer
@@ -143,9 +147,12 @@ export async function PUT(
       kitColorCount,
     });
 
-    // Update design (increment version for offline sync conflict detection)
+    // Update design (increment version for offline sync conflict detection).
+    // An offline replay sends the version its edits were made on; the write
+    // then only happens if the design is still at that version, so a stale
+    // snapshot can never land on top of a newer save (P2025 → 409 below).
     const design = await prisma.design.update({
-      where: { id },
+      where: typeof expectedVersion === "number" ? { id, version: expectedVersion } : { id },
       data: {
         name,
         widthInches,
@@ -240,6 +247,16 @@ export async function PUT(
       tags: design.tags.map((dt) => dt.tag),
     });
   } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025" &&
+      versionChecked
+    ) {
+      return NextResponse.json(
+        { error: "This design was saved elsewhere after these changes were made.", code: "VERSION_CONFLICT" },
+        { status: 409 }
+      );
+    }
     // Get ID again for logging (may have failed earlier)
     let designIdForLog = "unknown";
     try {

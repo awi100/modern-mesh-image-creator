@@ -13,6 +13,7 @@ import {
   createOfflineDesign,
   importDesignFromServer,
   addToSyncQueue,
+  discardQueuedUpdates,
   isOnline,
   processQueue,
 } from "@/lib/offline";
@@ -20,6 +21,9 @@ import {
 const AUTO_SAVE_DELAY = 3000; // 3 seconds after last change
 const MAX_RETRIES = 5;
 const INITIAL_RETRY_DELAY = 1000; // 1 second, doubles each retry
+// After the quick retries run out, keep trying at this pace (and whenever
+// the browser comes back online) until a save lands.
+const SLOW_RETRY_DELAY = 60_000;
 
 // Generate a small preview image as base64 data URL
 function generatePreviewImage(
@@ -76,22 +80,48 @@ function compressGridToBase64(grid: (string | null)[][]): string {
   return bytesToBase64(compressed);
 }
 
+/**
+ * Everything a save writes, read from the store at one instant. A save is
+ * built from this rather than from the values captured when the hook last
+ * rendered: a retry fires from a timer, and a closure from before a resize
+ * would save the new grid with the old dimensions.
+ */
+export function readSaveState() {
+  const s = useEditorStore.getState();
+  return {
+    designId: s.designId,
+    designName: s.designName,
+    folderId: s.folderId,
+    isDraft: s.isDraft,
+    widthInches: s.widthInches,
+    heightInches: s.heightInches,
+    meshCount: s.meshCount,
+    gridWidth: s.gridWidth,
+    gridHeight: s.gridHeight,
+    stitchType: s.stitchType,
+    bufferPercent: s.bufferPercent,
+    referenceImageUrl: s.referenceImageUrl,
+    referenceImageOpacity: s.referenceImageOpacity,
+    layers: s.layers,
+    activeLayerIndex: s.activeLayerIndex,
+  };
+}
+type SaveState = ReturnType<typeof readSaveState>;
+
+/**
+ * Whether anything a save covers changed after it was read. Layers are
+ * compared by reference: every edit replaces the array. A save used to mark
+ * the design clean when it landed even if a stroke had been drawn while it
+ * was in flight, so that stroke was in no save and the header said "Saved".
+ */
+export function changedSince(before: SaveState): boolean {
+  const now = readSaveState();
+  return (Object.keys(before) as (keyof SaveState)[]).some((k) => !Object.is(before[k], now[k]));
+}
+
 export function useAutoSave() {
   const {
     designId,
-    designName,
-    folderId,
-    isDraft,
-    widthInches,
-    heightInches,
-    meshCount,
-    gridWidth,
-    gridHeight,
-    flattenLayers,
-    stitchType,
-    bufferPercent,
-    referenceImageUrl,
-    referenceImageOpacity,
     isDirty,
     markClean,
     setAutoSaveStatus,
@@ -102,13 +132,16 @@ export function useAutoSave() {
 
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const slowRetryRef = useRef<NodeJS.Timeout | null>(null);
   const isSavingRef = useRef(false);
   const retryCountRef = useRef(0);
-  const pendingSaveDataRef = useRef<string | null>(null);
   const offlineIdRef = useRef<string | null>(null);
+  // Timers call the latest performSave through this, never a stale closure.
+  const performSaveRef = useRef<(isRetry?: boolean) => Promise<void>>(async () => {});
 
   // Save to IndexedDB (always succeeds locally)
   const saveToIndexedDB = useCallback(async (
+    st: SaveState,
     grid: (string | null)[][],
     previewImageUrl: string
   ): Promise<string | null> => {
@@ -123,21 +156,21 @@ export function useAutoSave() {
       // Check if we have an existing offline record for this design
       const offlineDesign = offlineIdRef.current
         ? await getOfflineDesign(offlineIdRef.current)
-        : designId
-          ? await getOfflineDesign(designId)
+        : st.designId
+          ? await getOfflineDesign(st.designId)
           : null;
 
       if (offlineDesign) {
         // Update existing offline design
         await updateOfflineDesign(offlineDesign.id, {
-          name: designName,
+          name: st.designName,
           pixelData,
-          widthInches,
-          heightInches,
-          meshCount,
+          widthInches: st.widthInches,
+          heightInches: st.heightInches,
+          meshCount: st.meshCount,
           previewImageUrl,
-          isDraft,
-          folderId,
+          isDraft: st.isDraft,
+          folderId: st.folderId,
         });
         offlineIdRef.current = offlineDesign.id;
         console.log("[Auto-save] Updated IndexedDB:", offlineDesign.id);
@@ -145,18 +178,18 @@ export function useAutoSave() {
       } else {
         // Create new offline design
         const newDesign = await createOfflineDesign({
-          serverId: designId || null,
-          name: designName,
+          serverId: st.designId || null,
+          name: st.designName,
           pixelData,
-          widthInches,
-          heightInches,
-          meshCount,
+          widthInches: st.widthInches,
+          heightInches: st.heightInches,
+          meshCount: st.meshCount,
           totalSold: 0,
           kitsReady: 0,
           canvasPrinted: 0,
           previewImageUrl,
-          isDraft,
-          folderId,
+          isDraft: st.isDraft,
+          folderId: st.folderId,
           tags: [],
         });
         offlineIdRef.current = newDesign.id;
@@ -167,14 +200,12 @@ export function useAutoSave() {
       console.error("[Auto-save] IndexedDB error:", error);
       return null;
     }
-  }, [designId, designName, folderId, isDraft, widthInches, heightInches, meshCount]);
+  }, []);
 
   // Queue for server sync
   const queueForSync = useCallback(async (
     offlineId: string,
-    base64Data: string,
-    previewImageUrl: string,
-    layerData: string
+    body: Record<string, unknown>
   ) => {
     if (!isIndexedDBAvailable()) return;
 
@@ -183,23 +214,13 @@ export function useAutoSave() {
       if (!offlineDesign) return;
 
       const operation = offlineDesign.serverId ? "update" : "create";
-      const payload = {
-        name: designName,
-        folderId,
-        isDraft,
-        widthInches,
-        heightInches,
-        meshCount,
-        gridWidth,
-        gridHeight,
-        pixelData: base64Data,
-        layerData,
-        previewImageUrl,
-        stitchType,
-        bufferPercent,
-        referenceImageUrl,
-        referenceImageOpacity,
-      };
+      // The server version these offline edits were made on top of. The
+      // replay sends it back, and the server refuses (409, conflict dialog)
+      // if the design has been saved since, instead of overwriting newer
+      // work with this older snapshot.
+      const payload = operation === "update" && offlineDesign.serverVersion != null
+        ? { ...body, expectedVersion: offlineDesign.serverVersion }
+        : body;
 
       await addToSyncQueue(operation, offlineId, payload);
       console.log("[Auto-save] Queued for sync:", { operation, offlineId });
@@ -212,100 +233,101 @@ export function useAutoSave() {
     } catch (error) {
       console.error("[Auto-save] Failed to queue for sync:", error);
     }
-  }, [
-    designName,
-    folderId,
-    isDraft,
-    widthInches,
-    heightInches,
-    meshCount,
-    gridWidth,
-    gridHeight,
-    stitchType,
-    bufferPercent,
-    referenceImageUrl,
-    referenceImageOpacity,
-  ]);
+  }, []);
+
+  /** Mark saved, unless the design changed while the save was in flight. */
+  const settle = useCallback((covered: SaveState) => {
+    setLastSavedAt(new Date());
+    if (changedSince(covered)) {
+      // Stay dirty: the newer edits are in no save yet. isDirty never flips,
+      // so the debounce effect will not fire again by itself; schedule it.
+      setAutoSaveStatus('idle');
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current = setTimeout(() => performSaveRef.current(), AUTO_SAVE_DELAY);
+      return;
+    }
+    markClean();
+    setAutoSaveStatus('saved');
+    setTimeout(() => {
+      if (useEditorStore.getState().autoSaveStatus === 'saved') setAutoSaveStatus('idle');
+    }, 2000);
+  }, [markClean, setAutoSaveStatus, setLastSavedAt]);
 
   const performSave = useCallback(async (isRetry = false) => {
+    void isRetry;
+    const st = readSaveState();
     // Only auto-save if we have a design ID (existing design) or we're creating offline
-    if (!designId || isSavingRef.current) {
+    if (!st.designId || isSavingRef.current) {
       return;
     }
 
     isSavingRef.current = true;
+    if (slowRetryRef.current) {
+      clearTimeout(slowRetryRef.current);
+      slowRetryRef.current = null;
+    }
     setAutoSaveStatus('saving');
 
     try {
       // Flatten all layers for storage, and keep the layers themselves
-      // beside the flat grid so they survive closing the design. Read in the
-      // same tick, so both describe the same picture.
-      const grid = flattenLayers();
-      const { layers, activeLayerIndex } = useEditorStore.getState();
-      const layerData = layerDataForSave(layers, activeLayerIndex);
+      // beside the flat grid so they survive closing the design. Both come
+      // from the same read of the store, so they describe the same picture.
+      const grid = useEditorStore.getState().flattenLayers();
+      const layerData = layerDataForSave(st.layers, st.activeLayerIndex);
 
       // Compress pixel data
       const base64 = compressGridToBase64(grid);
 
-      // Store pending save data for potential retries
-      pendingSaveDataRef.current = base64;
-
       // Generate preview image
-      const previewImageUrl = generatePreviewImage(grid, gridWidth, gridHeight);
+      const previewImageUrl = generatePreviewImage(grid, st.gridWidth, st.gridHeight);
+
+      const body = {
+        name: st.designName,
+        folderId: st.folderId,
+        isDraft: st.isDraft,
+        widthInches: st.widthInches,
+        heightInches: st.heightInches,
+        meshCount: st.meshCount,
+        gridWidth: st.gridWidth,
+        gridHeight: st.gridHeight,
+        pixelData: base64,
+        layerData,
+        previewImageUrl,
+        stitchType: st.stitchType,
+        bufferPercent: st.bufferPercent,
+        referenceImageUrl: st.referenceImageUrl,
+        referenceImageOpacity: st.referenceImageOpacity,
+      };
 
       // STEP 1: Always save to IndexedDB first (fast, reliable)
-      const offlineId = await saveToIndexedDB(grid, previewImageUrl);
+      const offlineId = await saveToIndexedDB(st, grid, previewImageUrl);
 
       // STEP 2: Check if online
       if (!isOnline()) {
         // Offline - queue for later sync
         if (offlineId) {
-          await queueForSync(offlineId, base64, previewImageUrl, layerData);
+          await queueForSync(offlineId, body);
+          console.log("[Auto-save] Saved offline, will sync when online");
+          settle(st);
+        } else {
+          // Nowhere to keep it: say so rather than "Saved".
+          setAutoSaveStatus('error');
         }
-
-        // Mark as saved locally
-        markClean();
-        setLastSavedAt(new Date());
-        setAutoSaveStatus('saved');
-
-        console.log("[Auto-save] Saved offline, will sync when online");
-
-        setTimeout(() => {
-          setAutoSaveStatus('idle');
-        }, 2000);
-
+        retryCountRef.current = 0;
         return;
       }
 
       // STEP 3: Online - try to save to server
-      const body = {
-        name: designName,
-        folderId,
-        isDraft,
-        widthInches,
-        heightInches,
-        meshCount,
-        gridWidth,
-        gridHeight,
-        pixelData: base64,
-        layerData,
-        previewImageUrl,
-        stitchType,
-        bufferPercent,
-        referenceImageUrl,
-        referenceImageOpacity,
-      };
-
       console.log("[Auto-save] Sending:", {
-        designId,
-        name: designName,
-        gridWidth,
-        gridHeight,
+        designId: st.designId,
+        name: st.designName,
+        gridWidth: st.gridWidth,
+        gridHeight: st.gridHeight,
         pixelDataSize: base64.length,
         hasPreview: !!previewImageUrl,
       });
 
-      const response = await fetch(`/api/designs/${designId}`, {
+      const response = await fetch(`/api/designs/${st.designId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -316,10 +338,10 @@ export function useAutoSave() {
         console.error("[Auto-save] Server error:", {
           status: response.status,
           statusText: response.statusText,
-          designId,
-          designName,
-          gridWidth,
-          gridHeight,
+          designId: st.designId,
+          designName: st.designName,
+          gridWidth: st.gridWidth,
+          gridHeight: st.gridHeight,
           errorResponse: errorText,
           retryCount: retryCountRef.current,
         });
@@ -328,7 +350,6 @@ export function useAutoSave() {
         if (response.status === 401) {
           triggerSessionExpired();
           retryCountRef.current = 0;
-          pendingSaveDataRef.current = null;
           throw new Error("Session expired - please sign in again");
         }
 
@@ -361,6 +382,10 @@ export function useAutoSave() {
             folderId: savedDesign.folderId,
             version: savedDesign.version || 1,
           });
+          // This save carries the live design, so any edits queued while
+          // offline are now on the server inside it. Replaying them later
+          // would write an older snapshot over this one.
+          await discardQueuedUpdates(offlineId);
         } catch (dbError) {
           console.warn("[Auto-save] Failed to update IndexedDB after server save:", dbError);
         }
@@ -368,23 +393,10 @@ export function useAutoSave() {
 
       // Success! Clear retry state
       retryCountRef.current = 0;
-      pendingSaveDataRef.current = null;
-
-      markClean();
-      setLastSavedAt(new Date());
-      setAutoSaveStatus('saved');
-
-      console.log("[Auto-save] Success", { designId, designName });
-
-      // Reset status to idle after showing "saved" briefly
-      setTimeout(() => {
-        setAutoSaveStatus('idle');
-      }, 2000);
+      console.log("[Auto-save] Success", { designId: st.designId, designName: st.designName });
+      settle(st);
     } catch (error) {
       console.error("[Auto-save] Error:", error);
-
-      // Check if we saved to IndexedDB at least
-      const savedOffline = offlineIdRef.current !== null;
 
       // Retry with exponential backoff (except for auth errors)
       const isAuthError = error instanceof Error && error.message.includes("Session expired");
@@ -403,37 +415,26 @@ export function useAutoSave() {
 
         retryTimeoutRef.current = setTimeout(() => {
           isSavingRef.current = false;
-          performSave(true);
+          performSaveRef.current(true);
         }, retryDelay);
       } else {
-        // Max retries reached or auth error
-        if (!isAuthError) {
-          if (savedOffline) {
-            // Data is safe in IndexedDB, will sync later
-            console.log("[Auto-save] Server sync failed, but data is saved offline");
-            markClean();
-            setLastSavedAt(new Date());
-            setAutoSaveStatus('saved');
-
-            setTimeout(() => {
-              setAutoSaveStatus('idle');
-            }, 2000);
-          } else {
-            console.error(`[Auto-save] Failed after ${MAX_RETRIES} retries. Data may be lost!`);
-            alert("Unable to save your changes after multiple attempts. Please check your internet connection and try saving manually.");
-            setAutoSaveStatus('error');
-
-            setTimeout(() => {
-              setAutoSaveStatus('idle');
-            }, 5000);
-          }
-        } else {
-          setAutoSaveStatus('error');
-          setTimeout(() => {
-            setAutoSaveStatus('idle');
-          }, 5000);
-        }
+        // Out of quick retries, or signed out. The design is NOT saved to the
+        // server. It used to be marked clean and "Saved" whenever any copy
+        // existed in IndexedDB — but that copy is never queued or synced,
+        // and the design opens from the server, so the work was lost while
+        // the header said Saved. Stay dirty, keep showing the error (the
+        // unsaved dot shows on phones, where the status text is hidden), and
+        // keep trying: slowly, and as soon as the browser is back online.
+        console.error(`[Auto-save] Not saved after ${MAX_RETRIES} retries; still trying every ${SLOW_RETRY_DELAY / 1000}s`);
+        setAutoSaveStatus('error');
         retryCountRef.current = 0;
+        if (!isAuthError) {
+          if (slowRetryRef.current) clearTimeout(slowRetryRef.current);
+          slowRetryRef.current = setTimeout(() => {
+            slowRetryRef.current = null;
+            performSaveRef.current(true);
+          }, SLOW_RETRY_DELAY);
+        }
       }
     } finally {
       if (retryCountRef.current === 0) {
@@ -441,26 +442,15 @@ export function useAutoSave() {
       }
     }
   }, [
-    designId,
-    designName,
-    folderId,
-    isDraft,
-    widthInches,
-    heightInches,
-    meshCount,
-    gridWidth,
-    gridHeight,
-    flattenLayers,
-    stitchType,
-    bufferPercent,
-    referenceImageUrl,
-    referenceImageOpacity,
-    markClean,
     setAutoSaveStatus,
-    setLastSavedAt,
     saveToIndexedDB,
     queueForSync,
+    settle,
   ]);
+
+  useEffect(() => {
+    performSaveRef.current = performSave;
+  }, [performSave]);
 
   // Set offline ID when design loads
   useEffect(() => {
@@ -488,7 +478,7 @@ export function useAutoSave() {
 
     // Set a new timeout for auto-save
     timeoutRef.current = setTimeout(() => {
-      performSave();
+      performSaveRef.current();
     }, AUTO_SAVE_DELAY);
 
     // Cleanup on unmount or when dependencies change
@@ -497,7 +487,32 @@ export function useAutoSave() {
         clearTimeout(timeoutRef.current);
       }
     };
-  }, [isDirty, designId, performSave]);
+  }, [isDirty, designId]);
+
+  // A save that failed is retried the moment the connection comes back.
+  useEffect(() => {
+    const onOnline = () => {
+      const { isDirty: dirty, autoSaveStatus: status } = useEditorStore.getState();
+      if (dirty && status === 'error' && !isSavingRef.current) {
+        performSaveRef.current(true);
+      }
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
+
+  // Closing the tab with unsaved changes asks first. Auto-save waits 3s
+  // after the last change, and a failed save keeps the design unsaved.
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (useEditorStore.getState().isDirty || isSavingRef.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -507,6 +522,9 @@ export function useAutoSave() {
       }
       if (retryTimeoutRef.current) {
         clearTimeout(retryTimeoutRef.current);
+      }
+      if (slowRetryRef.current) {
+        clearTimeout(slowRetryRef.current);
       }
     };
   }, []);

@@ -207,6 +207,11 @@ export default function Editor({ designId, initialData }: EditorProps) {
       if (initialData.referenceImageUrl) {
         setReferenceImage(initialData.referenceImageUrl, initialData.referenceImageOpacity);
       }
+      // Loading is not an edit. setDesignInfo above skips the dirty flag, but
+      // setStitchType and setBufferPercent set it, so every design was
+      // re-saved 3 seconds after being opened: version bumped, print version
+      // re-synced, with nobody having touched it.
+      useEditorStore.getState().markClean();
     } else {
       // New design - check if store already has values set by NewDesignDialog
       const currentState = useEditorStore.getState();

@@ -120,8 +120,13 @@ async function processSyncItem(item: SyncQueueItem): Promise<boolean> {
           }
         }
 
+        // PUT, not PATCH: the payload is a whole design (pixels, layers,
+        // size), and PATCH only reads metadata. Every edit made offline was
+        // replayed through PATCH, dropped on the server, and the local copy
+        // then marked synced. The payload's expectedVersion makes the server
+        // refuse (409) if the design was saved after these edits were made.
         const response = await fetch(`/api/designs/${design.serverId}`, {
-          method: "PATCH",
+          method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(item.payload),
           signal: syncAbortController?.signal,

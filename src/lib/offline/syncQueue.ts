@@ -44,10 +44,14 @@ export async function addToSyncQueue(
     }
 
     if (pendingItem.operation === "update" && operation === "update") {
-      // Merge updates
+      // Merge updates. Keep the FIRST expectedVersion: the server version
+      // the earliest of these offline edits was made on top of.
+      const earlier = (pendingItem.payload as { expectedVersion?: number }).expectedVersion;
+      const merged: Record<string, unknown> = { ...pendingItem.payload, ...payload };
+      if (earlier !== undefined) merged.expectedVersion = earlier;
       const updated: SyncQueueItem = {
         ...pendingItem,
-        payload: { ...pendingItem.payload, ...payload },
+        payload: merged,
         timestamp: Date.now(),
       };
       await db.put("syncQueue", updated);
@@ -198,6 +202,27 @@ export async function clearSyncHistoryForDesign(designId: string): Promise<numbe
   }
 
   return cleared;
+}
+
+/**
+ * Drop the queued updates for a design that has just been saved to the
+ * server from the live editor. That save carries everything the queued
+ * snapshots do and more; replaying one afterwards would put an older
+ * picture back over it. An item being processed right now is left alone:
+ * its replay is version-checked and is refused if this save landed first.
+ */
+export async function discardQueuedUpdates(designId: string): Promise<number> {
+  const db = await getDB();
+  const items = await db.getAllFromIndex("syncQueue", "by-designId", designId);
+
+  let discarded = 0;
+  for (const item of items) {
+    if (item.operation === "update" && (item.status === "pending" || item.status === "failed")) {
+      await db.delete("syncQueue", item.id);
+      discarded++;
+    }
+  }
+  return discarded;
 }
 
 // Clear all failed items
