@@ -30,8 +30,16 @@ export function middleware(request: NextRequest) {
   // Check for session cookie
   const sessionCookie = request.cookies.get("modern-mesh-session");
 
-  // If no session cookie, redirect to login
   if (!sessionCookie) {
+    // An API call gets a 401, not the login page. Redirected, a fetch
+    // followed it and got the login page's HTML with a 200: an auto-save
+    // after the session cookie expired failed to parse that and retried as
+    // if offline, so the session-expired dialog never opened and the
+    // header said "Not saved" until the tab was reloaded.
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    // A page redirects to login.
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { triggerSessionExpired } from "@/components/SessionExpiredModal";
 
 // Patch window.fetch exactly once across the app lifetime. A module-level flag
 // survives React strict-mode's double effect invocation and remounts.
@@ -44,6 +45,10 @@ export default function SessionExpiryHandler() {
     const onExpired = () => {
       // Don't pop the modal while already on the login screen.
       if (window.location.pathname === "/login") return;
+      // In the editor, its own dialog signs in again in place and keeps the
+      // unsaved design; this one sends the browser to /login, which leaves
+      // the page and loses it. Both used to open, this one on top.
+      if (triggerSessionExpired()) return;
       setExpired(true);
     };
     window.addEventListener("session-expired", onExpired);

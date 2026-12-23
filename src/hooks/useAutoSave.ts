@@ -3,7 +3,7 @@
 import { useEffect, useRef, useCallback } from "react";
 import { useEditorStore } from "@/lib/store";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
-import { triggerSessionExpired } from "@/components/SessionExpiredModal";
+import { triggerSessionExpired, SESSION_RESTORED_EVENT } from "@/components/SessionExpiredModal";
 import pako from "pako";
 import { bytesToBase64, layerDataForSave } from "@/lib/layer-persistence";
 import {
@@ -552,16 +552,23 @@ export function useAutoSave() {
     };
   }, [isDirty, designId]);
 
-  // A save that failed is retried the moment the connection comes back.
+  // A save that failed is retried the moment the connection comes back, or
+  // the session does. A 401 stops the retries, and signing in again from the
+  // session-expired dialog used to only close it: the header said "Not saved"
+  // until a manual Save, and leaving through Home lost every edit since.
   useEffect(() => {
-    const onOnline = () => {
+    const retry = () => {
       const { isDirty: dirty, autoSaveStatus: status } = useEditorStore.getState();
       if (dirty && status === 'error' && !isSavingRef.current) {
         performSaveRef.current(true);
       }
     };
-    window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
+    window.addEventListener('online', retry);
+    window.addEventListener(SESSION_RESTORED_EVENT, retry);
+    return () => {
+      window.removeEventListener('online', retry);
+      window.removeEventListener(SESSION_RESTORED_EVENT, retry);
+    };
   }, []);
 
   // Closing the tab with unsaved changes asks first. Auto-save waits 3s

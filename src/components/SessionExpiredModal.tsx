@@ -111,6 +111,12 @@ export default function SessionExpiredModal({
   );
 }
 
+/**
+ * Sent on window when signing in again from this dialog succeeds. Auto-save
+ * stops retrying on a 401 and waits for it.
+ */
+export const SESSION_RESTORED_EVENT = "mm:session-restored";
+
 // Hook to manage session expiration state globally
 let sessionExpiredCallback: (() => void) | null = null;
 
@@ -118,10 +124,13 @@ export function setSessionExpiredCallback(callback: (() => void) | null) {
   sessionExpiredCallback = callback;
 }
 
-export function triggerSessionExpired() {
+/** Open the editor's sign-in dialog. False when no editor is listening. */
+export function triggerSessionExpired(): boolean {
   if (sessionExpiredCallback) {
     sessionExpiredCallback();
+    return true;
   }
+  return false;
 }
 
 // Hook for components to use
@@ -139,6 +148,7 @@ export function useSessionMonitor() {
 
   const handleSessionRestored = useCallback(() => {
     setIsSessionExpired(false);
+    window.dispatchEvent(new Event(SESSION_RESTORED_EVENT));
   }, []);
 
   return {
