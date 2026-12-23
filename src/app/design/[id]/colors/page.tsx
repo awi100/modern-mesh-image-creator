@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { adjustColorForPrint, hexToHsl, hslToHex, exportPrintOrderPdf } from "@/lib/pdf-export";
@@ -44,6 +45,7 @@ export default function ColorSwapPage() {
   const [originalGrid, setOriginalGrid] = useState<(string | null)[][] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastSaved, setLastSaved] = useState<string | null>(null);
+  const [notPrintVersion, setNotPrintVersion] = useState(false);
   const [saveError, setSaveError] = useState(false);
   // Bumped when something outside the history panel changes a revision, so
   // the panel reloads rather than showing a list that is one run behind.
@@ -82,6 +84,13 @@ export default function ColorSwapPage() {
       const res = await fetch(`/api/designs/${designId}`);
       if (!res.ok) throw new Error("Failed to fetch design");
       const data = await res.json();
+      // Print colors live on the print version. The design itself has none to
+      // save, and the page used to blame the connection for that.
+      if (!data.printVersionOf) {
+        setNotPrintVersion(true);
+        setLoading(false);
+        return;
+      }
       setDesign(data);
 
       // Parse existing overrides or generate defaults
@@ -275,6 +284,20 @@ export default function ColorSwapPage() {
       <div className="dark min-h-screen bg-slate-900 flex items-center justify-center">
         <div className="text-slate-400">Loading...</div>
       </div>
+    );
+  }
+
+  if (notPrintVersion) {
+    return (
+      <main className="dark min-h-screen bg-slate-900 flex items-center justify-center p-4">
+        <div className="text-center max-w-sm">
+          <h1 className="text-lg font-semibold text-white mb-2">Print colors are set on the print version</h1>
+          <p className="text-slate-400 mb-4">Open or create this design&apos;s print version from its kit page.</p>
+          <Link href={`/design/${designId}/kit`} className="inline-flex items-center min-h-10 px-4 py-2 bg-white text-slate-900 rounded-lg text-sm font-medium">
+            Go to the kit page
+          </Link>
+        </div>
+      </main>
     );
   }
 

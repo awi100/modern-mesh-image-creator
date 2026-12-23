@@ -85,7 +85,7 @@ export default function DeductionLogPage() {
               <button
                 key={b}
                 onClick={() => setBucket(b)}
-                className={`min-h-10 md:min-h-0 px-3 py-1 text-xs font-medium rounded capitalize transition-colors ${bucket === b ? "bg-emerald-800 text-white" : "text-slate-300 hover:bg-slate-700"}`}
+                className={`min-h-10 md:min-h-0 px-3 py-1 text-xs font-medium rounded capitalize transition-colors ${bucket === b ? "bg-white text-slate-900" : "text-slate-300 hover:bg-slate-700"}`}
               >
                 {b}
               </button>

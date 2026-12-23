@@ -850,7 +850,7 @@ export default function KitsPage() {
                               <div className="text-sm text-slate-400">
                                 {kit.kitContents.filter(i => !i.inStock).length > 0 && (
                                   <span className="text-red-400">
-                                    {kit.kitContents.filter(i => !i.inStock).length} color(s) out of stock
+                                    {kit.kitContents.filter(i => !i.inStock).length === 1 ? "1 color" : `${kit.kitContents.filter(i => !i.inStock).length} colors`} out of stock
                                   </span>
                                 )}
                               </div>
