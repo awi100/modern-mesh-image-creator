@@ -397,13 +397,21 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
 
       initializeGrid(cropWidth, cropHeight, newGrid);
 
-      // Inject pre-crop state into history so undo restores the original canvas
+      // Inject pre-crop state into history so undo restores the original canvas.
+      // The post-crop entry carries its size too, as the anchor branch's does:
+      // without it, crop → undo → redo restored the cropped layers but left
+      // the canvas at its pre-crop size, and drawing below the cropped height
+      // threw (the store copies the row it edits, and that row did not exist).
       const state = useEditorStore.getState();
       useEditorStore.setState({
         history: [preCropSnapshot, {
           layers: state.layers.map(l => ({ ...l, grid: l.grid.map(row => [...row]) })),
           activeLayerIndex: state.activeLayerIndex,
           timestamp: Date.now(),
+          gridWidth: cropWidth,
+          gridHeight: cropHeight,
+          widthInches: cropWidth / meshCount,
+          heightInches: cropHeight / meshCount,
         }],
         historyIndex: 1,
       });
