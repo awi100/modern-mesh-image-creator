@@ -50,6 +50,7 @@ import { restoreQueuedEdit } from "@/lib/restore-queued-edit";
 import { noteServerVersion } from "@/lib/offline/queued-edits";
 import { RoundGuideStatus, useRoundGuide } from "./RoundGuide";
 import type { SavedLayers } from "@/lib/layer-persistence";
+import { Modal } from "@/components/Modal";
 
 interface EditorProps {
   designId?: string;
@@ -900,7 +901,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
 
       {/* Mobile Color Picker Drawer */}
       {showColorPicker && (
-        <div className="lg:hidden fixed inset-0 z-50">
+        <Modal className="lg:hidden fixed inset-0 z-50" onClose={() => setShowColorPicker(false)}>
           <div
             className="absolute inset-0 bg-black/50"
             onClick={() => setShowColorPicker(false)}
@@ -919,12 +920,12 @@ export default function Editor({ designId, initialData }: EditorProps) {
               <ColorPicker />
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Mobile Metrics Drawer */}
       {showMetrics && (
-        <div className="lg:hidden fixed inset-0 z-50">
+        <Modal className="lg:hidden fixed inset-0 z-50" onClose={() => setShowMetrics(false)}>
           <div
             className="absolute inset-0 bg-black/50"
             onClick={() => setShowMetrics(false)}
@@ -943,12 +944,12 @@ export default function Editor({ designId, initialData }: EditorProps) {
               <MetricsPanel />
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Mobile Layers Drawer */}
       {showLayers && (
-        <div className="lg:hidden fixed inset-0 z-50">
+        <Modal className="lg:hidden fixed inset-0 z-50" onClose={() => setShowLayers(false)}>
           <div
             className="absolute inset-0 bg-black/50"
             onClick={() => setShowLayers(false)}
@@ -972,7 +973,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
               />
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Modals */}
@@ -1009,7 +1010,9 @@ export default function Editor({ designId, initialData }: EditorProps) {
         <ReplaceColorDialog onClose={() => setShowReplaceColor(false)} />
       )}
       {showDesignPreview && (
-        <DesignPreview onClose={() => setShowDesignPreview(false)} />
+        <Modal className="relative z-50" onClose={() => setShowDesignPreview(false)}>
+          <DesignPreview onClose={() => setShowDesignPreview(false)} />
+        </Modal>
       )}
       {/* Session expired modal - highest z-index to ensure visibility */}
       <SessionExpiredModal

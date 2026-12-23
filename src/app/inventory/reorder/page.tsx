@@ -153,7 +153,7 @@ export default function ReorderPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={copyList}
-              className="px-3 py-1.5 text-sm font-medium bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg disabled:opacity-40"
+              className="px-3 py-1.5 text-sm font-medium bg-rose-900 hover:bg-rose-800 text-white rounded-lg disabled:opacity-40"
               disabled={!summary || summary.reorderNow + summary.reorderSoon === 0}
             >
               {copied ? "Copied!" : `Copy ${meta.label.toLowerCase()} list`}

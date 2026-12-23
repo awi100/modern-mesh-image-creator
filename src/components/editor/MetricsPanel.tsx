@@ -128,7 +128,7 @@ export default function MetricsPanel() {
         <div className="space-y-3">
           <div>
             <label className="text-slate-500 dark:text-slate-400 text-sm block mb-1">Stitch Type</label>
-            <select
+            <select aria-label="Stitch Type"
               value={stitchType}
               onChange={(e) => setStitchType(e.target.value as "continental" | "basketweave")}
               className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-800"
@@ -142,7 +142,7 @@ export default function MetricsPanel() {
             <label className="text-slate-500 dark:text-slate-400 text-sm block mb-1">
               Buffer: {bufferPercent}%
             </label>
-            <input
+            <input aria-label="Buffer percentage"
               type="range"
               min="0"
               max="50"

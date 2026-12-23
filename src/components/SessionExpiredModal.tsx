@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { Modal } from "@/components/Modal";
 
 interface SessionExpiredModalProps {
   isOpen: boolean;
@@ -48,7 +49,7 @@ export default function SessionExpiredModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[200] p-4">
+    <Modal className="fixed inset-0 bg-black/70 flex items-center justify-center z-[200] p-4">
       <div className="bg-white dark:bg-slate-800 rounded-xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700">
         {/* Header */}
         <div className="p-6 border-b border-slate-200 dark:border-slate-700">
@@ -80,7 +81,7 @@ export default function SessionExpiredModal({
             <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">
               Password
             </label>
-            <input
+            <input aria-label="Password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -107,7 +108,7 @@ export default function SessionExpiredModal({
           </p>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

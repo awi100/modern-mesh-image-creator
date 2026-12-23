@@ -13,6 +13,7 @@ import {
   defaultShapeSize,
   getShapeAspectRatio,
 } from "@/lib/shapes";
+import { Modal } from "@/components/Modal";
 
 interface AddShapeDialogProps {
   onClose: () => void;
@@ -198,7 +199,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
   const categories = [...new Set(SHAPES.map(s => s.category))];
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <Modal onClose={onClose}>
       <div className="bg-white dark:bg-slate-800 rounded-xl p-6 w-full max-w-lg shadow-xl max-h-[90vh] overflow-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Add Shape</h2>
@@ -273,7 +274,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
               <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">
                 Size (stitches)
               </label>
-              <input
+              <input aria-label="Size (stitches)"
                 type="range"
                 min="5"
                 max={maxSize}
@@ -297,7 +298,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Width</label>
-                <input
+                <input aria-label="Width"
                   type="number"
                   min="3"
                   max={gridWidth}
@@ -308,7 +309,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
               </div>
               <div>
                 <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Height</label>
-                <input
+                <input aria-label="Height"
                   type="number"
                   min="3"
                   max={gridHeight}
@@ -352,7 +353,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
                 type="text"
                 value={colorSearch}
                 onChange={(e) => setColorSearch(e.target.value)}
-                placeholder="Search by number or name..."
+                aria-label="Search by number or name" placeholder="Search by number or name..."
                 className="w-full px-3 py-2 mb-3 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-800"
               />
               <div className="grid grid-cols-8 gap-1 max-h-32 overflow-y-auto">
@@ -415,7 +416,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

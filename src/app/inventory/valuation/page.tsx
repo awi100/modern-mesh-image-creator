@@ -272,8 +272,8 @@ export default function ValuationPage() {
               aria-disabled={!asOf}
               className={`px-3 py-1.5 text-sm font-medium text-white rounded-lg ${
                 asOf
-                  ? "bg-emerald-700 hover:bg-emerald-600"
-                  : "bg-emerald-900 opacity-40 pointer-events-none"
+                  ? "bg-rose-900 hover:bg-rose-800"
+                  : "bg-rose-900 opacity-40 pointer-events-none"
               }`}
             >
               Export CSV

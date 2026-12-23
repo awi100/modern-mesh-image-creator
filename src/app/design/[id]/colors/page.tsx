@@ -313,7 +313,7 @@ export default function ColorSwapPage() {
             <button
               onClick={handleExportPrintOrder}
               disabled={exportingPdf}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium disabled:opacity-50"
+              className="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white rounded-lg text-sm font-medium disabled:opacity-50"
             >
               {exportingPdf ? "Exporting..." : "Export Print PDF"}
             </button>

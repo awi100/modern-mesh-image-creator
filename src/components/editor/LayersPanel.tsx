@@ -307,7 +307,7 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
                 <div className="px-2 pb-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-500 dark:text-slate-400 w-14">Opacity</span>
-                    <input
+                    <input aria-label="Layer opacity"
                       type="range"
                       min="0"
                       max="100"

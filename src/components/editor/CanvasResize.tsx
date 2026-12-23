@@ -5,6 +5,7 @@ import { useEditorStore } from "@/lib/store";
 import { scalePixelGrid, createEmptyGrid, PixelGrid } from "@/lib/color-utils";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import type { MeshCount } from "@/lib/yarn-calculator";
+import { Modal } from "@/components/Modal";
 
 // Built-in preset canvas sizes
 const BUILTIN_PRESETS = [
@@ -499,7 +500,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
   const finalHeight = hasInteractiveCrop ? effectiveCrop.height : newGridHeight;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <Modal onClose={onClose}>
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
@@ -507,6 +508,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
           <button
             onClick={onClose}
             className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+          aria-label="Close"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -570,7 +572,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Width (in)</label>
-              <input
+              <input aria-label="Width (in)"
                 type="number"
                 min="1"
                 max="36"
@@ -592,7 +594,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
             </div>
             <div>
               <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Height (in)</label>
-              <input
+              <input aria-label="Height (in)"
                 type="number"
                 min="1"
                 max="36"
@@ -823,6 +825,6 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

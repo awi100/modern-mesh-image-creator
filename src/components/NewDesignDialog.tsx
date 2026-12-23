@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEditorStore } from "@/lib/store";
 import type { MeshCount } from "@/lib/yarn-calculator";
+import { Modal } from "@/components/Modal";
 
 // Built-in preset canvas sizes for common needlepoint projects
 const BUILTIN_PRESETS = [
@@ -176,7 +177,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <Modal onClose={onClose}>
       <div className="bg-white dark:bg-slate-800 rounded-xl p-6 w-full max-w-lg shadow-xl max-h-[90vh] overflow-auto">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white">New Design</h2>
@@ -191,7 +192,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
         {/* Design name */}
         <div className="mb-6">
           <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">Design Name</label>
-          <input
+          <input aria-label="Design Name"
             type="text"
             value={designName}
             onChange={(e) => setDesignName(e.target.value)}
@@ -285,7 +286,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
                       <div className="flex gap-2">
                         <div className="flex-1">
                           <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Width</label>
-                          <input
+                          <input aria-label="Width"
                             type="number"
                             min="1"
                             max="36"
@@ -297,7 +298,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
                         </div>
                         <div className="flex-1">
                           <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Height</label>
-                          <input
+                          <input aria-label="Height"
                             type="number"
                             min="1"
                             max="36"
@@ -356,6 +357,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
                         onClick={(e) => handleDeletePreset(preset.id, e)}
                         className="p-1 text-slate-500 dark:text-slate-400 hover:text-red-400"
                         title="Delete preset"
+                      aria-label="Close"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -375,7 +377,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Width (inches)</label>
-                <input
+                <input aria-label="Width (inches)"
                   type="number"
                   min="1"
                   max="36"
@@ -387,7 +389,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
               </div>
               <div>
                 <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Height (inches)</label>
-                <input
+                <input aria-label="Height (inches)"
                   type="number"
                   min="1"
                   max="36"
@@ -467,6 +469,6 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

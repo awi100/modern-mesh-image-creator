@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { Modal } from "@/components/Modal";
 
 interface MeshConvertDialogProps {
   designId: string;
@@ -90,7 +91,7 @@ export default function MeshConvertDialog({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <Modal onClose={onClose}>
       <div className="bg-white dark:bg-slate-800 rounded-xl p-6 w-full max-w-md shadow-xl">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
@@ -157,7 +158,7 @@ export default function MeshConvertDialog({
           <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">
             Design Name
           </label>
-          <input
+          <input aria-label="Design Name"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -214,6 +215,6 @@ export default function MeshConvertDialog({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

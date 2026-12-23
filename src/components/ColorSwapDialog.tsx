@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { getDmcColorByNumber, searchDmcColors, DMC_PEARL_COTTON, DmcColor } from "@/lib/dmc-pearl-cotton";
+import { Modal } from "@/components/Modal";
 
 interface DesignColor {
   dmcNumber: string;
@@ -158,7 +159,7 @@ export default function ColorSwapDialog({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+    <Modal onClose={saving ? undefined : onClose} className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
       <div className="bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-700 flex-shrink-0">
@@ -184,7 +185,7 @@ export default function ColorSwapDialog({
                 <label className="block text-sm font-medium text-slate-300 mb-2">
                   Variant Name
                 </label>
-                <input
+                <input aria-label="Variant Name"
                   type="text"
                   value={variantName}
                   onChange={(e) => setVariantName(e.target.value)}
@@ -255,6 +256,7 @@ export default function ColorSwapDialog({
                                   onClick={() => handleClearMapping(color.dmcNumber)}
                                   className="p-1 text-slate-400 hover:text-red-400"
                                   title="Clear mapping"
+                                aria-label="Close"
                                 >
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -284,7 +286,7 @@ export default function ColorSwapDialog({
                               type="text"
                               value={searchQuery}
                               onChange={(e) => setSearchQuery(e.target.value)}
-                              placeholder="Search colors by name or DMC number..."
+                              aria-label="Search colors by name or DMC number" placeholder="Search colors by name or DMC number..."
                               className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-800 mb-3"
                               autoFocus
                             />
@@ -365,6 +367,6 @@ export default function ColorSwapDialog({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

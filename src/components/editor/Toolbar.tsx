@@ -5,6 +5,7 @@ import { Brush, Circle, CircleHelp, Crosshair, Eraser, FlipHorizontal2, FlipVert
 import Link from "next/link";
 import { useEditorStore, Tool } from "@/lib/store";
 import Tooltip from "@/components/Tooltip";
+import { Modal } from "@/components/Modal";
 
 interface ToolbarProps {
   onEnterPasteMode?: () => void;
@@ -65,7 +66,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
     <>
     {/* Help Modal */}
     {showHelp && (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <Modal onClose={() => setShowHelp(false)}>
         <div className="bg-white dark:bg-slate-800 rounded-xl p-4 w-full max-w-md shadow-xl max-h-[80vh] overflow-auto">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Tool Guide</h2>
@@ -102,9 +103,9 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
             </div>
           </div>
         </div>
-      </div>
+      </Modal>
     )}
-    <div className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-2 overflow-x-auto">
+    <div className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-2 py-1 md:py-2 overflow-x-auto">
       <div className="flex items-center gap-2 md:gap-4 min-w-max">
         {/* Tools - scrollable on mobile, labels show on all breakpoints */}
         <div className="flex items-center gap-1">
@@ -112,7 +113,8 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
             <button
               key={tool.id}
               onClick={() => setTool(tool.id)}
-              className={`px-2 py-1.5 rounded-lg transition-colors flex items-center gap-1 touch-manipulation ${
+              aria-pressed={currentTool === tool.id}
+              className={`px-2.5 py-3 md:px-2 md:py-1.5 rounded-lg transition-colors flex items-center gap-1 touch-manipulation ${
                 currentTool === tool.id
                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 active:bg-slate-500"
@@ -128,7 +130,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
             <Tooltip label="Replace Color">
               <button
                 onClick={onShowReplaceColor}
-                className="p-2 md:px-2 md:py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 touch-manipulation flex items-center gap-1"
+                className="p-3 md:px-2 md:py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 touch-manipulation flex items-center gap-1"
                 aria-label="Replace Color"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -142,7 +144,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
           <Tooltip label="Tool Guide">
             <button
               onClick={() => setShowHelp(true)}
-              className="p-2 md:px-2 md:py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 touch-manipulation"
+              className="p-3 md:px-2 md:py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 touch-manipulation"
               aria-label="Tool Guide"
             >
               <CircleHelp className="w-4 h-4" aria-hidden="true" />
@@ -159,7 +161,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
               <button
                 onClick={() => setBrushSize(brushSize - 1)}
                 disabled={brushSize <= 1}
-                className="p-2 rounded text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 touch-manipulation"
+                className="w-10 h-10 md:w-8 md:h-8 rounded text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 touch-manipulation"
                 aria-label="Decrease brush size"
               >
                 -
@@ -168,7 +170,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
               <button
                 onClick={() => setBrushSize(brushSize + 1)}
                 disabled={brushSize >= 10}
-                className="p-2 rounded text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 touch-manipulation"
+                className="w-10 h-10 md:w-8 md:h-8 rounded text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 touch-manipulation"
                 aria-label="Increase brush size"
               >
                 +
@@ -191,7 +193,8 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
                 <button
                   key={opt.label}
                   onClick={() => setEraserSize(opt.size)}
-                  className={`px-3 py-1.5 rounded text-sm font-medium transition-colors touch-manipulation ${
+                  aria-pressed={eraserSize === opt.size}
+                  className={`px-4 py-2.5 md:px-3 md:py-1.5 rounded text-sm font-medium transition-colors touch-manipulation ${
                     eraserSize === opt.size
                       ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                       : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -251,7 +254,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
         <Tooltip label="Toggle Grid" position="bottom">
           <button
             onClick={() => setShowGrid(!showGrid)}
-            className={`p-2 rounded-lg transition-colors touch-manipulation ${
+            className={`p-3 md:p-2 rounded-lg transition-colors touch-manipulation ${
               showGrid
                 ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                 : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -265,7 +268,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
         <Tooltip label="Toggle Symbols" position="bottom">
           <button
             onClick={() => setShowSymbols(!showSymbols)}
-            className={`p-2 rounded-lg transition-colors touch-manipulation ${
+            className={`p-3 md:p-2 rounded-lg transition-colors touch-manipulation ${
               showSymbols
                 ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                 : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -281,7 +284,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
             <button
               onClick={onToggleRoundGuide}
               aria-pressed={!!roundGuideOn}
-              className={`p-2 rounded-lg transition-colors touch-manipulation ${
+              className={`p-3 md:p-2 rounded-lg transition-colors touch-manipulation ${
                 roundGuideOn
                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -299,7 +302,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
           <Tooltip label="Flip Horizontal" position="bottom">
             <button
               onClick={mirrorHorizontal}
-              className="p-2 md:px-2 md:py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1 touch-manipulation"
+              className="p-3 md:px-2 md:py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1 touch-manipulation"
             >
               <FlipHorizontal2 className="w-4 h-4" aria-hidden="true" />
               <span className="text-xs hidden lg:inline">Flip H</span>
@@ -308,7 +311,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
           <Tooltip label="Flip Vertical" position="bottom">
             <button
               onClick={mirrorVertical}
-              className="p-2 md:px-2 md:py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1 touch-manipulation"
+              className="p-3 md:px-2 md:py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1 touch-manipulation"
             >
               <FlipVertical2 className="w-4 h-4" aria-hidden="true" />
               <span className="text-xs hidden lg:inline">Flip V</span>
@@ -317,7 +320,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
           <Tooltip label="Rotate 90°" position="bottom">
             <button
               onClick={() => rotate90(true)}
-              className="p-2 md:px-2 md:py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1 touch-manipulation"
+              className="p-3 md:px-2 md:py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1 touch-manipulation"
             >
               <RotateCw className="w-4 h-4" aria-hidden="true" />
               <span className="text-xs hidden lg:inline">Rotate</span>

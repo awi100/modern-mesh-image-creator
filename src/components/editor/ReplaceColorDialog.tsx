@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import { X } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import { DMC_PEARL_COTTON, DmcColor, searchDmcColors } from "@/lib/dmc-pearl-cotton";
+import { Modal } from "@/components/Modal";
 
 interface ReplaceColorDialogProps {
   onClose: () => void;
@@ -47,7 +48,7 @@ export default function ReplaceColorDialog({ onClose, mode = "replace" }: Replac
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <Modal onClose={onClose}>
       <div className="bg-white dark:bg-slate-800 rounded-xl w-full max-w-md shadow-xl max-h-[90vh] overflow-hidden flex flex-col">
         <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
@@ -143,7 +144,7 @@ export default function ReplaceColorDialog({ onClose, mode = "replace" }: Replac
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search DMC number or name..."
+                aria-label="Search DMC number or name" placeholder="Search DMC number or name..."
                 className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
               />
               <div className="grid grid-cols-6 gap-1.5 max-h-48 overflow-y-auto">
@@ -177,6 +178,6 @@ export default function ReplaceColorDialog({ onClose, mode = "replace" }: Replac
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

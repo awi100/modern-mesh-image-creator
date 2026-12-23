@@ -138,7 +138,7 @@ export default function EventsPage() {
             <button
               onClick={sync}
               disabled={syncing}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium disabled:opacity-50"
+              className="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white rounded-lg text-sm font-medium disabled:opacity-50"
             >
               {syncing ? "Syncing…" : "Sync from Ticket Tailor"}
             </button>
@@ -147,6 +147,7 @@ export default function EventsPage() {
       </header>
 
       <div className="max-w-5xl mx-auto px-3 md:px-4 py-6 space-y-6">
+        <h1 className="text-xl font-semibold text-white mb-2">Events</h1>
         <p className="text-sm text-slate-400">
           Signups come from Ticket Tailor. Syncing never changes stock — canvases and kits come
           off only when you open an event and press the deduct button, after you have pulled them.
@@ -160,7 +161,7 @@ export default function EventsPage() {
         {loading ? (
           <p className="text-slate-500">Loading…</p>
         ) : rows.length === 0 ? (
-          <p className="text-slate-500">
+          <p className="text-slate-400">
             No events yet. Press “Sync from Ticket Tailor”.
           </p>
         ) : (

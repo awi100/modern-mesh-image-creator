@@ -167,7 +167,7 @@ export default function BundlesPage() {
             </label>
 
             <div className="flex items-center gap-2">
-              <button onClick={save} disabled={saving} className="px-4 py-2 text-sm font-medium bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white rounded-lg">{saving ? "Saving…" : "Save bundle"}</button>
+              <button onClick={save} disabled={saving} className="px-4 py-2 text-sm font-medium bg-rose-900 hover:bg-rose-800 disabled:opacity-50 text-white rounded-lg">{saving ? "Saving…" : "Save bundle"}</button>
               <button onClick={() => setDraft(null)} className="px-4 py-2 text-sm text-slate-400 hover:text-white">Cancel</button>
             </div>
           </div>
