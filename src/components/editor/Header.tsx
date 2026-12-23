@@ -60,6 +60,9 @@ function generatePreviewImage(
   return canvas.toDataURL("image/png", 0.8);
 }
 
+/** Dispatched on window to save the design, as the Save button does. */
+export const SAVE_REQUEST_EVENT = "modernmesh:save-request";
+
 interface HeaderProps {
   onShowImageImport: () => void;
   onShowCanvasResize: () => void;
@@ -113,7 +116,12 @@ export default function Header({
   // The last Save was refused because the session had expired.
   const authFailedRef = useRef(false);
 
+  const savingRef = useRef(false);
+
   const handleSave = useCallback(async () => {
+    // Cmd+S twice on a new design would create it twice
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     // What this save covers; anything edited while it is in flight is not in it.
     const covered = readSaveState();
@@ -223,6 +231,7 @@ export default function Header({
         showToast("Failed to save. Please try again.", "error");
       }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }, [
@@ -262,8 +271,15 @@ export default function Header({
       authFailedRef.current = false;
       void handleSaveRef.current();
     };
+    // Cmd+S, sent by the editor's key handler. Auto-save does not cover a new
+    // design until it has been saved once.
+    const onSaveRequest = () => void handleSaveRef.current();
     window.addEventListener(SESSION_RESTORED_EVENT, onRestored);
-    return () => window.removeEventListener(SESSION_RESTORED_EVENT, onRestored);
+    window.addEventListener(SAVE_REQUEST_EVENT, onSaveRequest);
+    return () => {
+      window.removeEventListener(SESSION_RESTORED_EVENT, onRestored);
+      window.removeEventListener(SAVE_REQUEST_EVENT, onSaveRequest);
+    };
   }, []);
 
   const handleNameSubmit = () => {

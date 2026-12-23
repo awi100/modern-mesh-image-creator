@@ -221,7 +221,7 @@ function createColor(dmcNumber: string, name: string, hex: string): DmcColor {
 //     R and G that no printer resolves. Both datasets put B5200 at #FCFCFF — a
 //     hair under white with the optical brightener's blue cast; taken at half
 //     strength so B5200/BLANC stay the near-twins they are, still above BLANC's
-//     L*98.96. B5200 must stay at index 0, which store.ts:238 depends on.
+//     L*98.96. B5200 stays at index 0, the editor's fallback color.
 //
 //     It is NOT display-only either: it changes photo import. An exactly white
 //     pixel used to hit B5200 on a dE76 of 0 and now hits BLANC (1.036 vs
