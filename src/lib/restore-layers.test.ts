@@ -53,6 +53,15 @@ describe("reopening a design keeps its layers", () => {
     expect(store().flattenLayers()[0][1]).toBe("310");
   });
 
+  it("undoing a whole-canvas rotate made first after reopening puts the size back", () => {
+    saveAndReopen();
+    store().rotate90(true);
+    expect([store().gridWidth, store().gridHeight]).toEqual([H, W]);
+    store().undo();
+    expect([store().gridWidth, store().gridHeight]).toEqual([W, H]);
+    expect(store().layers.every((l) => l.grid.length === H && l.grid[0].length === W)).toBe(true);
+  });
+
   it("does not merge the layers on the first Undo after reopening", () => {
     saveAndReopen();
     store().setPixel(3, 2, "666");

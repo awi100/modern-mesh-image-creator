@@ -280,6 +280,30 @@ const snapshotOf = (state: {
   meshCount: state.meshCount,
 });
 
+/**
+ * The state change for hiding, locking, renaming or fading a layer. These
+ * are not edits and get no undo step of their own. When the live picture is
+ * the history tip, the tip follows the change (and its entry records it), so
+ * the picture is still "at the tip": otherwise Redo went dead after any of
+ * them, and the next Undo recorded the live state and threw the redo steps
+ * away.
+ */
+const layerPropertyChange = (
+  state: { layers: Layer[]; history: HistoryEntry[]; historyIndex: number; historyTipLayers: Layer[] | null },
+  newLayers: Layer[]
+): Partial<EditorState> => {
+  const entry = state.history[state.historyIndex];
+  if (state.historyTipLayers !== state.layers || !entry || entry.layers.length !== newLayers.length) {
+    return { layers: newLayers };
+  }
+  const history = [...state.history];
+  history[state.historyIndex] = {
+    ...entry,
+    layers: entry.layers.map((l, i) => ({ ...newLayers[i], grid: l.grid })),
+  };
+  return { layers: newLayers, history, historyTipLayers: newLayers };
+};
+
 const trimHistory = (history: HistoryEntry[], max: number): HistoryEntry[] =>
   history.length > max ? history.slice(history.length - max) : history;
 
@@ -302,6 +326,12 @@ const restoreEntry = (history: HistoryEntry[], index: number) => {
     updates.gridHeight = entry.gridHeight;
     updates.widthInches = entry.widthInches;
     updates.heightInches = entry.heightInches;
+  } else if (layers.length > 0) {
+    // No size recorded: the layers cannot be any size but their own. Left
+    // alone, undoing a whole-canvas rotate put 4x2 layers on a 2x4 canvas,
+    // and saving that composite dropped every stitch outside 2x4.
+    updates.gridHeight = layers[0].grid.length;
+    updates.gridWidth = layers[0].grid[0]?.length ?? 0;
   }
   if (entry.meshCount !== undefined) {
     updates.meshCount = entry.meshCount;
@@ -395,17 +425,24 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
     }
 
+    const { widthInches, heightInches, meshCount } = get();
     set({
       gridWidth: width,
       gridHeight: height,
       layers,
       activeLayerIndex: 0,
       currentColor,
-      history: [{
-        layers: layers.map(l => ({ ...l, grid: l.grid.map(row => [...row]) })),
+      // With its size, like every other entry: this one is the undo target
+      // of the first edit, and a whole-canvas rotate changes the size.
+      history: [snapshotOf({
+        layers,
         activeLayerIndex: 0,
-        timestamp: Date.now()
-      }],
+        gridWidth: width,
+        gridHeight: height,
+        widthInches,
+        heightInches,
+        meshCount,
+      })],
       historyIndex: 0,
       historyTipLayers: layers,
       selection: null,
@@ -1314,7 +1351,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const newLayers = [...layers];
     newLayers[index] = { ...newLayers[index], name };
 
-    set({ layers: newLayers, isDirty: true });
+    set({ ...layerPropertyChange(get(), newLayers), isDirty: true });
   },
 
   toggleLayerVisibility: (index) => {
@@ -1324,7 +1361,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const newLayers = [...layers];
     newLayers[index] = { ...newLayers[index], visible: !newLayers[index].visible };
 
-    set({ layers: newLayers, isDirty: true });
+    set({ ...layerPropertyChange(get(), newLayers), isDirty: true });
   },
 
   setLayerOpacity: (index, opacity) => {
@@ -1335,7 +1372,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const newLayers = [...layers];
     newLayers[index] = { ...newLayers[index], opacity: clampedOpacity };
 
-    set({ layers: newLayers, isDirty: true });
+    set({ ...layerPropertyChange(get(), newLayers), isDirty: true });
   },
 
   toggleLayerLock: (index) => {
@@ -1345,7 +1382,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const newLayers = [...layers];
     newLayers[index] = { ...newLayers[index], locked: !newLayers[index].locked };
 
-    set({ layers: newLayers });
+    set(layerPropertyChange(get(), newLayers));
   },
 
   moveLayerUp: (index) => {

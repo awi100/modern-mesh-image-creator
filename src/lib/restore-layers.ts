@@ -23,6 +23,9 @@ export function restoreSavedLayers(saved: SavedLayers) {
     opacity: l.opacity,
     locked: l.locked,
   }));
+  // The size, like every history entry: this one is the undo target of the
+  // first edit, and a whole-canvas rotate changes the size.
+  const { gridWidth, gridHeight, widthInches, heightInches, meshCount } = useEditorStore.getState();
   useEditorStore.setState({
     layers,
     activeLayerIndex: saved.activeLayerIndex,
@@ -30,6 +33,11 @@ export function restoreSavedLayers(saved: SavedLayers) {
       layers: layers.map((l) => ({ ...l, grid: l.grid.map((row) => [...row]) })),
       activeLayerIndex: saved.activeLayerIndex,
       timestamp: stamp,
+      gridWidth,
+      gridHeight,
+      widthInches,
+      heightInches,
+      meshCount,
     }],
     historyIndex: 0,
     historyTipLayers: layers,

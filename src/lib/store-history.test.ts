@@ -151,3 +151,79 @@ describe("size changes", () => {
     expect(s().layers[0].grid[0]).toEqual([null, "310"]);
   });
 });
+
+describe("the first edit after opening a design", () => {
+  // The entry written when a design opens used to carry no size, so undoing
+  // a whole-canvas rotate restored 4x2 layers on a 2x4 canvas, and saving
+  // that composite dropped every stitch outside 2x4.
+  it("undoing a whole-canvas rotate puts the size back with the layers", () => {
+    // Opened with stitches in it, and rotated before anything else.
+    s().initializeGrid(4, 2, [
+      [null, null, null, "310"],
+      ["321", null, null, null],
+    ]);
+    s().rotate90(true);
+    expect([s().gridWidth, s().gridHeight]).toEqual([2, 4]);
+    s().undo();
+    expect([s().gridWidth, s().gridHeight]).toEqual([4, 2]);
+    expect(s().layers[0].grid).toHaveLength(2);
+    expect(s().layers[0].grid[0]).toHaveLength(4);
+    expect(s().layers[0].grid[0][3]).toBe("310");
+    expect(s().layers[0].grid[1][0]).toBe("321");
+  });
+
+  it("an entry with no recorded size restores the size of its own layers", () => {
+    // Entries written before sizes were recorded, or by code that does not.
+    s().initializeGrid(4, 2);
+    const layers = s().layers.map((l) => ({ ...l, grid: l.grid.map((r) => [...r]) }));
+    useEditorStore.setState({
+      history: [{ layers, activeLayerIndex: 0, timestamp: 0 }],
+      historyIndex: 0,
+      historyTipLayers: s().layers,
+    });
+    s().rotate90(true);
+    s().undo();
+    expect([s().gridWidth, s().gridHeight]).toEqual([4, 2]);
+  });
+});
+
+describe("hiding, locking, renaming or fading a layer", () => {
+  // These are not edits and have no undo step of their own. They used to
+  // make the live picture look ahead of the history tip, so Redo went dead
+  // and the next Undo recorded the live state, discarding the redo steps.
+  it("keeps Redo after an Undo", () => {
+    stroke(0, "310");
+    stroke(1, "321");
+    s().undo();
+    expect(s().canRedo()).toBe(true);
+    s().toggleLayerLock(0);
+    s().toggleLayerLock(0);
+    s().toggleLayerVisibility(0);
+    s().toggleLayerVisibility(0);
+    s().renameLayer(0, "Background");
+    s().setLayerOpacity(0, 0.5);
+    expect(s().canRedo()).toBe(true);
+    s().redo();
+    expect(row0()).toEqual(["310", "321", null, null]);
+  });
+
+  it("the next Undo still takes back one stroke", () => {
+    stroke(0, "310");
+    stroke(1, "321");
+    s().undo();
+    s().toggleLayerLock(0);
+    s().undo();
+    expect(row0()).toEqual([null, null, null, null]);
+  });
+
+  it("a layer hidden before a stroke stays hidden when the stroke is undone", () => {
+    s().addLayer();
+    s().setActiveLayer(0);
+    stroke(0, "310");
+    s().undo();
+    s().toggleLayerVisibility(1);
+    stroke(1, "321");
+    s().undo();
+    expect(s().layers[1].visible).toBe(false);
+  });
+});
