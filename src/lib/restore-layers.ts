@@ -32,5 +32,6 @@ export function restoreSavedLayers(saved: SavedLayers) {
       timestamp: stamp,
     }],
     historyIndex: 0,
+    historyTipLayers: layers,
   });
 }

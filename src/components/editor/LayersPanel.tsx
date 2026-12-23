@@ -29,7 +29,6 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
     reorderLayer,
     mergeLayerDown,
     flattenLayers,
-    saveToHistory,
   } = useEditorStore();
 
   const [editingLayerIndex, setEditingLayerIndex] = useState<number | null>(null);
@@ -56,14 +55,10 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
 
   const handleFlattenAll = useCallback(() => {
     if (layers.length <= 1) return;
-    saveToHistory();
-
-    const flatGrid = flattenLayers();
-    // Replace all layers with a single flattened layer
-    const store = useEditorStore.getState();
-    store.initializeGrid(store.gridWidth, store.gridHeight, flatGrid);
+    // Replace all layers with a single flattened layer, undoably.
+    useEditorStore.getState().replaceLayersWithGrid(flattenLayers());
     setShowMenu(false);
-  }, [layers.length, flattenLayers, saveToHistory]);
+  }, [layers.length, flattenLayers]);
 
   // Drag and drop handlers
   const handleDragStart = useCallback((e: React.DragEvent, actualIndex: number) => {

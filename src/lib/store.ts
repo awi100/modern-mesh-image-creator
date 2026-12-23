@@ -24,6 +24,7 @@ interface HistoryEntry {
   gridHeight?: number;
   widthInches?: number;
   heightInches?: number;
+  meshCount?: MeshCount;
 }
 
 interface Clipboard {
@@ -67,6 +68,23 @@ interface EditorState {
   history: HistoryEntry[];
   historyIndex: number;
   maxHistorySize: number;
+  /**
+   * The `layers` array that `history[historyIndex]` is a copy of. Every edit
+   * replaces `layers` with a new array, so `layers !== historyTipLayers`
+   * means the live picture has moved on since the tip was recorded.
+   *
+   * `saveToHistory` is called BEFORE an edit, so after any edit the tip is
+   * the state before it and the edit itself is in no entry. Undo used to step
+   * to `historyIndex - 1` regardless, which went back past the tip: one Undo
+   * after two strokes removed both, and Redo could never bring the second
+   * back because it had never been recorded. Undo now records the live state
+   * first and returns to the tip.
+   *
+   * Anything that writes `history` with setState must set this to the
+   * `layers` its tip mirrors. Left stale, the only cost is one Undo press that
+   * changes nothing.
+   */
+  historyTipLayers: Layer[] | null;
 
   // Reference image
   referenceImageUrl: string | null;
@@ -184,6 +202,16 @@ interface EditorState {
    * the 10-layer cap is already reached.
    */
   addLayerWithGrid: (name: string, grid: PixelGrid) => boolean;
+  /**
+   * Replace every layer with one holding `grid` (same canvas size), as an
+   * edit: undoable, and marked unsaved so auto-save writes it.
+   *
+   * Flatten and replace-mode import used `initializeGrid`, the loader, which
+   * clears `isDirty` and restarts the undo history. The result was never
+   * auto-saved, the header said "Saved", and Undo could not reach the layers
+   * that were there before.
+   */
+  replaceLayersWithGrid: (grid: PixelGrid) => void;
   deleteLayer: (index: number) => void;
   duplicateLayer: (index: number) => void;
   setActiveLayer: (index: number) => void;
@@ -229,6 +257,58 @@ const createLayer = (name: string, width: number, height: number, existingGrid?:
   locked: false,
 });
 
+const copyLayers = (layers: Layer[]): Layer[] =>
+  layers.map((l) => ({ ...l, grid: l.grid.map((row) => [...row]) }));
+
+/** A history entry holding the live picture, with its size. */
+const snapshotOf = (state: {
+  layers: Layer[];
+  activeLayerIndex: number;
+  gridWidth: number;
+  gridHeight: number;
+  widthInches: number;
+  heightInches: number;
+  meshCount: MeshCount;
+}): HistoryEntry => ({
+  layers: copyLayers(state.layers),
+  activeLayerIndex: state.activeLayerIndex,
+  timestamp: Date.now(),
+  gridWidth: state.gridWidth,
+  gridHeight: state.gridHeight,
+  widthInches: state.widthInches,
+  heightInches: state.heightInches,
+  meshCount: state.meshCount,
+});
+
+const trimHistory = (history: HistoryEntry[], max: number): HistoryEntry[] =>
+  history.length > max ? history.slice(history.length - max) : history;
+
+/** The state change that makes `history[index]` the live picture. */
+const restoreEntry = (history: HistoryEntry[], index: number) => {
+  const entry = history[index];
+  const layers = copyLayers(entry.layers);
+  const updates: Partial<EditorState> = {
+    layers,
+    activeLayerIndex: entry.activeLayerIndex,
+    history,
+    historyIndex: index,
+    historyTipLayers: layers,
+    isDirty: true,
+  };
+  // Restore dimensions where the entry recorded them (resize/crop, and every
+  // entry recorded since undo learned to keep the live state).
+  if (entry.gridWidth !== undefined) {
+    updates.gridWidth = entry.gridWidth;
+    updates.gridHeight = entry.gridHeight;
+    updates.widthInches = entry.widthInches;
+    updates.heightInches = entry.heightInches;
+  }
+  if (entry.meshCount !== undefined) {
+    updates.meshCount = entry.meshCount;
+  }
+  return updates;
+};
+
 const createInitialState = () => {
   const initialLayer = createLayer("Layer 1", 112, 112);
   return {
@@ -253,6 +333,7 @@ const createInitialState = () => {
     history: [] as HistoryEntry[],
     historyIndex: -1,
     maxHistorySize: 100,
+    historyTipLayers: null as Layer[] | null,
     referenceImageUrl: null,
     referenceImageOpacity: 0.5,
     zoom: 1,
@@ -326,6 +407,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         timestamp: Date.now()
       }],
       historyIndex: 0,
+      historyTipLayers: layers,
       selection: null,
       isDirty: false,
     });
@@ -1030,83 +1112,73 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   saveToHistory: () => {
-    const { layers, activeLayerIndex, history, historyIndex, maxHistorySize } = get();
+    const state = get();
+    // Remove any redo entries: a new edit is about to happen.
+    let newHistory = state.history.slice(0, state.historyIndex + 1);
 
-    // Remove any redo entries
-    const newHistory = history.slice(0, historyIndex + 1);
-
-    // Add current state (deep copy all layers)
-    newHistory.push({
-      layers: layers.map(l => ({ ...l, grid: l.grid.map(row => [...row]) })),
-      activeLayerIndex,
-      timestamp: Date.now()
-    });
-
-    // Trim if too long
-    while (newHistory.length > maxHistorySize) {
-      newHistory.shift();
+    if (newHistory.length > 0 && state.historyTipLayers === state.layers) {
+      // The tip already holds the live picture (nothing changed since it was
+      // recorded); another copy would cost one Undo press that does nothing.
+      // Only the active layer may have moved.
+      newHistory[newHistory.length - 1] = {
+        ...newHistory[newHistory.length - 1],
+        activeLayerIndex: state.activeLayerIndex,
+      };
+    } else {
+      newHistory.push(snapshotOf(state));
     }
 
-    set({ history: newHistory, historyIndex: newHistory.length - 1 });
+    newHistory = trimHistory(newHistory, state.maxHistorySize);
+    set({
+      history: newHistory,
+      historyIndex: newHistory.length - 1,
+      historyTipLayers: state.layers,
+    });
   },
 
   undo: () => {
-    const { history, historyIndex } = get();
-    if (historyIndex <= 0) return;
+    const state = get();
+    if (state.historyIndex < 0) return;
 
-    const newIndex = historyIndex - 1;
-    const entry = history[newIndex];
-
-    const updates: Partial<EditorState> = {
-      layers: entry.layers.map(l => ({ ...l, grid: l.grid.map(row => [...row]) })),
-      activeLayerIndex: entry.activeLayerIndex,
-      historyIndex: newIndex,
-      isDirty: true,
-    };
-
-    // Restore dimensions if this was a resize/crop undo
-    if (entry.gridWidth !== undefined) {
-      updates.gridWidth = entry.gridWidth;
-      updates.gridHeight = entry.gridHeight;
-      updates.widthInches = entry.widthInches;
-      updates.heightInches = entry.heightInches;
+    let history = state.history;
+    let target: number;
+    if (state.historyTipLayers !== state.layers) {
+      // The live picture is ahead of the tip — the usual case, since
+      // saveToHistory runs before an edit. Keep it for Redo, then go back to
+      // the tip, which is the state before that edit.
+      history = [...history.slice(0, state.historyIndex + 1), snapshotOf(state)];
+      target = state.historyIndex;
+      if (history.length > state.maxHistorySize) {
+        const drop = history.length - state.maxHistorySize;
+        history = history.slice(drop);
+        target -= drop;
+      }
+    } else {
+      if (state.historyIndex <= 0) return;
+      target = state.historyIndex - 1;
     }
 
-    set(updates);
+    set(restoreEntry(history, target));
   },
 
   redo: () => {
-    const { history, historyIndex } = get();
-    if (historyIndex >= history.length - 1) return;
+    const state = get();
+    // Live changes with no entry of their own would be thrown away by stepping
+    // forward; saveToHistory clears Redo before any edit, so this is rare.
+    if (state.historyTipLayers !== state.layers) return;
+    if (state.historyIndex >= state.history.length - 1) return;
 
-    const newIndex = historyIndex + 1;
-    const entry = history[newIndex];
-
-    const updates: Partial<EditorState> = {
-      layers: entry.layers.map(l => ({ ...l, grid: l.grid.map(row => [...row]) })),
-      activeLayerIndex: entry.activeLayerIndex,
-      historyIndex: newIndex,
-      isDirty: true,
-    };
-
-    if (entry.gridWidth !== undefined) {
-      updates.gridWidth = entry.gridWidth;
-      updates.gridHeight = entry.gridHeight;
-      updates.widthInches = entry.widthInches;
-      updates.heightInches = entry.heightInches;
-    }
-
-    set(updates);
+    set(restoreEntry(state.history, state.historyIndex + 1));
   },
 
   canUndo: () => {
-    const { historyIndex } = get();
-    return historyIndex > 0;
+    const { historyIndex, historyTipLayers, layers } = get();
+    return historyIndex > 0 || (historyIndex >= 0 && historyTipLayers !== layers);
   },
 
   canRedo: () => {
-    const { history, historyIndex } = get();
-    return historyIndex < history.length - 1;
+    const { history, historyIndex, historyTipLayers, layers } = get();
+    return historyTipLayers === layers && historyIndex < history.length - 1;
   },
 
   setZoom: (zoom) => set({ zoom: Math.max(0.1, Math.min(10, zoom)) }),
@@ -1169,6 +1241,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       isDirty: true,
     });
     return true;
+  },
+
+  replaceLayersWithGrid: (grid) => {
+    const { gridWidth, gridHeight } = get();
+    get().saveToHistory();
+    const normalised: PixelGrid = Array.from({ length: gridHeight }, (_, y) =>
+      Array.from({ length: gridWidth }, (_, x) => grid[y]?.[x] ?? null)
+    );
+    set({
+      layers: [createLayer("Layer 1", gridWidth, gridHeight, normalised)],
+      activeLayerIndex: 0,
+      selection: null,
+      isDirty: true,
+    });
   },
 
   deleteLayer: (index) => {

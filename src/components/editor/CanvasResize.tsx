@@ -414,6 +414,9 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
           heightInches: cropHeight / meshCount,
         }],
         historyIndex: 1,
+        // initializeGrid is the loader and marks the design saved; a crop is
+        // an edit, and was never auto-saved while the header said "Saved".
+        isDirty: true,
       });
 
       onClose();
@@ -457,6 +460,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
         heightInches: newHeightInches,
       }],
       historyIndex: 1,
+      isDirty: true, // see the crop branch above
     });
 
     onClose();

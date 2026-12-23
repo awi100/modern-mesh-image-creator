@@ -39,10 +39,9 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
     designId,
     gridWidth,
     gridHeight,
-    initializeGrid,
+    replaceLayersWithGrid,
     addLayerWithGrid,
     flattenLayers,
-    saveToHistory,
     layers,
     activeLayerIndex,
   } = useEditorStore();
@@ -349,8 +348,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
         const name = nextLayerName(layers.map((l) => l.name), "Imported image");
         addLayerWithGrid(name, finalGrid);
       } else {
-        saveToHistory();
-        initializeGrid(gridWidth, gridHeight, finalGrid);
+        replaceLayersWithGrid(finalGrid);
       }
       onClose();
     } catch (error) {
@@ -359,7 +357,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
     } finally {
       setProcessing(false);
     }
-  }, [imageData, previewGrid, colorMappings, gridWidth, gridHeight, saveToHistory, initializeGrid, addLayerWithGrid, effectiveMode, layers, onClose, showToast, onPlaceImage, previewPalette, treatWhiteAsEmpty]);
+  }, [imageData, previewGrid, colorMappings, gridWidth, gridHeight, replaceLayersWithGrid, addLayerWithGrid, effectiveMode, layers, onClose, showToast, onPlaceImage, previewPalette, treatWhiteAsEmpty]);
 
   // A saved design is always added as a new layer, never as a replacement:
   // replacing this design with another one is just opening the other one.
