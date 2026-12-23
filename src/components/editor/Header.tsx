@@ -12,7 +12,7 @@ import Tooltip from "@/components/Tooltip";
 import { OfflineStatusIndicator } from "@/components/OfflineStatusIndicator";
 import { useToast } from "@/components/Toast";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { layerDataForSave } from "@/lib/layer-persistence";
+import { bytesToBase64, layerDataForSave } from "@/lib/layer-persistence";
 
 // Generate a small preview image as base64 data URL
 function generatePreviewImage(
@@ -120,7 +120,8 @@ export default function Header({
       // Compress pixel data
       const pixelDataJson = JSON.stringify(grid);
       const compressed = pako.deflate(pixelDataJson);
-      const base64 = btoa(String.fromCharCode(...compressed));
+      // Chunked: one spread of every byte throws past 65,536 arguments in Safari.
+      const base64 = bytesToBase64(compressed);
 
       // Generate preview image
       const previewImageUrl = generatePreviewImage(grid, gridWidth, gridHeight);

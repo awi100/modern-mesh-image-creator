@@ -5,7 +5,7 @@ import { useEditorStore } from "@/lib/store";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { triggerSessionExpired } from "@/components/SessionExpiredModal";
 import pako from "pako";
-import { layerDataForSave } from "@/lib/layer-persistence";
+import { bytesToBase64, layerDataForSave } from "@/lib/layer-persistence";
 import {
   isIndexedDBAvailable,
   getOfflineDesign,
@@ -71,7 +71,9 @@ function compressGridToBytes(grid: (string | null)[][]): Uint8Array {
 // Compress grid data to base64 string for server API
 function compressGridToBase64(grid: (string | null)[][]): string {
   const compressed = compressGridToBytes(grid);
-  return btoa(String.fromCharCode(...compressed));
+  // Chunked: spreading every byte into one call throws a RangeError past
+  // 65,536 arguments in Safari, which a large photo-derived design reaches.
+  return bytesToBase64(compressed);
 }
 
 export function useAutoSave() {

@@ -8,6 +8,7 @@ import { processImageToGrid, PixelGrid, ProcessingOptions } from "@/lib/color-ut
 import { getDmcColorByNumber, searchDmcColors, DMC_PEARL_COTTON } from "@/lib/dmc-pearl-cotton";
 import { useToast } from "@/components/Toast";
 import type { MeshCount } from "@/lib/yarn-calculator";
+import { bytesToBase64 } from "@/lib/layer-persistence";
 
 // File validation constants
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
@@ -518,7 +519,9 @@ export default function CustomDesignPage() {
       // Compress the grid data
       const gridJson = JSON.stringify(finalGrid);
       const compressed = pako.deflate(gridJson);
-      const base64Data = btoa(String.fromCharCode.apply(null, Array.from(compressed)));
+      // Chunked: passing every byte as an argument throws past 65,536 in Safari,
+      // and a photo converted at a large size compresses past that.
+      const base64Data = bytesToBase64(compressed);
 
       // Calculate dimensions in inches based on mesh count
       const widthInches = canvasWidth / meshCount;

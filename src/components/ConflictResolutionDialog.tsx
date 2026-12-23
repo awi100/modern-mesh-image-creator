@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { X, Download, Upload, Copy } from "lucide-react";
 import { OfflineDesign, getDesignsBySyncStatus, markDesignSynced, purgeOfflineDesign } from "@/lib/offline";
 import pako from "pako";
+import { bytesToBase64 } from "@/lib/layer-persistence";
 
 interface ConflictResolutionDialogProps {
   isOpen: boolean;
@@ -86,7 +87,7 @@ export function ConflictResolutionDialog({
 
       // Decompress pixel data for server
       const decompressed = pako.inflate(localDesign.pixelData, { to: "string" });
-      const base64 = btoa(String.fromCharCode(...localDesign.pixelData));
+      const base64 = bytesToBase64(localDesign.pixelData);
 
       // Send local version to server (overwrite)
       const response = await fetch(`/api/designs/${localDesign.serverId}`, {
@@ -170,7 +171,7 @@ export function ConflictResolutionDialog({
       const { localDesign } = currentConflict;
 
       // Compress pixel data for server
-      const base64 = btoa(String.fromCharCode(...localDesign.pixelData));
+      const base64 = bytesToBase64(localDesign.pixelData);
 
       // Create a new design from local version
       const response = await fetch("/api/designs", {
