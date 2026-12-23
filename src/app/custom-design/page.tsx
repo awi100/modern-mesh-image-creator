@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import pako from "pako";
 import { processImageToGrid, PixelGrid, ProcessingOptions } from "@/lib/color-utils";
+import { CropBox } from "@/components/CropBox";
+import { FULL_CROP, cropRatio, fitCrop, hasRatio, type Crop } from "@/lib/photo-crop";
 import { getDmcColorByNumber, searchDmcColors, DMC_PEARL_COTTON } from "@/lib/dmc-pearl-cotton";
 import { useToast } from "@/components/Toast";
 import type { MeshCount } from "@/lib/yarn-calculator";
@@ -24,19 +26,22 @@ const CANVAS_PRESETS_INCHES = [
   { name: "Square (10×10\")", widthIn: 10, heightIn: 10, inches: "10×10" },
 ];
 
-interface CropRegion {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+// Where the starting sizes sit in the list above.
+const SQUARE_PRESET = 1;
+const WIDE_PRESET = 3;
+const TALL_PRESET = 4;
+
+/** Limits of a custom size, in stitches. */
+const MIN_STITCHES = 20;
+const MAX_STITCHES = 300;
+const clampStitches = (n: number) => Math.min(MAX_STITCHES, Math.max(MIN_STITCHES, Math.round(n) || MIN_STITCHES));
 
 interface DetectedColor {
   dmcNumber: string;
   pixelCount: number;
 }
 
-type Step = "upload" | "prepare" | "settings" | "preview" | "create";
+type Step = "upload" | "settings" | "prepare" | "preview" | "create";
 
 export default function CustomDesignPage() {
   const router = useRouter();
@@ -51,12 +56,7 @@ export default function CustomDesignPage() {
   const [processedImageData, setProcessedImageData] = useState<ImageData | null>(null);
 
   // Crop state
-  const [cropRegion, setCropRegion] = useState<CropRegion>({ x: 0, y: 0, width: 1, height: 1 });
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragType, setDragType] = useState<"move" | "resize" | null>(null);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [resizeHandle, setResizeHandle] = useState<string | null>(null);
-  const cropContainerRef = useRef<HTMLDivElement>(null);
+  const [cropRegion, setCropRegion] = useState<Crop>(FULL_CROP);
 
   // Background removal state
   const [removeBackground, setRemoveBackground] = useState(false);
@@ -65,7 +65,7 @@ export default function CustomDesignPage() {
   const [isPickingBgColor, setIsPickingBgColor] = useState(false);
 
   // Canvas settings state
-  const [selectedPreset, setSelectedPreset] = useState(1); // Medium
+  const [selectedPreset, setSelectedPreset] = useState(SQUARE_PRESET);
   const [customWidth, setCustomWidth] = useState(84);
   const [customHeight, setCustomHeight] = useState(84);
   const [useCustomSize, setUseCustomSize] = useState(false);
@@ -127,8 +127,8 @@ export default function CustomDesignPage() {
   })), [meshCount]);
 
   // Get canvas dimensions
-  const canvasWidth = useCustomSize ? customWidth : CANVAS_PRESETS[selectedPreset].width;
-  const canvasHeight = useCustomSize ? customHeight : CANVAS_PRESETS[selectedPreset].height;
+  const canvasWidth = useCustomSize ? clampStitches(customWidth) : CANVAS_PRESETS[selectedPreset].width;
+  const canvasHeight = useCustomSize ? clampStitches(customHeight) : CANVAS_PRESETS[selectedPreset].height;
 
   // Shared file validation and loading
   const loadImageFile = useCallback((file: File): boolean => {
@@ -148,11 +148,16 @@ export default function CustomDesignPage() {
 
       const img = new Image();
       img.onload = () => {
+        const aspect = img.width / img.height;
         setOriginalImage(img);
-        setCropRegion({ x: 0, y: 0, width: 1, height: 1 });
+        setCropRegion(FULL_CROP);
         setBgColor(null);
-        setCurrentStep("prepare");
+        setIsPickingBgColor(false);
+        // Start from the canvas closest to the photo's own shape.
+        setSelectedPreset(aspect > 1.15 ? WIDE_PRESET : aspect < 0.87 ? TALL_PRESET : SQUARE_PRESET);
+        setCurrentStep("settings");
       };
+      img.onerror = () => showToast("That image could not be opened. Try saving it as a JPEG or PNG.", "error");
       img.src = url;
     };
     reader.readAsDataURL(file);
@@ -173,105 +178,9 @@ export default function CustomDesignPage() {
     if (file) loadImageFile(file);
   }, [loadImageFile]);
 
-  // Crop interaction handlers
-  const handleCropMouseDown = useCallback((e: React.MouseEvent, type: "move" | "resize", handle?: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-    setDragType(type);
-    setDragStart({ x: e.clientX, y: e.clientY });
-    if (handle) setResizeHandle(handle);
-  }, []);
-
-  const handleCropMouseMove = useCallback((e: React.MouseEvent) => {
-    if (!isDragging || !cropContainerRef.current) return;
-
-    const rect = cropContainerRef.current.getBoundingClientRect();
-    const deltaX = (e.clientX - dragStart.x) / rect.width;
-    const deltaY = (e.clientY - dragStart.y) / rect.height;
-
-    setCropRegion(prev => {
-      const newRegion = { ...prev };
-
-      if (dragType === "move") {
-        newRegion.x = Math.max(0, Math.min(1 - prev.width, prev.x + deltaX));
-        newRegion.y = Math.max(0, Math.min(1 - prev.height, prev.y + deltaY));
-      } else if (dragType === "resize" && resizeHandle) {
-        const aspectRatio = lockAspectRatio ? canvasWidth / canvasHeight : null;
-
-        switch (resizeHandle) {
-          case "se":
-            newRegion.width = Math.max(0.1, Math.min(1 - prev.x, prev.width + deltaX));
-            if (aspectRatio) {
-              newRegion.height = newRegion.width / aspectRatio;
-            } else {
-              newRegion.height = Math.max(0.1, Math.min(1 - prev.y, prev.height + deltaY));
-            }
-            break;
-          case "sw":
-            const newWidth = Math.max(0.1, prev.width - deltaX);
-            newRegion.x = prev.x + prev.width - newWidth;
-            newRegion.width = newWidth;
-            if (aspectRatio) {
-              newRegion.height = newRegion.width / aspectRatio;
-            } else {
-              newRegion.height = Math.max(0.1, Math.min(1 - prev.y, prev.height + deltaY));
-            }
-            break;
-          case "ne":
-            newRegion.width = Math.max(0.1, Math.min(1 - prev.x, prev.width + deltaX));
-            if (aspectRatio) {
-              const newH = newRegion.width / aspectRatio;
-              newRegion.y = prev.y + prev.height - newH;
-              newRegion.height = newH;
-            } else {
-              const newH = Math.max(0.1, prev.height - deltaY);
-              newRegion.y = prev.y + prev.height - newH;
-              newRegion.height = newH;
-            }
-            break;
-          case "nw":
-            const nwWidth = Math.max(0.1, prev.width - deltaX);
-            newRegion.x = prev.x + prev.width - nwWidth;
-            newRegion.width = nwWidth;
-            if (aspectRatio) {
-              const newH = newRegion.width / aspectRatio;
-              newRegion.y = prev.y + prev.height - newH;
-              newRegion.height = newH;
-            } else {
-              const newH = Math.max(0.1, prev.height - deltaY);
-              newRegion.y = prev.y + prev.height - newH;
-              newRegion.height = newH;
-            }
-            break;
-        }
-
-        // Constrain to bounds
-        newRegion.x = Math.max(0, newRegion.x);
-        newRegion.y = Math.max(0, newRegion.y);
-        newRegion.width = Math.min(1 - newRegion.x, newRegion.width);
-        newRegion.height = Math.min(1 - newRegion.y, newRegion.height);
-      }
-
-      return newRegion;
-    });
-
-    setDragStart({ x: e.clientX, y: e.clientY });
-  }, [isDragging, dragType, dragStart, resizeHandle, lockAspectRatio, canvasWidth, canvasHeight]);
-
-  const handleCropMouseUp = useCallback(() => {
-    setIsDragging(false);
-    setDragType(null);
-    setResizeHandle(null);
-  }, []);
-
   // Pick background color from image
-  const handleImageClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isPickingBgColor || !originalImage || !cropContainerRef.current) return;
-
-    const rect = cropContainerRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
+  const handlePickPoint = useCallback((x: number, y: number) => {
+    if (!originalImage) return;
 
     // Get color from image at this position
     const canvas = document.createElement("canvas");
@@ -281,14 +190,14 @@ export default function CustomDesignPage() {
     if (!ctx) return;
 
     ctx.drawImage(originalImage, 0, 0);
-    const imgX = Math.floor(x * originalImage.width);
-    const imgY = Math.floor(y * originalImage.height);
+    const imgX = Math.min(originalImage.width - 1, Math.floor(x * originalImage.width));
+    const imgY = Math.min(originalImage.height - 1, Math.floor(y * originalImage.height));
     const pixel = ctx.getImageData(imgX, imgY, 1, 1).data;
 
     setBgColor({ r: pixel[0], g: pixel[1], b: pixel[2] });
     setIsPickingBgColor(false);
     setRemoveBackground(true);
-  }, [isPickingBgColor, originalImage]);
+  }, [originalImage]);
 
   // Process image with crop and background removal
   const processImage = useCallback(() => {
@@ -434,7 +343,8 @@ export default function CustomDesignPage() {
     const cellWidth = cvWidth / canvasWidth;
     const cellHeight = cvHeight / canvasHeight;
 
-    ctx.fillStyle = "#1e293b";
+    // Bare canvas, not a dark color that reads as stitches.
+    ctx.fillStyle = "#ECE8DF";
     ctx.fillRect(0, 0, cvWidth, cvHeight);
 
     for (let y = 0; y < displayGrid.length; y++) {
@@ -449,21 +359,26 @@ export default function CustomDesignPage() {
         }
       }
     }
-  }, [displayGrid, canvasWidth, canvasHeight]);
+    // currentStep: the last step has a canvas of its own to draw on.
+  }, [displayGrid, canvasWidth, canvasHeight, currentStep]);
 
   // Handle step transitions
-  const goToSettings = useCallback(() => {
-    const imageData = processImage();
-    if (imageData) {
-      setProcessedImageData(imageData);
-      setCurrentStep("settings");
-    }
-  }, [processImage]);
+  const imageAspect = originalImage ? originalImage.width / originalImage.height : 1;
+  const ratio = cropRatio(imageAspect, canvasWidth / canvasHeight);
+
+  const goToPrepare = useCallback(() => {
+    // A crop already in the canvas's shape is one the user made; keep it.
+    if (lockAspectRatio) setCropRegion((crop) => (hasRatio(crop, ratio) ? crop : fitCrop(ratio)));
+    setCurrentStep("prepare");
+  }, [lockAspectRatio, ratio]);
 
   const goToPreview = useCallback(() => {
+    const imageData = processImage();
+    if (!imageData) return;
+    setProcessedImageData(imageData);
     setColorMappings(new Map());
     setCurrentStep("preview");
-  }, []);
+  }, [processImage]);
 
   // Color mapping handlers
   const handleColorMap = useCallback((from: string, to: string) => {
@@ -482,9 +397,9 @@ export default function CustomDesignPage() {
 
   const filteredColors = useMemo(() => {
     if (!colorSearchQuery.trim()) {
-      return DMC_PEARL_COTTON.slice(0, 100);
+      return DMC_PEARL_COTTON;
     }
-    return searchDmcColors(colorSearchQuery).slice(0, 100);
+    return searchDmcColors(colorSearchQuery);
   }, [colorSearchQuery]);
 
   const getContrastColor = (hex: string): string => {
@@ -558,8 +473,8 @@ export default function CustomDesignPage() {
   // Step indicator
   const steps = [
     { key: "upload", label: "Upload" },
-    { key: "prepare", label: "Prepare" },
-    { key: "settings", label: "Settings" },
+    { key: "settings", label: "Size" },
+    { key: "prepare", label: "Crop" },
     { key: "preview", label: "Preview" },
     { key: "create", label: "Create" },
   ];
@@ -591,7 +506,7 @@ export default function CustomDesignPage() {
                 <div
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm ${
                     index === currentStepIndex
-                      ? "bg-rose-900 text-white"
+                      ? "bg-white text-slate-900"
                       : index < currentStepIndex
                       ? "bg-emerald-900/50 text-emerald-300"
                       : "bg-slate-700 text-slate-400"
@@ -617,26 +532,26 @@ export default function CustomDesignPage() {
         {currentStep === "upload" && (
           <div className="max-w-xl mx-auto">
             <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold text-white mb-2">Upload Customer Photo</h2>
+              <h2 className="text-2xl font-bold text-white mb-2">Upload a Photo</h2>
               <p className="text-slate-400">Select an image to convert into a needlepoint design</p>
             </div>
 
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleDrop}
-              className="border-2 border-dashed border-slate-600 rounded-xl p-12 text-center hover:border-rose-800 transition-colors"
+              className="border-2 border-dashed border-slate-600 rounded-xl p-12 text-center hover:border-slate-400 transition-colors"
             >
               <svg className="w-16 h-16 mx-auto text-slate-500 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
               <p className="text-slate-300 mb-4">Drag and drop an image here, or</p>
-              <label className="inline-block px-6 py-3 bg-rose-900 text-white rounded-lg cursor-pointer hover:bg-rose-950 transition-colors">
+              <label className="inline-block px-6 py-3 bg-rose-900 text-white rounded-lg focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 cursor-pointer hover:bg-rose-950 transition-colors">
                 Select Image
                 <input
                   type="file"
                   accept="image/*"
                   onChange={handleFileChange}
-                  className="hidden"
+                  className="sr-only"
                 />
               </label>
               <p className="text-sm text-slate-500 mt-4">Supports JPG, PNG, GIF, WebP</p>
@@ -644,7 +559,138 @@ export default function CustomDesignPage() {
           </div>
         )}
 
-        {/* Step 2: Prepare Image */}
+        {/* Step 2: Canvas Size */}
+        {currentStep === "settings" && (
+          <div className="max-w-2xl mx-auto">
+            <div className="text-center mb-8">
+              <h2 className="text-2xl font-bold text-white mb-2">Canvas Settings</h2>
+              <p className="text-slate-400">Choose the size and mesh count for your design</p>
+            </div>
+
+            <div className="bg-slate-800 rounded-xl p-6 mb-6">
+              {/* Mesh count selector */}
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-slate-300 mb-3">Mesh Count</label>
+                <div className="flex gap-2">
+                  {([13, 14, 18] as const).map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => setMeshCount(m)}
+                      className={`flex-1 px-4 py-3 rounded-lg border-2 transition-colors text-left ${
+                        meshCount === m
+                          ? m === 13
+                            ? "border-purple-700 bg-purple-900/30 text-white"
+                            : "border-white bg-slate-700 text-white"
+                          : "border-slate-600 bg-slate-700 text-slate-300 hover:border-slate-500"
+                      }`}
+                    >
+                      <span className="block text-lg font-bold">{m} Mesh</span>
+                      <span className="text-xs opacity-75">{m === 13 ? "Intro kit · embroidery floss" : "Size 5 Pearl Cotton"}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Size presets */}
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-slate-300 mb-3">Canvas Size</label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4">
+                  {CANVAS_PRESETS.map((preset, index) => (
+                    <button
+                      key={index}
+                      onClick={() => {
+                        setSelectedPreset(index);
+                        setUseCustomSize(false);
+                      }}
+                      className={`px-4 py-3 rounded-lg border-2 transition-colors text-left ${
+                        !useCustomSize && selectedPreset === index
+                          ? "border-white bg-slate-700 text-white"
+                          : "border-slate-600 text-slate-400 hover:border-slate-500"
+                      }`}
+                    >
+                      <span className="block text-sm font-medium">{preset.name}</span>
+                      <span className="text-xs opacity-75">{preset.width}×{preset.height} stitches</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Custom size toggle */}
+                <label className="flex items-center gap-2 cursor-pointer mb-3">
+                  <input
+                    type="checkbox"
+                    checked={useCustomSize}
+                    onChange={(e) => setUseCustomSize(e.target.checked)}
+                    className="w-4 h-4 text-rose-900 bg-slate-700 border-slate-600 rounded"
+                  />
+                  <span className="text-slate-300 text-sm">Use custom size</span>
+                </label>
+
+                {useCustomSize && (
+                  <div className="flex gap-4">
+                    <div className="flex-1">
+                      <label className="block text-xs text-slate-400 mb-1">Width (stitches)</label>
+                      <input
+                        type="number"
+                        min={MIN_STITCHES}
+                        max={MAX_STITCHES}
+                        value={customWidth}
+                        onChange={(e) => setCustomWidth(Number(e.target.value))}
+                        onBlur={() => setCustomWidth(clampStitches)}
+                        aria-label="Width (stitches)"
+                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <label className="block text-xs text-slate-400 mb-1">Height (stitches)</label>
+                      <input
+                        type="number"
+                        min={MIN_STITCHES}
+                        max={MAX_STITCHES}
+                        value={customHeight}
+                        onChange={(e) => setCustomHeight(Number(e.target.value))}
+                        onBlur={() => setCustomHeight(clampStitches)}
+                        aria-label="Height (stitches)"
+                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Size info */}
+              <div className="p-4 bg-slate-700 rounded-lg">
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-400">Canvas Size:</span>
+                  <span className="text-white font-medium">{canvasWidth} × {canvasHeight} stitches</span>
+                </div>
+                <div className="flex justify-between text-sm mt-2">
+                  <span className="text-slate-400">Finished Size ({meshCount} mesh):</span>
+                  <span className="text-white font-medium">
+                    {(canvasWidth / meshCount).toFixed(1)}&quot; × {(canvasHeight / meshCount).toFixed(1)}&quot;
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Navigation */}
+            <div className="flex gap-3">
+              <button
+                onClick={() => setCurrentStep("upload")}
+                className="flex-1 px-4 py-3 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600"
+              >
+                Back
+              </button>
+              <button
+                onClick={goToPrepare}
+                className="flex-1 px-4 py-3 bg-rose-900 text-white rounded-lg hover:bg-rose-950"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Step 3: Crop */}
         {currentStep === "prepare" && originalImage && (
           <div className="grid lg:grid-cols-3 gap-6">
             {/* Image editor */}
@@ -652,82 +698,20 @@ export default function CustomDesignPage() {
               <div className="bg-slate-800 rounded-xl p-4">
                 <h3 className="text-lg font-medium text-white mb-4">Select Area to Use</h3>
 
-                <div
-                  ref={cropContainerRef}
-                  className={`relative bg-slate-900 rounded-lg overflow-hidden select-none ${
-                    isPickingBgColor ? "cursor-crosshair" : ""
-                  }`}
-                  style={{ maxHeight: "500px" }}
-                  onMouseMove={handleCropMouseMove}
-                  onMouseUp={handleCropMouseUp}
-                  onMouseLeave={handleCropMouseUp}
-                  onClick={handleImageClick}
-                >
-                  <img
+                <div className="rounded-lg bg-slate-50 p-5 dark:bg-slate-900">
+                  <CropBox
                     src={imageUrl!}
-                    alt="Photo to convert to needlepoint design"
-                    className="w-full h-auto"
-                    style={{ maxHeight: "500px", objectFit: "contain" }}
-                    draggable={false}
+                    imageAspect={imageAspect}
+                    crop={cropRegion}
+                    onChange={setCropRegion}
+                    ratio={lockAspectRatio ? ratio : null}
+                    onPickPoint={isPickingBgColor ? handlePickPoint : null}
                   />
-
-                  {/* Darkened overlay outside crop region */}
-                  <div
-                    className="absolute inset-0 bg-black/60 pointer-events-none"
-                    style={{
-                      clipPath: `polygon(
-                        0 0, 100% 0, 100% 100%, 0 100%, 0 0,
-                        ${cropRegion.x * 100}% ${cropRegion.y * 100}%,
-                        ${cropRegion.x * 100}% ${(cropRegion.y + cropRegion.height) * 100}%,
-                        ${(cropRegion.x + cropRegion.width) * 100}% ${(cropRegion.y + cropRegion.height) * 100}%,
-                        ${(cropRegion.x + cropRegion.width) * 100}% ${cropRegion.y * 100}%,
-                        ${cropRegion.x * 100}% ${cropRegion.y * 100}%
-                      )`,
-                    }}
-                  />
-
-                  {/* Crop region */}
-                  {!isPickingBgColor && (
-                    <div
-                      className="absolute border-2 border-white cursor-move"
-                      style={{
-                        left: `${cropRegion.x * 100}%`,
-                        top: `${cropRegion.y * 100}%`,
-                        width: `${cropRegion.width * 100}%`,
-                        height: `${cropRegion.height * 100}%`,
-                      }}
-                      onMouseDown={(e) => handleCropMouseDown(e, "move")}
-                    >
-                      {/* Rule of thirds grid */}
-                      <div className="absolute inset-0 pointer-events-none">
-                        <div className="absolute left-1/3 top-0 bottom-0 w-px bg-white/30" />
-                        <div className="absolute left-2/3 top-0 bottom-0 w-px bg-white/30" />
-                        <div className="absolute top-1/3 left-0 right-0 h-px bg-white/30" />
-                        <div className="absolute top-2/3 left-0 right-0 h-px bg-white/30" />
-                      </div>
-
-                      {/* Resize handles */}
-                      {["nw", "ne", "sw", "se"].map((handle) => (
-                        <div
-                          key={handle}
-                          className="absolute w-4 h-4 bg-white rounded-full border-2 border-slate-800 cursor-nwse-resize"
-                          style={{
-                            top: handle.includes("n") ? "-8px" : "auto",
-                            bottom: handle.includes("s") ? "-8px" : "auto",
-                            left: handle.includes("w") ? "-8px" : "auto",
-                            right: handle.includes("e") ? "-8px" : "auto",
-                            cursor: handle === "nw" || handle === "se" ? "nwse-resize" : "nesw-resize",
-                          }}
-                          onMouseDown={(e) => handleCropMouseDown(e, "resize", handle)}
-                        />
-                      ))}
-                    </div>
-                  )}
                 </div>
 
                 {isPickingBgColor && (
-                  <div className="mt-3 p-3 bg-rose-900/30 border border-rose-800 rounded-lg text-center">
-                    <p className="text-rose-300 text-sm">Click on the background color you want to remove</p>
+                  <div className="mt-3 p-3 bg-slate-700 rounded-lg text-center">
+                    <p className="text-white text-sm">Tap the background color you want to remove</p>
                   </div>
                 )}
               </div>
@@ -743,17 +727,25 @@ export default function CustomDesignPage() {
                   <input
                     type="checkbox"
                     checked={lockAspectRatio}
-                    onChange={(e) => setLockAspectRatio(e.target.checked)}
+                    onChange={(e) => {
+                      setLockAspectRatio(e.target.checked);
+                      if (e.target.checked) setCropRegion(fitCrop(ratio));
+                    }}
                     className="w-4 h-4 text-rose-900 bg-slate-700 border-slate-600 rounded"
                   />
-                  <span className="text-slate-300 text-sm">Lock to canvas aspect ratio</span>
+                  <span className="text-slate-300 text-sm">Fill the canvas</span>
                 </label>
+                <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
+                  {lockAspectRatio
+                    ? "The crop keeps the shape of your canvas."
+                    : "Crop to any shape. Canvas around the photo is left bare."}
+                </p>
 
                 <button
-                  onClick={() => setCropRegion({ x: 0, y: 0, width: 1, height: 1 })}
+                  onClick={() => setCropRegion(lockAspectRatio ? fitCrop(ratio) : FULL_CROP)}
                   className="w-full px-4 py-2 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600 text-sm"
                 >
-                  Reset to Full Image
+                  Reset Crop
                 </button>
               </div>
 
@@ -778,7 +770,7 @@ export default function CustomDesignPage() {
                         onClick={() => setIsPickingBgColor(true)}
                         className={`w-full px-4 py-2 rounded-lg text-sm flex items-center justify-center gap-2 ${
                           isPickingBgColor
-                            ? "bg-rose-900 text-white"
+                            ? "bg-white text-slate-900"
                             : "bg-slate-700 text-slate-300 hover:bg-slate-600"
                         }`}
                       >
@@ -821,145 +813,18 @@ export default function CustomDesignPage() {
               {/* Navigation */}
               <div className="flex gap-3">
                 <button
-                  onClick={() => setCurrentStep("upload")}
+                  onClick={() => setCurrentStep("settings")}
                   className="flex-1 px-4 py-3 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600"
                 >
                   Back
                 </button>
                 <button
-                  onClick={goToSettings}
+                  onClick={goToPreview}
                   className="flex-1 px-4 py-3 bg-rose-900 text-white rounded-lg hover:bg-rose-950"
                 >
-                  Next
+                  Generate Preview
                 </button>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* Step 3: Canvas Settings */}
-        {currentStep === "settings" && (
-          <div className="max-w-2xl mx-auto">
-            <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold text-white mb-2">Canvas Settings</h2>
-              <p className="text-slate-400">Choose the size and mesh count for your design</p>
-            </div>
-
-            <div className="bg-slate-800 rounded-xl p-6 mb-6">
-              {/* Mesh count selector */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-slate-300 mb-3">Mesh Count</label>
-                <div className="flex gap-2">
-                  {([13, 14, 18] as const).map((m) => (
-                    <button
-                      key={m}
-                      onClick={() => setMeshCount(m)}
-                      className={`flex-1 px-4 py-3 rounded-lg border-2 transition-colors text-left ${
-                        meshCount === m
-                          ? m === 13
-                            ? "border-purple-700 bg-purple-900/30 text-white"
-                            : "border-rose-800 bg-rose-900/30 text-white"
-                          : "border-slate-600 bg-slate-700 text-slate-300 hover:border-slate-500"
-                      }`}
-                    >
-                      <span className="block text-lg font-bold">{m} Mesh</span>
-                      <span className="text-xs opacity-75">{m === 13 ? "Intro kit · embroidery floss" : "Size 5 Pearl Cotton"}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Size presets */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-slate-300 mb-3">Canvas Size</label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4">
-                  {CANVAS_PRESETS.map((preset, index) => (
-                    <button
-                      key={index}
-                      onClick={() => {
-                        setSelectedPreset(index);
-                        setUseCustomSize(false);
-                      }}
-                      className={`px-4 py-3 rounded-lg border-2 transition-colors text-left ${
-                        !useCustomSize && selectedPreset === index
-                          ? "border-rose-800 bg-rose-900/30 text-white"
-                          : "border-slate-600 text-slate-400 hover:border-slate-500"
-                      }`}
-                    >
-                      <span className="block text-sm font-medium">{preset.name}</span>
-                      <span className="text-xs opacity-75">{preset.width}×{preset.height} stitches</span>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Custom size toggle */}
-                <label className="flex items-center gap-2 cursor-pointer mb-3">
-                  <input
-                    type="checkbox"
-                    checked={useCustomSize}
-                    onChange={(e) => setUseCustomSize(e.target.checked)}
-                    className="w-4 h-4 text-rose-900 bg-slate-700 border-slate-600 rounded"
-                  />
-                  <span className="text-slate-300 text-sm">Use custom size</span>
-                </label>
-
-                {useCustomSize && (
-                  <div className="flex gap-4">
-                    <div className="flex-1">
-                      <label className="block text-xs text-slate-400 mb-1">Width (stitches)</label>
-                      <input
-                        type="number"
-                        min="20"
-                        max="300"
-                        value={customWidth}
-                        onChange={(e) => setCustomWidth(Number(e.target.value))}
-                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
-                      />
-                    </div>
-                    <div className="flex-1">
-                      <label className="block text-xs text-slate-400 mb-1">Height (stitches)</label>
-                      <input
-                        type="number"
-                        min="20"
-                        max="300"
-                        value={customHeight}
-                        onChange={(e) => setCustomHeight(Number(e.target.value))}
-                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Size info */}
-              <div className="p-4 bg-slate-700 rounded-lg">
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-400">Canvas Size:</span>
-                  <span className="text-white font-medium">{canvasWidth} × {canvasHeight} stitches</span>
-                </div>
-                <div className="flex justify-between text-sm mt-2">
-                  <span className="text-slate-400">Finished Size ({meshCount} mesh):</span>
-                  <span className="text-white font-medium">
-                    {(canvasWidth / meshCount).toFixed(1)}&quot; × {(canvasHeight / meshCount).toFixed(1)}&quot;
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Navigation */}
-            <div className="flex gap-3">
-              <button
-                onClick={() => setCurrentStep("prepare")}
-                className="flex-1 px-4 py-3 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600"
-              >
-                Back
-              </button>
-              <button
-                onClick={goToPreview}
-                className="flex-1 px-4 py-3 bg-rose-900 text-white rounded-lg hover:bg-rose-950"
-              >
-                Generate Preview
-              </button>
             </div>
           </div>
         )}
@@ -1180,9 +1045,9 @@ export default function CustomDesignPage() {
                             setEditingColor(isEditing ? null : detected.dmcNumber);
                             setColorSearchQuery("");
                           }}
-                          className={`px-2 py-1 text-xs rounded ${
+                          className={`min-h-10 px-3 md:min-h-0 md:px-2 md:py-1 text-xs rounded ${
                             isEditing
-                              ? "bg-rose-900 text-white"
+                              ? "bg-white text-slate-900"
                               : "bg-slate-600 text-slate-300 hover:bg-slate-500"
                           }`}
                         >
@@ -1200,12 +1065,13 @@ export default function CustomDesignPage() {
                             className="w-full px-2 py-1.5 bg-slate-800 border border-slate-600 rounded text-white text-xs mb-2"
                             autoFocus
                           />
-                          <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 gap-1 max-h-32 overflow-y-auto">
+                          <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 gap-1 max-h-48 overflow-y-auto">
                             {filteredColors.map((c) => (
                               <button
                                 key={c.dmcNumber}
                                 onClick={() => handleColorMap(detected.dmcNumber, c.dmcNumber)}
-                                className="w-6 h-6 rounded text-[8px] font-bold border border-slate-600 hover:border-white hover:scale-110 transition-transform"
+                                aria-label={`DMC ${c.dmcNumber}, ${c.name}`}
+                                className="w-full h-10 md:h-7 rounded text-[10px] font-bold border border-slate-600 hover:border-white hover:scale-110"
                                 style={{
                                   backgroundColor: c.hex,
                                   color: getContrastColor(c.hex),
@@ -1227,7 +1093,7 @@ export default function CustomDesignPage() {
             {/* Navigation - full width */}
             <div className="lg:col-span-2 flex gap-3">
               <button
-                onClick={() => { setColorMappings(new Map()); setCurrentStep("settings"); }}
+                onClick={() => { setColorMappings(new Map()); setCurrentStep("prepare"); }}
                 className="flex-1 px-4 py-3 bg-slate-700 text-slate-300 rounded-lg hover:bg-slate-600"
               >
                 Back

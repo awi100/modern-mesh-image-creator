@@ -247,7 +247,8 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
     const cellWidth = canvasWidth / gridWidth;
     const cellHeight = canvasHeight / gridHeight;
 
-    ctx.fillStyle = "#1c1c1c";
+    // Bare canvas, not a dark color that reads as stitches.
+    ctx.fillStyle = "#ECE8DF";
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
     for (let y = 0; y < displayGrid.length; y++) {
@@ -290,9 +291,9 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
   // Filter colors for the picker
   const filteredColors = useMemo(() => {
     if (!colorSearchQuery.trim()) {
-      return DMC_PEARL_COTTON.slice(0, 100);
+      return DMC_PEARL_COTTON;
     }
-    return searchDmcColors(colorSearchQuery).slice(0, 100);
+    return searchDmcColors(colorSearchQuery);
   }, [colorSearchQuery]);
 
   // Get contrast color for text
@@ -700,7 +701,8 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                               <button
                                 key={c.dmcNumber}
                                 onClick={() => handleColorMap(detected.dmcNumber, c.dmcNumber)}
-                                className={`w-6 h-6 rounded text-[8px] font-bold border transition-transform hover:scale-110 ${
+                                aria-label={`DMC ${c.dmcNumber}, ${c.name}`}
+                                className={`w-full h-10 md:h-7 rounded text-[10px] font-bold border ${
                                   c.dmcNumber === detected.dmcNumber
                                     ? "border-slate-400 opacity-50"
                                     : "border-slate-300 dark:border-slate-600 hover:border-slate-900 dark:hover:border-white"

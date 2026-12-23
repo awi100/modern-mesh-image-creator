@@ -65,7 +65,7 @@ export function useRoundGuide(): RoundGuideState {
     const fill = rimFill(flat, rimGaps);
     const filled = fill.reduce((n, row) => n + row.filter((c) => c != null).length, 0);
     if (!filled) {
-      showToast("Nothing is stitched yet to take the rim colour from.", "warning");
+      showToast("Nothing is stitched yet to take the rim color from.", "warning");
       return;
     }
 
@@ -117,7 +117,7 @@ export function RoundGuideStatus({ guide }: { guide: RoundGuideState }) {
             <button
               onClick={guide.fillRim}
               className="px-2 py-1 rounded-md bg-rose-900 text-white font-medium hover:bg-rose-950"
-              title="Fill every bare stitch the circle covers with the colour just inside it"
+              title="Fill every bare stitch the circle covers with the color just inside it"
             >
               Fill rim
             </button>
