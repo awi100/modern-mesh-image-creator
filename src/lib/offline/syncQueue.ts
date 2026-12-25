@@ -281,6 +281,11 @@ export async function discardQueuedUpdates(
 /** Queue items mid-replay that a save from this tab has since carried. */
 const supersededItems = new Set<string>();
 
+/** This item is being replayed, and the editor has since saved what it holds. */
+export function markSuperseded(id: string): void {
+  supersededItems.add(id);
+}
+
 export function isSupersededItem(id: string): boolean {
   return supersededItems.has(id);
 }

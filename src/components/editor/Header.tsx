@@ -16,6 +16,10 @@ import { OfflineStatusIndicator } from "@/components/OfflineStatusIndicator";
 import { useToast } from "@/components/Toast";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { bytesToBase64, layerDataForSave } from "@/lib/layer-persistence";
+import { SAVE_REQUEST_EVENT, needsFirstSave, newDesignId, newDesignSaved } from "@/lib/first-save";
+import { beginLeaveSave, pendingLeaveSave, type LeaveSave } from "@/lib/leave-save";
+import { dropQueuedNewDesign, queueNewDesign, sendQueuedNewDesigns } from "@/lib/offline/new-designs";
+import { mutate } from "swr";
 
 // Generate a small preview image as base64 data URL
 function generatePreviewImage(
@@ -60,8 +64,72 @@ function generatePreviewImage(
   return canvas.toDataURL("image/png", 0.8);
 }
 
-/** Dispatched on window to save the design, as the Save button does. */
-export const SAVE_REQUEST_EVENT = "modernmesh:save-request";
+/** Everything a save sends, as the store holds it now. */
+function designBody() {
+  const s = useEditorStore.getState();
+  // The flat grid is the design everything else reads; the layers go beside
+  // it so they are still separate when the design is reopened.
+  const grid = s.flattenLayers();
+  return {
+    name: s.designName,
+    folderId: s.folderId,
+    isDraft: s.isDraft,
+    widthInches: s.widthInches,
+    heightInches: s.heightInches,
+    meshCount: s.meshCount,
+    gridWidth: s.gridWidth,
+    gridHeight: s.gridHeight,
+    // Chunked: one spread of every byte throws past 65,536 arguments in Safari.
+    pixelData: bytesToBase64(pako.deflate(JSON.stringify(grid))),
+    layerData: layerDataForSave(s.layers, s.activeLayerIndex),
+    previewImageUrl: generatePreviewImage(grid, s.gridWidth, s.gridHeight),
+    stitchType: s.stitchType,
+    bufferPercent: s.bufferPercent,
+    referenceImageUrl: s.referenceImageUrl,
+    referenceImageOpacity: s.referenceImageOpacity,
+  };
+}
+
+/** A new design's first save, with the id it will have (first-save.ts). */
+function newDesignBody() {
+  const body = designBody();
+  // The server refuses a blank name, and nobody is there to be told.
+  return { ...body, id: newDesignId(), name: body.name.trim() ? body.name : "Untitled Design" };
+}
+type NewDesign = ReturnType<typeof newDesignBody>;
+
+function sendDesign(url: string, method: "POST" | "PUT", body: object) {
+  return fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+/** Create a new design, or finish creating it if an earlier try got there. */
+async function createDesign(body: NewDesign): Promise<Response> {
+  const response = await sendDesign("/api/designs", "POST", body);
+  if (!response.ok) return response;
+  const { alreadyExists } = await response.clone().json();
+  // An earlier try landed and its answer was lost: this one may have more.
+  return alreadyExists ? sendDesign(`/api/designs/${body.id}`, "PUT", body) : response;
+}
+
+/** The editor has closed on this new design: send it, or keep it to send later. */
+async function sendAfterLeaving(body: NewDesign) {
+  try {
+    if (!(await createDesign(body)).ok) throw new Error("refused");
+    await dropQueuedNewDesign(body.id);
+    refreshDesignLists();
+  } catch {
+    await queueNewDesign(body);
+    void sendQueuedNewDesigns();
+  }
+}
+
+/** The home page may already be listing designs without the one just saved. */
+function refreshDesignLists() {
+  void mutate((key) => typeof key === "string" && key.startsWith("/api/designs"));
+}
+
+/** How long a first save waits for the one sent on leaving the same design. */
+const LEAVE_SAVE_WAIT_MS = 20_000;
 
 interface HeaderProps {
   onShowImageImport: () => void;
@@ -85,18 +153,10 @@ export default function Header({
   const {
     designId,
     designName,
-    folderId,
     isDraft,
     widthInches,
     heightInches,
     meshCount,
-    gridWidth,
-    gridHeight,
-    flattenLayers,
-    stitchType,
-    bufferPercent,
-    referenceImageUrl,
-    referenceImageOpacity,
     isDirty,
     setDesignInfo,
     markClean,
@@ -118,57 +178,44 @@ export default function Header({
 
   const savingRef = useRef(false);
 
+  // Settles when the save that is on its way is over, however it ends.
+  const inFlightRef = useRef<Promise<void> | null>(null);
+
+  // The editor has closed; a first save may still be on its way.
+  const goneRef = useRef(false);
+  // A new design's picture on closing, when that save did not have all of it.
+  const lateBodyRef = useRef<NewDesign | null>(null);
+  const coveredRef = useRef<ReturnType<typeof readSaveState> | null>(null);
+  // Held from closing until that save is over, so opening the design again
+  // waits for it (leave-save.ts).
+  const leavingRef = useRef<LeaveSave | null>(null);
+
   const handleSave = useCallback(async () => {
     // Cmd+S twice on a new design would create it twice
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
-    // What this save covers; anything edited while it is in flight is not in it.
-    const covered = readSaveState();
+    let finished = () => {};
+    inFlightRef.current = new Promise<void>((resolve) => (finished = resolve));
+    let firstBody: NewDesign | null = null;
+    coveredRef.current = null;
 
     try {
-      // The flat grid is the design everything else reads; the layers go
-      // beside it so they are still separate when the design is reopened.
-      // Both read in the same tick, so they describe the same picture.
-      const grid = flattenLayers();
-      const { layers, activeLayerIndex } = useEditorStore.getState();
-      const layerData = layerDataForSave(layers, activeLayerIndex);
+      const leaving = designId ? null : pendingLeaveSave(newDesignId());
+      if (leaving) {
+        // Back, then Forward: the save sent on leaving goes first, or it could
+        // land on top of this one. Up to a limit, in case it hangs.
+        await Promise.race([leaving, new Promise((r) => setTimeout(r, LEAVE_SAVE_WAIT_MS))]);
+        if (goneRef.current) return; // sent on closing (the unmount effect)
+      }
+      // What this save covers; anything edited while it is in flight is not in it.
+      // Read in the same tick as the body, so they describe the same picture.
+      const covered = readSaveState();
+      coveredRef.current = covered;
 
-      // Compress pixel data
-      const pixelDataJson = JSON.stringify(grid);
-      const compressed = pako.deflate(pixelDataJson);
-      // Chunked: one spread of every byte throws past 65,536 arguments in Safari.
-      const base64 = bytesToBase64(compressed);
-
-      // Generate preview image
-      const previewImageUrl = generatePreviewImage(grid, gridWidth, gridHeight);
-
-      const body = {
-        name: designName,
-        folderId,
-        isDraft,
-        widthInches,
-        heightInches,
-        meshCount,
-        gridWidth,
-        gridHeight,
-        pixelData: base64,
-        layerData,
-        previewImageUrl,
-        stitchType,
-        bufferPercent,
-        referenceImageUrl,
-        referenceImageOpacity,
-      };
-
-      const url = designId ? `/api/designs/${designId}` : "/api/designs";
-      const method = designId ? "PUT" : "POST";
-
-      const response = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const response = designId
+        ? await sendDesign(`/api/designs/${designId}`, "PUT", designBody())
+        : await createDesign((firstBody = newDesignBody()));
 
       if (!response.ok) {
         const errorText = await response.text();
@@ -176,9 +223,9 @@ export default function Header({
           status: response.status,
           statusText: response.statusText,
           designId,
-          designName,
-          gridWidth,
-          gridHeight,
+          designName: covered.designName,
+          gridWidth: covered.gridWidth,
+          gridHeight: covered.gridHeight,
           errorResponse: errorText,
         });
 
@@ -197,13 +244,26 @@ export default function Header({
       // An offline save made after this one is sent back with this version.
       noteServerVersion(data.id, data.version);
       if (isIndexedDBAvailable()) {
-        discardOwnedQueuedEdits(data.id).catch((e) =>
+        (firstBody ? dropQueuedNewDesign(firstBody.id) : discardOwnedQueuedEdits(data.id)).catch((e) =>
           console.warn("[Manual save] Could not clear queued edits:", e)
         );
       }
 
+      if (goneRef.current) {
+        // The editor closed while this was on its way, and the store may hold
+        // another design by now: giving it this id would save that one over
+        // this. Edits made to a new design after this was sent go on their
+        // own; auto-save has sent any to a saved one.
+        const late = lateBodyRef.current;
+        lateBodyRef.current = null;
+        if (late) await sendAfterLeaving(late);
+        else if (firstBody) refreshDesignLists();
+        return;
+      }
+
       if (!designId) {
         setDesignInfo({ designId: data.id });
+        newDesignSaved();
         // Change the address without navigating. router.replace mounted the
         // /design/[id] page, whose load treats this as opening a saved design:
         // it wiped the undo history, switched to Pan, reset the colour, and
@@ -226,36 +286,83 @@ export default function Header({
       }
     } catch (error) {
       console.error("[Manual save] Error:", error);
+      if (goneRef.current) {
+        // Nobody is here to press Save again: keep the new design and retry.
+        const body = lateBodyRef.current ?? firstBody;
+        lateBodyRef.current = null;
+        if (body) await sendAfterLeaving(body);
+        return;
+      }
       // Don't show toast for session expired - the modal handles it
       if (error instanceof Error && !error.message.includes("Session expired")) {
-        showToast("Failed to save. Please try again.", "error");
+        showToast(
+          !designId && !navigator.onLine
+            ? "You're offline. This design saves when you're back online."
+            : "Failed to save. Please try again.",
+          "error"
+        );
       }
     } finally {
       savingRef.current = false;
       setSaving(false);
+      finished();
+      leavingRef.current?.finish();
+      leavingRef.current = null;
     }
   }, [
     designId,
-    designName,
-    folderId,
-    isDraft,
-    widthInches,
-    heightInches,
-    meshCount,
-    gridWidth,
-    gridHeight,
-    flattenLayers,
-    stitchType,
-    bufferPercent,
-    referenceImageUrl,
-    referenceImageOpacity,
     setDesignInfo,
     markClean,
     setLastSavedAt,
     setAutoSaveStatus,
     triggerSave,
-    router,
+    showToast,
   ]);
+
+  // Closing the editor on a new design. Auto-save sends what is unsaved on
+  // leaving, but only for a design that has an id.
+  useEffect(() => {
+    goneRef.current = false;
+    return () => {
+      goneRef.current = true;
+      const state = useEditorStore.getState();
+      if (state.designId) return;
+      if (savingRef.current && coveredRef.current) {
+        if (changedSince(coveredRef.current)) lateBodyRef.current = newDesignBody();
+        leavingRef.current = beginLeaveSave(newDesignId());
+      } else if (needsFirstSave(state)) {
+        const body = newDesignBody();
+        // A tick later, and not if the editor is back: React's development
+        // mode closes and reopens it once on opening.
+        setTimeout(() => {
+          if (!goneRef.current) return;
+          const leaving = beginLeaveSave(body.id);
+          void sendAfterLeaving(body).finally(() => leaving.finish());
+        }, 0);
+      }
+    };
+  }, []);
+
+  // Home waits for a new design's first save, so the design is in the list it
+  // opens. If it can't be saved, a second press leaves anyway.
+  const leaveAnywayRef = useRef(false);
+  const goHome = async () => {
+    const unsaved = () => {
+      const state = useEditorStore.getState();
+      return !state.designId && (savingRef.current || needsFirstSave(state));
+    };
+    if (unsaved() && !leaveAnywayRef.current) {
+      leaveAnywayRef.current = true;
+      if (savingRef.current) await inFlightRef.current;
+      else await handleSaveRef.current();
+      if (goneRef.current || unsaved()) return;
+    } else if (unsaved() && !navigator.onLine) {
+      // Offline, going Home can turn into a full page load, which ends this
+      // page before it can keep anything.
+      if (await queueNewDesign(newDesignBody())) markClean();
+    }
+    router.push("/");
+  };
 
   // Signing in again sends a Save the expired session refused. Auto-save
   // retries its own saves, but not this one: a new design has no id to
@@ -294,7 +401,7 @@ export default function Header({
         <div className="flex items-center gap-2 md:gap-4 min-w-0 basis-full md:basis-0 flex-1">
           <Tooltip label="Home" position="bottom">
             <button
-              onClick={() => router.push("/")}
+              onClick={() => void goHome()}
               className="flex-shrink-0 flex items-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             >
               <div className="w-10 h-10 md:w-8 md:h-8 border border-slate-300 dark:border-slate-600 rounded-lg flex items-center justify-center">

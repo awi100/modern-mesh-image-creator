@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAuthenticated } from "@/lib/session";
 import { countStitchesByColor } from "@/lib/color-utils";
@@ -228,15 +229,25 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** What a first save's answer needs of a design an earlier one created. */
+function findCreated(id: string) {
+  return prisma.design.findUnique({
+    where: { id },
+    select: { id: true, version: true, updatedAt: true, deletedAt: true },
+  });
+}
+
 export async function POST(request: NextRequest) {
   if (!(await isAuthenticated())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  let sentId: string | undefined;
   try {
     const body = await request.json();
 
     const {
+      id,
       name,
       widthInches,
       heightInches,
@@ -269,6 +280,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // The editor picks a new design's id, so a first save sent twice (its
+    // answer was lost) finds the design instead of making another. One in the
+    // trash stays there: what was sent becomes a design of its own.
+    if (typeof id === "string" && /^[0-9a-f-]{36}$/.test(id)) {
+      const existing = await findCreated(id);
+      if (existing && !existing.deletedAt) {
+        return NextResponse.json({ ...existing, alreadyExists: true });
+      }
+      if (!existing) sentId = id;
+    }
+
     // Convert base64 to Buffer
     const pixelDataBuffer = Buffer.from(pixelData, "base64");
 
@@ -298,6 +320,7 @@ export async function POST(request: NextRequest) {
 
     const design = await prisma.design.create({
       data: {
+        id: sentId,
         name,
         widthInches,
         heightInches,
@@ -373,6 +396,15 @@ export async function POST(request: NextRequest) {
       tags: design.tags.map((dt) => dt.tag),
     });
   } catch (error) {
+    if (
+      sentId &&
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      // The same first save, sent twice at once: the other one got there.
+      const existing = await findCreated(sentId);
+      if (existing) return NextResponse.json({ ...existing, alreadyExists: true });
+    }
     console.error("[POST /api/designs] Create failed:", {
       error: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,

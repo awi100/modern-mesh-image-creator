@@ -151,7 +151,8 @@ src/
   holds (4in on the 4x4 self-finishing ornaments), marks every bare stitch
   under it, and **Fill rim** closes the rim. Comes on by itself when a design
   looks round. See "Round ornaments" below.
-- Auto-save
+- Auto-save. A **new** design saves itself about a second after its first
+  stitch; see "A new design's first save" below
 - Touch gesture detection (scroll vs draw) with delayed commit system
 
 ### Design Preview
@@ -764,6 +765,25 @@ included, send them as `layerData` with every save.
 
 `scripts/verify-design-layers.ts` runs the save, open, refusal, stale, swap
 and copy paths against a real design inside a transaction it rolls back.
+
+### A new design's first save
+
+Until 24 Dec 2026 a new design was saved by nothing until Save was pressed
+once, so drawing and pressing Home lost it. `useFirstSave` now asks for that
+save, Home waits for it (a second press leaves anyway), and leaving any other
+way sends what is unsaved. An empty canvas is never saved.
+
+- **The editor picks the design's id** (`newDesignId` in `src/lib/first-save.ts`)
+  and sends it with the POST. A first save can be sent twice, because its answer
+  was lost or an offline one is replayed; the server answers `alreadyExists`
+  rather than making a second copy, and the client follows with a PUT.
+- **A POST that lands after the editor closed never touches the store or the
+  address.** The store may hold another new design by then: given this id, it
+  would save over the first one. Strokes drawn while it was in flight are sent
+  on their own.
+- **One that can't be sent on leaving waits in the offline queue** as a
+  `create` (`src/lib/offline/new-designs.ts`). `PWAProvider` sends it from any
+  page, on reconnecting or on the next load. It is listed nowhere until then.
 
 ### Print colour history
 
@@ -1522,11 +1542,12 @@ file over, or one app loses what only it has:
 |------|--------------|------------|
 | `src/lib/yarn-calculator.ts`, `threads.ts` | 13/14/18ct, thread sizes, bobbin thresholds. `threads.ts` is a stub (Size 5 only) so `store.ts` can stay identical | The thread chosen per design, in `threads.ts`. 8 mesh counts and `MESH_INFO`. The 14 and 18ct rates must agree; public's 16ct comes from the same model, 22/24ct are uncalibrated |
 | `src/hooks/useAutoSave.ts` | the offline IndexedDB queue | the same save/retry/"Not saved" logic without it |
+| `src/lib/first-save.ts`, `src/hooks/useFirstSave.ts` | the new design's own id; waits for the connection when offline | the plan-limit message |
 | `src/components/editor/ImageImport.tsx` | — | two optional props that gate photo import by plan |
 | `src/components/editor/CanvasResize.tsx` | read-only mesh | a mesh dropdown; its history entries record `meshCount` |
 | `src/components/Breadcrumb.tsx` | dark only | light and dark |
 | `src/components/editor/ColorPicker.tsx`, `ColorSwatch.tsx` | stock, unbuyable and restricted colours | palette ideas and saved palettes |
-| `src/components/editor/Header.tsx`, `index.tsx`, `ExportPanel.tsx` | Kit link, offline indicator, print exports | AI, shopping list, share, shortcuts help, onboarding tour, plan gating, watermarks |
+| `src/components/editor/Header.tsx`, `index.tsx`, `ExportPanel.tsx` | Kit link, offline indicator, print exports, a first save that carries its own id and can wait in the offline queue | AI, shopping list, share, shortcuts help, onboarding tour, plan gating, watermarks |
 | `src/lib/pdf-export.ts` | print order and print-colour compensation | watermarks |
 
 `dmc-pearl-cotton.ts` and `dmc-measured.ts` are **one unit**: the palette does

@@ -4,6 +4,10 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { processQueue, isIndexedDBAvailable } from "@/lib/offline";
 import { ConflictResolutionDialog } from "@/components/ConflictResolutionDialog";
 import { getDesignsBySyncStatus } from "@/lib/offline/designStore";
+import { sendQueuedNewDesigns } from "@/lib/offline/new-designs";
+import { addSyncListener } from "@/lib/offline/syncManager";
+import { SESSION_RESTORED_EVENT } from "@/components/SessionExpiredModal";
+import { mutate } from "swr";
 
 export default function PWAProvider({ children }: { children: React.ReactNode }) {
   const [updateAvailable, setUpdateAvailable] = useState(false);
@@ -38,6 +42,26 @@ export default function PWAProvider({ children }: { children: React.ReactNode })
 
     return () => clearInterval(interval);
   }, [showConflictDialog]);
+
+  // A new design left before it could be saved is sent from any page. The
+  // editor's own queue runs only while an editor is open, and until this one
+  // is sent it is listed nowhere.
+  useEffect(() => {
+    const send = () => void sendQueuedNewDesigns();
+    const unsubscribe = addSyncListener((event) => {
+      if (event.type === "created") {
+        void mutate((key) => typeof key === "string" && key.startsWith("/api/designs"));
+      }
+    });
+    send();
+    window.addEventListener("online", send);
+    window.addEventListener(SESSION_RESTORED_EVENT, send);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("online", send);
+      window.removeEventListener(SESSION_RESTORED_EVENT, send);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) {

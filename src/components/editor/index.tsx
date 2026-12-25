@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { useEditorStore } from "@/lib/store";
 import { takeHistoryRestore } from "@/lib/history-restore";
 import { pendingLeaveSave, hurryLeaveSave } from "@/lib/leave-save";
-import Header, { SAVE_REQUEST_EVENT } from "./Header";
+import { SAVE_REQUEST_EVENT } from "@/lib/first-save";
+import { useFirstSave } from "@/hooks/useFirstSave";
+import Header from "./Header";
 import Toolbar from "./Toolbar";
 import PixelCanvas from "./PixelCanvas";
 import ColorPicker from "./ColorPicker";
@@ -124,6 +126,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
     holdingRef.current = kind !== null;
     setHolding(kind);
   }, []);
+  useFirstSave(!initialData && !holding);
   // The design whose leave-save this editor has already waited for once.
   const waitedForRef = useRef<string | null>(null);
   // The wait the load effect is in, for the copy it was given. React runs
