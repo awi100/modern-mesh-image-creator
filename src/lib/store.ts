@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { DmcColor, DMC_PEARL_COTTON, getDmcColorByNumber } from "./dmc-pearl-cotton";
 import { PixelGrid, floodFill, replaceColor, createEmptyGrid, copySelection, pasteData, getSelectionBounds, mirrorHorizontal, mirrorVertical, rotate90Clockwise, countStitchesByColor, getUsedColors, moveSelectionByOffset, movePixelsByOffset, compositeLayers } from "./color-utils";
 import { calculateYarnUsage, YarnUsage, StitchType, MeshCount } from "./yarn-calculator";
+import { DEFAULT_THREAD_CHOICE, type ThreadChoice, type ThreadType } from "./threads";
 
 export type Tool = "pencil" | "brush" | "eraser" | "fill" | "rectangle" | "select" | "magicWand" | "eyedropper" | "move" | "pan";
 
@@ -104,6 +105,10 @@ interface EditorState {
   // Settings
   stitchType: StitchType;
   bufferPercent: number;
+  // The thread the design is stitched in. Only the public app lets it be
+  // chosen; the internal app's designs stay on the default.
+  threadType: ThreadType;
+  threadStrands: number | null;
 
   // Dirty flag
   isDirty: boolean;
@@ -189,6 +194,7 @@ interface EditorState {
 
   // Settings
   setStitchType: (type: StitchType) => void;
+  setThread: (thread: ThreadChoice) => void;
   setBufferPercent: (percent: number) => void;
 
   // Layer management
@@ -401,6 +407,7 @@ const createInitialState = () => {
     eraserSize: 1,
     stitchType: "continental" as StitchType,
     bufferPercent: 30,
+    ...DEFAULT_THREAD_CHOICE,
     isDirty: false,
     lastSavedAt: null,
     autoSaveStatus: 'idle' as 'idle' | 'saving' | 'saved' | 'error',
@@ -1266,6 +1273,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setStitchType: (type) => set({ stitchType: type, isDirty: true }),
 
+  setThread: ({ threadType, threadStrands }) => set({ threadType, threadStrands, isDirty: true }),
+
   setBufferPercent: (percent) => set({ bufferPercent: percent, isDirty: true }),
 
   // Layer management actions
@@ -1557,9 +1566,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   getYarnUsage: () => {
-    const { meshCount, stitchType, bufferPercent } = get();
+    const { meshCount, stitchType, bufferPercent, threadType, threadStrands } = get();
     const counts = get().getStitchCounts();
-    return calculateYarnUsage(counts, meshCount, stitchType, bufferPercent);
+    return calculateYarnUsage(counts, meshCount, stitchType, bufferPercent, { threadType, threadStrands });
   },
 
   getTotalStitches: () => {

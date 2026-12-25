@@ -1520,7 +1520,7 @@ file over, or one app loses what only it has:
 
 | File | Internal has | Public has |
 |------|--------------|------------|
-| `src/lib/yarn-calculator.ts` | 13/14/18ct, thread sizes, bobbin thresholds | 8 mesh counts and `MESH_INFO`. The 14 and 18ct rates must agree; public's 16ct comes from the same model, 22/24ct are uncalibrated |
+| `src/lib/yarn-calculator.ts`, `threads.ts` | 13/14/18ct, thread sizes, bobbin thresholds. `threads.ts` is a stub (Size 5 only) so `store.ts` can stay identical | The thread chosen per design, in `threads.ts`. 8 mesh counts and `MESH_INFO`. The 14 and 18ct rates must agree; public's 16ct comes from the same model, 22/24ct are uncalibrated |
 | `src/hooks/useAutoSave.ts` | the offline IndexedDB queue | the same save/retry/"Not saved" logic without it |
 | `src/components/editor/ImageImport.tsx` | — | two optional props that gate photo import by plan |
 | `src/components/editor/CanvasResize.tsx` | read-only mesh | a mesh dropdown; its history entries record `meshCount` |

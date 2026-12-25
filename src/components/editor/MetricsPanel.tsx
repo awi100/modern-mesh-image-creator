@@ -4,7 +4,14 @@ import React, { useRef, useEffect, useMemo } from "react";
 import { useEditorStore } from "@/lib/store";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 
-export default function MetricsPanel() {
+interface MetricsPanelProps {
+  /** Controls for choosing the thread (public app only). */
+  threadSettings?: React.ReactNode;
+  /** What the thread comes in, for the per-colour counts. */
+  threadUnit?: string;
+}
+
+export default function MetricsPanel({ threadSettings, threadUnit = "skein" }: MetricsPanelProps) {
   const {
     designName,
     widthInches,
@@ -128,6 +135,8 @@ export default function MetricsPanel() {
         </h3>
 
         <div className="space-y-3">
+          {threadSettings}
+
           <div>
             <label className="text-slate-500 dark:text-slate-400 text-sm block mb-1">Stitch Type</label>
             <select aria-label="Stitch Type"
@@ -201,7 +210,7 @@ export default function MetricsPanel() {
                   <div className="text-right">
                     <p className="text-slate-500 dark:text-slate-400 text-xs">{usage.yarnYards.toFixed(1)} yd</p>
                     <p className="text-slate-900 dark:text-white text-sm">{usage.withBuffer.toFixed(1)} yd <span className="text-slate-500 dark:text-slate-400 text-xs">w/ buffer</span></p>
-                    <p className="text-slate-500 dark:text-slate-400 text-xs">{usage.skeinsNeeded} skein{usage.skeinsNeeded !== 1 ? "s" : ""}</p>
+                    <p className="text-slate-500 dark:text-slate-400 text-xs">{usage.skeinsNeeded} {threadUnit}{usage.skeinsNeeded !== 1 ? "s" : ""}</p>
                   </div>
                 </div>
               );
