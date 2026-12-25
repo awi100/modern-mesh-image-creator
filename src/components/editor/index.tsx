@@ -51,6 +51,8 @@ import { restoreSavedLayers } from "@/lib/restore-layers";
 import { restoreQueuedEdit } from "@/lib/restore-queued-edit";
 import { noteServerVersion } from "@/lib/offline/queued-edits";
 import { RoundGuideStatus, useRoundGuide } from "./RoundGuide";
+import { StrayPanel, useStrayTidy } from "./StrayPanel";
+import { useReferenceUnderlay } from "@/hooks/useReferenceUnderlay";
 import type { SavedLayers } from "@/lib/layer-persistence";
 import { Modal } from "@/components/Modal";
 
@@ -136,6 +138,8 @@ export default function Editor({ designId, initialData }: EditorProps) {
   // copy is not to be loaded (kept the editor as it was, or loaded already).
   const holdRef = useRef<{ data: unknown; ready: Promise<void> | null } | null>(null);
   const roundGuide = useRoundGuide();
+  const tidy = useStrayTidy();
+  const underlay = useReferenceUnderlay();
   const [pendingText, setPendingText] = useState<{
     pixels: (string | null)[][];
     width: number;
@@ -783,6 +787,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
         onEnterPasteMode={enterPastePlacementMode}
         onShowPatternRepeat={() => setShowPatternRepeat(true)}
         onShowReplaceColor={() => setShowReplaceColor(true)}
+        onTidyStrays={tidy.toggle}
         roundGuideOn={roundGuide.on}
         onToggleRoundGuide={roundGuide.toggle}
       />
@@ -833,7 +838,9 @@ export default function Editor({ designId, initialData }: EditorProps) {
           onConfirmPlacement={handleConfirmPlacement}
           onShowColors={() => setShowColorPicker(true)}
           roundGuide={roundGuide.check}
-          overlay={<RoundGuideStatus guide={roundGuide} />}
+          underlay={underlay}
+          marks={tidy.strays}
+          overlay={tidy.open ? <StrayPanel tidy={tidy} /> : <RoundGuideStatus guide={roundGuide} />}
         />
 
         {/* Right side panels — show on lg+ (desktop / iPad landscape). At

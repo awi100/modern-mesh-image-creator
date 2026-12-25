@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useEditorStore } from "@/lib/store";
+import { inches } from "@/lib/inches";
 import { scalePixelGrid, createEmptyGrid, PixelGrid } from "@/lib/color-utils";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import type { MeshCount } from "@/lib/yarn-calculator";
@@ -521,7 +522,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
           {/* Current size */}
           <div className="p-3 bg-slate-100 dark:bg-slate-700 rounded-lg">
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Current: <span className="text-slate-900 dark:text-white">{widthInches}&quot; × {heightInches}&quot;</span> at{" "}
+              Current: <span className="text-slate-900 dark:text-white">{inches(widthInches)}&quot; × {inches(heightInches)}&quot;</span> at{" "}
               <span className="text-slate-900 dark:text-white">{meshCount}</span> mesh ={" "}
               <span className="text-slate-900 dark:text-white font-medium">{gridWidth} × {gridHeight}</span> stitches
             </p>

@@ -1525,11 +1525,13 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/lib/history-restore.ts` | Back/Forward reloads a design from the server instead of the router's cached copy, whose first stroke saved over newer work |
 | `src/lib/leave-save.ts` | Reopening a design waits for the save sent on leaving it, instead of opening the copy from before it |
 | `src/lib/image-layer.ts`, `placed-design.ts`, `layer-import.ts` | Import a photo or a saved design as a layer |
+| `src/lib/stray-stitches.ts`, `src/components/StrayChoice.tsx`, `src/components/editor/StrayPanel.tsx` | Stray-stitch tidy (Tidy in the toolbar); `image-layer.ts` imports it, so copy both |
+| `src/lib/inches.ts` | Sizes as people read them; `MetricsPanel.tsx` imports it |
 | `src/lib/round-canvas.ts`, `editor-tools.ts` | Round ornament guide; tool helpers |
 | `src/lib/photo-crop.ts`, `src/components/CropBox.tsx` | The crop box on From Photo: mouse, touch and arrow keys |
 | `src/components/Tooltip.tsx`, `Toast.tsx`, `Modal.tsx` | Tooltips (with accessible names), toasts, dialogs |
-| `src/components/editor/DesignPreview.tsx` | Preview modal with canvas/completed tabs |
-| `src/components/editor/PixelCanvas.tsx` | Canvas drawing with touch gesture detection |
+| `src/components/editor/DesignPreview.tsx` | Not identical at the moment: public's has an optional `prepareDownload`. Preview modal with canvas/completed tabs |
+| `src/components/editor/PixelCanvas.tsx` | Canvas drawing with touch gesture detection. It draws no reference photo of its own: this app passes a design's as `underlay` (`src/hooks/useReferenceUnderlay.ts`), the public app its tracing photo |
 | `src/components/editor/Toolbar.tsx`, `LayersPanel.tsx`, `MetricsPanel.tsx`, `MobileBottomBar.tsx` | Editor chrome |
 | `src/components/editor/AddShapeDialog.tsx`, `AddTextDialog.tsx`, `PatternRepeatDialog.tsx` | Dialogs |
 | `src/components/editor/DesignPicker.tsx`, `ReplaceColorDialog.tsx`, `RoundGuide.tsx` | Dialogs and the round guide |

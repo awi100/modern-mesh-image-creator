@@ -3,6 +3,7 @@
 import React, { useRef, useEffect, useMemo } from "react";
 import { useEditorStore } from "@/lib/store";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
+import { inches } from "@/lib/inches";
 
 interface MetricsPanelProps {
   /** Controls for choosing the thread (public app only). */
@@ -107,7 +108,7 @@ export default function MetricsPanel({ threadSettings, threadUnit = "skein" }: M
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-slate-500 dark:text-slate-400">Size</span>
-            <span className="text-slate-900 dark:text-white">{widthInches}&quot; × {heightInches}&quot;</span>
+            <span className="text-slate-900 dark:text-white">{inches(widthInches)}&quot; × {inches(heightInches)}&quot;</span>
           </div>
           <div className="flex justify-between">
             <span className="text-slate-500 dark:text-slate-400">Mesh Count</span>

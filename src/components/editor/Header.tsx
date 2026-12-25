@@ -5,6 +5,7 @@ import { Download, Eye, ImagePlus, Scaling } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEditorStore } from "@/lib/store";
+import { inches } from "@/lib/inches";
 import { useAutoSave, readSaveState, changedSince } from "@/hooks/useAutoSave";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import pako from "pako";
@@ -439,7 +440,7 @@ export default function Header({
             )}
             <div className="flex items-center gap-2 flex-shrink-0">
               <span className="font-mono text-slate-500 dark:text-slate-400 text-xs whitespace-nowrap hidden sm:block md:hidden lg:block">
-                {widthInches}&quot; × {heightInches}&quot; @ {meshCount} mesh
+                {inches(widthInches)}&quot; × {inches(heightInches)}&quot; @ {meshCount} mesh
               </span>
               {/* Draft toggle */}
               <button

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { X } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
+import { inches } from "@/lib/inches";
 import { exportArtworkPdf, exportImagePdf, exportPrintOrderPdf, exportStitchGuideImage, generatePreviewImage, generateFullResImage, generateOneToOneImage } from "@/lib/pdf-export";
 import { useToast } from "@/components/Toast";
 import { Modal } from "@/components/Modal";
@@ -171,7 +172,7 @@ export default function ExportPanel({ onClose }: ExportPanelProps) {
         <div className="mb-6 p-3 bg-slate-100 dark:bg-slate-700 rounded-lg">
           <p className="text-slate-900 dark:text-white font-medium">{designName}</p>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {widthInches}&quot; × {heightInches}&quot; at {meshCount} mesh
+            {inches(widthInches)}&quot; × {inches(heightInches)}&quot; at {meshCount} mesh
           </p>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {usedColors.length} colors used
