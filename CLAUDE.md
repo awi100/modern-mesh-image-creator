@@ -140,7 +140,13 @@ src/
 - Same core editor as public app
 - Pixel drawing with DMC colors
 - Layers, selection, transforms
-- Text and shape tools
+- Text and shape tools. Text also has stitch-drawn alphabets and monograms,
+  Shapes has motifs and borders. Every chart is original art, enlarged by whole
+  numbers only; never copy a published chart or trace a font
+- Mirror drawing (`src/lib/mirror-draw.ts`), off for every design opened
+- Finished shapes: the round guide's idea for a stocking, mitten, bell, key fob
+  and others (`src/lib/canvas-shapes.ts`). The choice is kept in localStorage by
+  design id, never with the design
 - Image import with color quantization
 - Import a photo or another saved design as a new layer (Import → Photo /
   Saved design). It floats over the canvas to be dragged and resized with
@@ -1528,6 +1534,9 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/lib/stray-stitches.ts`, `src/components/StrayChoice.tsx`, `src/components/editor/StrayPanel.tsx` | Stray-stitch tidy (Tidy in the toolbar); `image-layer.ts` imports it, so copy both |
 | `src/lib/inches.ts` | Sizes as people read them; `MetricsPanel.tsx` imports it |
 | `src/lib/round-canvas.ts`, `editor-tools.ts` | Round ornament guide; tool helpers |
+| `src/lib/canvas-shapes.ts`, `shape-memory.ts`, `src/components/editor/ShapePicker.tsx` | Finished-shape outlines; `store.ts` and `RoundGuide.tsx` import them, so copy all |
+| `src/lib/mirror-draw.ts` | Mirror drawing; `store.ts` and `PixelCanvas.tsx` import it |
+| `src/lib/chart-art.ts`, `alphabets.ts`, `alphabet-script.ts`, `monogram.ts`, `motifs.ts`, `borders.ts`, `chart-placement.ts`, `src/components/editor/TextDialog.tsx`, `ShapeDialog.tsx`, `ChartControls.tsx` | Stitch letters, monograms, motifs and borders. `chart-placement.test.ts` lacks one floss line here |
 | `src/lib/photo-crop.ts`, `src/components/CropBox.tsx` | The crop box on From Photo: mouse, touch and arrow keys |
 | `src/components/Tooltip.tsx`, `Toast.tsx`, `Modal.tsx` | Tooltips (with accessible names), toasts, dialogs |
 | `src/components/editor/DesignPreview.tsx` | Not identical at the moment: public's has an optional `prepareDownload`. Preview modal with canvas/completed tabs |
@@ -1535,7 +1544,7 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/components/editor/Toolbar.tsx`, `LayersPanel.tsx`, `MetricsPanel.tsx`, `MobileBottomBar.tsx` | Editor chrome |
 | `src/components/editor/AddShapeDialog.tsx`, `AddTextDialog.tsx`, `PatternRepeatDialog.tsx` | Dialogs |
 | `src/components/editor/DesignPicker.tsx`, `ReplaceColorDialog.tsx`, `RoundGuide.tsx` | Dialogs and the round guide |
-| the tests of all of the above | `store-history`, `stitch-shading`, `round-canvas`, `shapes`, `text-renderer`, `editor-tools`, `layer-import`, `image-layer`, `placed-design`, `layer-persistence`, `restore-layers`, `history-restore`, `leave-save`, `Tooltip` |
+| the tests of all of the above | `store-history`, `stitch-shading`, `round-canvas`, `canvas-shapes`, `shape-memory`, `mirror-draw`, `alphabets`, `monogram`, `motifs`, `borders`, `ChartDialogs`, `shapes`, `text-renderer`, `editor-tools`, `layer-import`, `image-layer`, `placed-design`, `layer-persistence`, `restore-layers`, `history-restore`, `leave-save`, `Tooltip` |
 
 **Shared, but deliberately different.** Port a fix by hand; never copy the
 file over, or one app loses what only it has:

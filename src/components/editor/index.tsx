@@ -18,8 +18,8 @@ import ImageImport, { type ImportSource } from "./ImageImport";
 import CanvasResize from "./CanvasResize";
 import ExportPanel from "./ExportPanel";
 import MobileBottomBar from "./MobileBottomBar";
-import AddTextDialog from "./AddTextDialog";
-import AddShapeDialog from "./AddShapeDialog";
+import TextDialog from "./TextDialog";
+import ShapeDialog from "./ShapeDialog";
 import PatternRepeatDialog from "./PatternRepeatDialog";
 import ReplaceColorDialog from "./ReplaceColorDialog";
 import DesignPreview from "./DesignPreview";
@@ -28,6 +28,7 @@ import type { MeshCount } from "@/lib/yarn-calculator";
 import Tooltip from "@/components/Tooltip";
 import { useToast } from "@/components/Toast";
 import { nextLayerName } from "@/lib/layer-import";
+import { moveChart, placeChart, stepChart, type ChartSource, type PlacedChart } from "@/lib/chart-placement";
 import {
   applyColorSwaps,
   centredPosition,
@@ -51,6 +52,7 @@ import { restoreSavedLayers } from "@/lib/restore-layers";
 import { restoreQueuedEdit } from "@/lib/restore-queued-edit";
 import { noteServerVersion } from "@/lib/offline/queued-edits";
 import { RoundGuideStatus, useRoundGuide } from "./RoundGuide";
+import { OutlineDialog } from "./ShapePicker";
 import { StrayPanel, useStrayTidy } from "./StrayPanel";
 import { useReferenceUnderlay } from "@/hooks/useReferenceUnderlay";
 import type { SavedLayers } from "@/lib/layer-persistence";
@@ -138,6 +140,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
   // copy is not to be loaded (kept the editor as it was, or loaded already).
   const holdRef = useRef<{ data: unknown; ready: Promise<void> | null } | null>(null);
   const roundGuide = useRoundGuide();
+  const [showShapes, setShowShapes] = useState(false);
   const tidy = useStrayTidy();
   const underlay = useReferenceUnderlay();
   const [pendingText, setPendingText] = useState<{
@@ -181,6 +184,9 @@ export default function Editor({ designId, initialData }: EditorProps) {
     // rather than converted from pixels (see src/lib/placed-design.ts).
     isDesign?: boolean;
     designSource?: DesignLayerSource;
+    // Lettering, a monogram, a motif or a border: drawn from its chart at each
+    // press of − or +, never scaled (see src/lib/chart-placement.ts).
+    chart?: PlacedChart;
   } | null>(null);
 
   // Enter paste placement mode - called from toolbar or keyboard shortcut
@@ -436,6 +442,28 @@ export default function Editor({ designId, initialData }: EditorProps) {
     setShowShapeDialog(false);
   }, []);
 
+  // It starts in the middle, so Done works straight away.
+  const showChart = useCallback((chart: PlacedChart) => {
+    setPendingText({
+      pixels: chart.pixels,
+      width: chart.width,
+      height: chart.height,
+      placedPosition: chart.placedPosition,
+      isText: chart.source.kind === "text",
+      isShape: chart.source.kind === "shape",
+      chart,
+    });
+  }, []);
+
+  const handleChartAdded = useCallback((source: ChartSource, step: number) => {
+    const { gridWidth, gridHeight } = useEditorStore.getState();
+    const placed = placeChart(source, step, { width: gridWidth, height: gridHeight });
+    if (!placed) return;
+    showChart(placed);
+    setShowTextDialog(false);
+    setShowShapeDialog(false);
+  }, [showChart]);
+
   // Handle a photo the import dialog wants placed as a new layer. It starts at
   // the size that fits the canvas, centred, which is exactly what importing used
   // to produce — so pressing Done straight away changes nothing for anyone who
@@ -488,6 +516,12 @@ export default function Editor({ designId, initialData }: EditorProps) {
   // Resize pending shape or text
   const handleResizePendingShape = useCallback((delta: number) => {
     if (!pendingText) return;
+
+    if (pendingText.chart) {
+      const { gridWidth, gridHeight } = useEditorStore.getState();
+      showChart(stepChart(pendingText.chart, delta, { width: gridWidth, height: gridHeight }));
+      return;
+    }
 
     // Handle image resize: convert the photo again at the new size, from the
     // palette the preview picked, and keep it centred where it was put. A
@@ -595,11 +629,17 @@ export default function Editor({ designId, initialData }: EditorProps) {
         });
       });
     }
-  }, [pendingText]);
+  }, [pendingText, showChart]);
 
   // Handle text/shape placement on canvas
   const handleTextPlaced = useCallback((x: number, y: number) => {
     if (!pendingText) return;
+
+    if (pendingText.chart) {
+      const { gridWidth, gridHeight } = useEditorStore.getState();
+      showChart(moveChart(pendingText.chart, { x, y }, { width: gridWidth, height: gridHeight }));
+      return;
+    }
 
     // An image is placed from the start, so a click or drag only moves it —
     // kept whole on the canvas, since it usually fills most of it and a stray
@@ -635,7 +675,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
     // For paste: commit immediately
     useEditorStore.getState().applyPixelOverlay(pendingText.pixels, x, y);
     setPendingText(null);
-  }, [pendingText]);
+  }, [pendingText, showChart]);
 
   // Confirm shape/text placement
   const handleConfirmPlacement = useCallback(() => {
@@ -663,6 +703,12 @@ export default function Editor({ designId, initialData }: EditorProps) {
       return;
     }
     if ((pendingText?.isShape || pendingText?.isText) && pendingText.placedPosition) {
+      const { layers, activeLayerIndex } = useEditorStore.getState();
+      if (layers[activeLayerIndex]?.locked) {
+        // Nothing can be stitched on it, so keep what is being placed.
+        showToast("This layer is locked. Unlock it or pick another, then press Done again.", "error");
+        return;
+      }
       useEditorStore.getState().applyPixelOverlay(
         pendingText.pixels,
         pendingText.placedPosition.x,
@@ -790,7 +836,12 @@ export default function Editor({ designId, initialData }: EditorProps) {
         onTidyStrays={tidy.toggle}
         roundGuideOn={roundGuide.on}
         onToggleRoundGuide={roundGuide.toggle}
+        shapeOn={!!roundGuide.shape}
+        onChooseShape={() => setShowShapes(true)}
       />
+      {showShapes && (
+        <OutlineDialog chosen={roundGuide.shape?.id ?? null} onChoose={roundGuide.chooseShape} onClose={() => setShowShapes(false)} />
+      )}
 
       <div className="flex-1 flex overflow-hidden">
         {/* Color picker — inline at lg+ (desktop / iPad landscape); at < lg
@@ -838,6 +889,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
           onConfirmPlacement={handleConfirmPlacement}
           onShowColors={() => setShowColorPicker(true)}
           roundGuide={roundGuide.check}
+          shapeGuide={roundGuide.shape}
           underlay={underlay}
           marks={tidy.strays}
           overlay={tidy.open ? <StrayPanel tidy={tidy} /> : <RoundGuideStatus guide={roundGuide} />}
@@ -1012,15 +1064,17 @@ export default function Editor({ designId, initialData }: EditorProps) {
         <ExportPanel onClose={() => setShowExport(false)} />
       )}
       {showTextDialog && (
-        <AddTextDialog
+        <TextDialog
           onClose={() => setShowTextDialog(false)}
           onAddText={handleTextAdded}
+          onAddChart={handleChartAdded}
         />
       )}
       {showShapeDialog && (
-        <AddShapeDialog
+        <ShapeDialog
           onClose={() => setShowShapeDialog(false)}
           onAddShape={handleShapeAdded}
+          onAddChart={handleChartAdded}
         />
       )}
       {showPatternRepeat && (

@@ -194,6 +194,14 @@ export default function HelpPage() {
                   </div>
                 ))}
               </div>
+
+              <h3 className="text-lg font-semibold text-white mt-6">Mirror</h3>
+              <p>Press <strong className="text-white">Mirror</strong> in the toolbar and what you draw on one side appears on the other. Choose left and right, top and bottom, or four ways. A dashed line shows where the middle is.</p>
+              <ul className="list-disc list-inside space-y-2 ml-4">
+                <li>It works with Pencil, Brush, Eraser, Fill and Rectangle. Text, shapes and pasted stitches are not mirrored</li>
+                <li>Select an area first to mirror inside that area</li>
+                <li>Fill only fills the other side where it has the same color as the stitch you pressed</li>
+              </ul>
             </div>
           </section>
 
@@ -328,8 +336,8 @@ export default function HelpPage() {
               <h3 className="text-lg font-semibold text-white">How to Add Text</h3>
               <ol className="list-decimal list-inside space-y-2 ml-4">
                 <li>Click the <strong className="text-white">Text (Aa)</strong> button in the header</li>
-                <li>Enter your text and configure options</li>
-                <li>Preview updates in real-time</li>
+                <li>Choose <strong className="text-white">Stitch letters</strong>, <strong className="text-white">Monogram</strong> or <strong className="text-white">Computer fonts</strong></li>
+                <li>Type your text and set its size and color. The preview shows every stitch</li>
                 <li>Click <strong className="text-white">"Add to Canvas"</strong></li>
                 <li>Position the text preview where you want it</li>
                 <li>Use <strong className="text-white">+/-</strong> buttons to resize before placing</li>
@@ -337,14 +345,21 @@ export default function HelpPage() {
                 <li>Press <strong className="text-white">Escape</strong> to cancel</li>
               </ol>
 
-              <h3 className="text-lg font-semibold text-white mt-6">Available Fonts</h3>
+              <h3 className="text-lg font-semibold text-white mt-6">Stitch Letters</h3>
+              <p>These alphabets were drawn stitch by stitch, so they stay easy to read at small sizes. Small has capitals, small letters and numbers, Serif has capitals and numbers, and Script has capitals. Press Enter in the text box to start a new line.</p>
+
+              <h3 className="text-lg font-semibold text-white mt-6">Monograms</h3>
+              <p>Choose one, two or three initials. The traditional layout puts the last initial in the middle, larger than the others. You can add a circle, diamond, square or wreath around them, in its own color.</p>
+              <p>Stitch letters and monograms start in the middle of the canvas. Drag them where you want them, use <strong className="text-white">+/-</strong> to change the size, then press <strong className="text-white">Done</strong>.</p>
+
+              <h3 className="text-lg font-semibold text-white mt-6">Computer Fonts</h3>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 {["Sans Serif", "Serif", "Monospace", "Block", "Script", "Rounded", "Narrow", "Classic", "Handwritten", "Stencil"].map((font) => (
                   <div key={font} className="px-3 py-2 bg-slate-800 rounded">{font}</div>
                 ))}
               </div>
 
-              <h3 className="text-lg font-semibold text-white mt-6">Text Options</h3>
+              <h3 className="text-lg font-semibold text-white mt-6">Computer Font Options</h3>
               <ul className="list-disc list-inside space-y-2 ml-4">
                 <li><strong className="text-white">Height</strong>: Text height in stitches (6-100)</li>
                 <li><strong className="text-white">Bold/Italic</strong>: Style toggles</li>
@@ -379,12 +394,27 @@ export default function HelpPage() {
                 <li>Click to place the shape</li>
               </ol>
 
+              <h3 className="text-lg font-semibold text-white mt-6">Finished Shape</h3>
+              <p>Design inside the outline of the piece you&apos;ll finish: a stocking, mitten, bell, heart, key fob, belt and others. Press the shapes button in the toolbar to choose one.</p>
+              <ul className="list-disc list-inside space-y-2 ml-4">
+                <li>The canvas outside the outline is dimmed. You can still stitch there</li>
+                <li>Bare stitches just inside the edge are marked in pink. <strong className="text-white">Fill edge</strong> gives each one the color next to it</li>
+                <li>The outline is kept on this device only, and never prints or exports</li>
+                <li>Finishers cut to their own patterns, so check yours before you stitch to the line</li>
+              </ul>
+
               <h3 className="text-lg font-semibold text-white mt-6">Shape Options</h3>
               <ul className="list-disc list-inside space-y-2 ml-4">
                 <li><strong className="text-white">Keep Aspect Ratio</strong>: Lock proportions (default ON)</li>
                 <li><strong className="text-white">Size</strong>: 5-100 stitches when locked</li>
                 <li><strong className="text-white">Width/Height</strong>: Independent control when unlocked</li>
               </ul>
+
+              <h3 className="text-lg font-semibold text-white mt-6">Motifs</h3>
+              <p>Open <strong className="text-white">Shapes</strong> and choose <strong className="text-white">Motifs</strong> for ready-made charts: flowers, animals, coastal, holiday, hearts and bows, and food. Tap any of its colors to change it. A motif gets larger in whole steps, so it stays clear.</p>
+
+              <h3 className="text-lg font-semibold text-white mt-6">Borders</h3>
+              <p>Open <strong className="text-white">Shapes</strong> and choose <strong className="text-white">Borders</strong>. A border fits itself to your canvas, with whole repeats and matching corners. Set how many stitches it sits in from the edge, or use <strong className="text-white">+/-</strong> while you place it.</p>
             </div>
           </section>
 

@@ -28,9 +28,13 @@ interface AddShapeDialogProps {
     dmcNumber?: string,
     fill?: ShapeFill
   ) => void;
+  /** Goes under the heading: tabs for an app with more to add here, and what the other tabs hold. */
+  tabs?: React.ReactNode;
+  /** False while another tab is open. */
+  showForm?: boolean;
 }
 
-export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogProps) {
+export default function AddShapeDialog({ onClose, onAddShape, tabs, showForm = true }: AddShapeDialogProps) {
   const { currentColor, setCurrentColor, gridWidth, gridHeight } = useEditorStore();
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -180,7 +184,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
       ctx.lineTo(offsetX + totalWidth, offsetY + y * cellSize);
       ctx.stroke();
     }
-  }, [selectedShape, displayWidth, displayHeight, fillColor, shapeFill]);
+  }, [selectedShape, displayWidth, displayHeight, fillColor, shapeFill, showForm]);
 
   const handleAdd = useCallback(() => {
     const scaledPixels = renderShape(
@@ -211,6 +215,8 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
           </button>
         </div>
 
+        {tabs}
+        {showForm && (<>
         {/* Shape selection */}
         {categories.map(category => (
           <div key={category} className="mb-4">
@@ -415,6 +421,7 @@ export default function AddShapeDialog({ onClose, onAddShape }: AddShapeDialogPr
             Add to Canvas
           </button>
         </div>
+        </>)}
       </div>
     </Modal>
   );

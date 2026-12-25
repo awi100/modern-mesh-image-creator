@@ -23,11 +23,13 @@ function getContrastColor(hex: string): string {
 }
 
 // Color picker component for text
-function TextColorPicker({
+export function TextColorPicker({
+  title = "Select Text Color",
   currentColor,
   onSelect,
   onClose,
 }: {
+  title?: string;
   currentColor: DmcColor | null;
   onSelect: (color: DmcColor) => void;
   onClose: () => void;
@@ -51,7 +53,7 @@ function TextColorPicker({
       <div className="bg-white dark:bg-slate-800 rounded-xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col">
         <div className="p-4 border-b border-slate-200 dark:border-slate-700">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Select Text Color</h3>
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h3>
             <button
               onClick={onClose}
               className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -125,9 +127,13 @@ interface AddTextDialogProps {
     },
     dmcNumber?: string
   ) => void;
+  /** Goes under the heading: tabs for an app with more to add here, and what the other tabs hold. */
+  tabs?: React.ReactNode;
+  /** False while another tab is open. */
+  showForm?: boolean;
 }
 
-export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps) {
+export default function AddTextDialog({ onClose, onAddText, tabs, showForm = true }: AddTextDialogProps) {
   const { currentColor, setCurrentColor } = useEditorStore();
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -262,7 +268,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
       ctx.lineTo(offsetX + totalWidth, offsetY + y * cellSize);
       ctx.stroke();
     }
-  }, [rendered]);
+  }, [rendered, showForm]);
 
   const handleAdd = useCallback(() => {
     if (rendered && rendered.width > 0) {
@@ -300,6 +306,8 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
           </button>
         </div>
 
+        {tabs}
+        {showForm && (<>
         {/* Text input */}
         <div className="mb-4">
           <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">Text</label>
@@ -479,6 +487,7 @@ export default function AddTextDialog({ onClose, onAddText }: AddTextDialogProps
             Add to Canvas
           </button>
         </div>
+        </>)}
       </div>
 
       {/* Color picker modal */}

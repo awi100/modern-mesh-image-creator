@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { DmcColor, DMC_PEARL_COTTON, getDmcColorByNumber } from "./dmc-pearl-cotton";
-import { PixelGrid, floodFill, replaceColor, createEmptyGrid, copySelection, pasteData, getSelectionBounds, mirrorHorizontal, mirrorVertical, rotate90Clockwise, countStitchesByColor, getUsedColors, moveSelectionByOffset, movePixelsByOffset, compositeLayers } from "./color-utils";
+import { PixelGrid, replaceColor, createEmptyGrid, copySelection, pasteData, getSelectionBounds, mirrorHorizontal, mirrorVertical, rotate90Clockwise, countStitchesByColor, getUsedColors, moveSelectionByOffset, movePixelsByOffset, compositeLayers } from "./color-utils";
 import { calculateYarnUsage, YarnUsage, StitchType, MeshCount } from "./yarn-calculator";
+import { brushCells, mirroredCells, mirroredFill, mirrorFrame, paintCells, rectangleCells, type MirrorMode } from "./mirror-draw";
+import type { CanvasShapeId } from "./canvas-shapes";
 import { DEFAULT_THREAD_CHOICE, type ThreadChoice, type ThreadType } from "./threads";
 
 export type Tool = "pencil" | "brush" | "eraser" | "fill" | "rectangle" | "select" | "magicWand" | "eyedropper" | "move" | "pan";
@@ -102,6 +104,17 @@ interface EditorState {
   brushSize: number;
   eraserSize: number;
 
+  // Mirror drawing (mirror-draw.ts). A way of drawing, not part of the design:
+  // it is never saved, and a design always opens with it off.
+  mirrorMode: MirrorMode;
+
+  /**
+   * The outline of the finished piece, or null for none. Kept by this browser
+   * (shape-memory.ts), not with the design; undefined until it has been looked
+   * up for a design just opened.
+   */
+  canvasShape: CanvasShapeId | null | undefined;
+
   // Settings
   stitchType: StitchType;
   bufferPercent: number;
@@ -144,6 +157,7 @@ interface EditorState {
   // Brush settings
   setBrushSize: (size: number) => void;
   setEraserSize: (size: number) => void;
+  setMirrorMode: (mode: MirrorMode) => void;
 
   // Selection operations
   startSelection: (x: number, y: number) => void;
@@ -405,6 +419,8 @@ const createInitialState = () => {
     showSymbols: true,
     brushSize: 1,
     eraserSize: 1,
+    mirrorMode: "off" as MirrorMode,
+    canvasShape: null,
     stitchType: "continental" as StitchType,
     bufferPercent: 30,
     ...DEFAULT_THREAD_CHOICE,
@@ -422,6 +438,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const updates: Partial<EditorState> = skipDirty ? {} : { isDirty: true };
 
       if (info.designId !== undefined) updates.designId = info.designId;
+      // Opening a design, as opposed to its first save: the last one's mirror
+      // and outline are not this one's.
+      if (info.designId !== undefined && skipDirty) {
+        updates.mirrorMode = "off";
+        updates.canvasShape = undefined;
+      }
       if (info.designName !== undefined) updates.designName = info.designName;
       if (info.folderId !== undefined) updates.folderId = info.folderId;
       if (info.isDraft !== undefined) updates.isDraft = info.isDraft;
@@ -488,51 +510,31 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setCurrentColor: (color) => set({ currentColor: color }),
 
   setPixel: (x, y, color) => {
-    const { layers, activeLayerIndex, gridWidth, gridHeight } = get();
+    const { layers, activeLayerIndex, gridWidth, gridHeight, mirrorMode, selection } = get();
     if (x < 0 || x >= gridWidth || y < 0 || y >= gridHeight) return;
 
     const activeLayer = layers[activeLayerIndex];
     if (!activeLayer || activeLayer.locked) return;
 
-    // Only copy the affected row for performance
-    const newGrid = [...activeLayer.grid];
-    newGrid[y] = [...newGrid[y]];
-    newGrid[y][x] = color;
+    const frame = mirrorFrame(mirrorMode, gridWidth, gridHeight, selection);
+    const cells = mirroredCells([{ x, y }], frame, gridWidth, gridHeight);
 
     const newLayers = [...layers];
-    newLayers[activeLayerIndex] = { ...activeLayer, grid: newGrid };
+    newLayers[activeLayerIndex] = { ...activeLayer, grid: paintCells(activeLayer.grid, cells, color) };
 
     set({ layers: newLayers, isDirty: true });
   },
 
   setBrushPixels: (x, y, color, sizeOverride?) => {
-    const { layers, activeLayerIndex, gridWidth, gridHeight, brushSize } = get();
+    const { layers, activeLayerIndex, gridWidth, gridHeight, brushSize, mirrorMode, selection } = get();
     const activeLayer = layers[activeLayerIndex];
     if (!activeLayer || activeLayer.locked) return;
 
-    const size = sizeOverride ?? brushSize;
-    const radius = Math.floor(size / 2);
-
-    // Only copy affected rows for performance
-    const newGrid = [...activeLayer.grid];
-    const copiedRows = new Set<number>();
-
-    for (let dy = -radius; dy <= radius; dy++) {
-      for (let dx = -radius; dx <= radius; dx++) {
-        const px = x + dx;
-        const py = y + dy;
-        if (px >= 0 && px < gridWidth && py >= 0 && py < gridHeight) {
-          if (!copiedRows.has(py)) {
-            newGrid[py] = [...newGrid[py]];
-            copiedRows.add(py);
-          }
-          newGrid[py][px] = color;
-        }
-      }
-    }
+    const frame = mirrorFrame(mirrorMode, gridWidth, gridHeight, selection);
+    const cells = mirroredCells(brushCells(x, y, sizeOverride ?? brushSize), frame, gridWidth, gridHeight);
 
     const newLayers = [...layers];
-    newLayers[activeLayerIndex] = { ...activeLayer, grid: newGrid };
+    newLayers[activeLayerIndex] = { ...activeLayer, grid: paintCells(activeLayer.grid, cells, color) };
 
     set({ layers: newLayers, isDirty: true });
   },
@@ -543,12 +545,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   // unclamped eraser size is the literal form of "erases parts in bulk".
   setEraserSize: (size) => set({ eraserSize: Math.max(1, Math.min(10, size)) }),
 
+  setMirrorMode: (mode) => set({ mirrorMode: mode }),
+
   fillArea: (x, y, color) => {
-    const { layers, activeLayerIndex } = get();
+    const { layers, activeLayerIndex, gridWidth, gridHeight, mirrorMode, selection } = get();
     const activeLayer = layers[activeLayerIndex];
     if (!activeLayer || activeLayer.locked) return;
 
-    const newGrid = floodFill(activeLayer.grid, x, y, color);
+    const newGrid = mirroredFill(activeLayer.grid, x, y, color, mirrorFrame(mirrorMode, gridWidth, gridHeight, selection));
     get().saveToHistory();
 
     const newLayers = [...layers];
@@ -575,26 +579,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   drawRectangle: (x1, y1, x2, y2, color, filled) => {
-    const { layers, activeLayerIndex, gridWidth, gridHeight } = get();
+    const { layers, activeLayerIndex, gridWidth, gridHeight, mirrorMode, selection } = get();
     const activeLayer = layers[activeLayerIndex];
     if (!activeLayer || activeLayer.locked) return;
 
     get().saveToHistory();
 
-    const minX = Math.max(0, Math.min(x1, x2));
-    const maxX = Math.min(gridWidth - 1, Math.max(x1, x2));
-    const minY = Math.max(0, Math.min(y1, y2));
-    const maxY = Math.min(gridHeight - 1, Math.max(y1, y2));
-
-    const newGrid = activeLayer.grid.map(row => [...row]);
-
-    for (let y = minY; y <= maxY; y++) {
-      for (let x = minX; x <= maxX; x++) {
-        if (filled || x === minX || x === maxX || y === minY || y === maxY) {
-          newGrid[y][x] = color;
-        }
-      }
-    }
+    const frame = mirrorFrame(mirrorMode, gridWidth, gridHeight, selection);
+    const rectangle = rectangleCells({ x: x1, y: y1 }, { x: x2, y: y2 }, filled);
+    const newGrid = paintCells(activeLayer.grid, mirroredCells(rectangle, frame, gridWidth, gridHeight), color);
 
     const newLayers = [...layers];
     newLayers[activeLayerIndex] = { ...activeLayer, grid: newGrid };

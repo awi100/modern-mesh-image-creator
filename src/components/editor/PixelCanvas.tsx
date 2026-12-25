@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useRef, useEffect, useCallback, useState, useMemo } from "react";
-import { FlipHorizontal2, FlipVertical2 } from "lucide-react";
+import { FlipHorizontal, FlipHorizontal2, FlipVertical2 } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
 import { SYMBOLS, hexLuminance } from "@/lib/symbols";
 import { isPointInSelection, getSelectionBounds } from "@/lib/color-utils";
+import { mirroredCells, mirrorFrame, rectangleCells } from "@/lib/mirror-draw";
 import { useToast } from "@/components/Toast";
 import {
   armsPointerDrag,
@@ -65,6 +66,16 @@ interface PixelCanvasProps {
     rimGaps: readonly { x: number; y: number }[];
     holes: readonly { x: number; y: number }[];
   } | null;
+  /**
+   * The outline of the finished piece (src/lib/canvas-shapes.ts): what is
+   * outside it is dimmed, and bare stitches are marked as for a round one.
+   */
+  shapeGuide?: {
+    outline: readonly { x: number; y: number }[];
+    outside: readonly { x: number; y: number; width: number }[];
+    edgeGaps: readonly { x: number; y: number }[];
+    holes: readonly { x: number; y: number }[];
+  } | null;
   /** A picture drawn under the stitches, to trace. Sizes are in stitches. */
   underlay?: {
     image: CanvasImageSource;
@@ -92,6 +103,7 @@ export default function PixelCanvas({
   onConfirmPlacement,
   onShowColors,
   roundGuide,
+  shapeGuide,
   underlay,
   marks,
   overlay,
@@ -141,6 +153,12 @@ export default function PixelCanvas({
   // Move selection ref
   const moveRef = useRef<{ startX: number; startY: number } | null>(null);
 
+  // The rectangle being dragged out. The ref is what ends the drag; the state
+  // draws its preview. Nothing is stitched until the pointer lifts, so the
+  // whole rectangle is one undo step.
+  const rectangleRef = useRef<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
+  const [rectangle, setRectangle] = useState<typeof rectangleRef.current>(null);
+
   // Shape drag ref for dragging placed shapes
   const shapeDragRef = useRef<{
     startScreenX: number;
@@ -167,6 +185,8 @@ export default function PixelCanvas({
     setPixel,
     setBrushPixels,
     fillArea,
+    drawRectangle,
+    mirrorMode,
     setCurrentColor,
     startSelection,
     updateSelection,
@@ -185,6 +205,11 @@ export default function PixelCanvas({
   const activeLayer = layers[activeLayerIndex];
 
   const cellSize = 20 * zoom;
+
+  const mirror = useMemo(
+    () => mirrorFrame(mirrorMode, gridWidth, gridHeight, selection),
+    [mirrorMode, gridWidth, gridHeight, selection],
+  );
 
   // Build a stable color → symbol map using a hash of the DMC number
   // This ensures symbols stay consistent regardless of layer/iteration order
@@ -314,6 +339,22 @@ export default function PixelCanvas({
       }
     }
 
+    // The rectangle being dragged out, with its reflections
+    if (rectangle) {
+      ctx.fillStyle = currentColor?.hex ?? "transparent";
+      for (const c of mirroredCells(rectangleCells(rectangle.from, rectangle.to), mirror, gridWidth, gridHeight)) {
+        ctx.fillRect(c.x * cellSize, c.y * cellSize, cellSize, cellSize);
+      }
+    }
+
+    // Everything outside the finished piece, dimmed
+    if (shapeGuide) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.4)";
+      for (const run of shapeGuide.outside) {
+        ctx.fillRect(run.x * cellSize, run.y * cellSize, run.width * cellSize, cellSize);
+      }
+    }
+
     // Draw grid
     if (showGrid && zoom >= 0.5) {
       ctx.strokeStyle = "rgba(0, 0, 0, 0.1)";
@@ -352,28 +393,58 @@ export default function PixelCanvas({
       }
     }
 
-    // Round-ornament guide: bare stitches under the circle, then the circle.
-    if (roundGuide) {
+    // Round-ornament guide, or the outline of another finished piece: the bare
+    // stitches it covers, then its edge.
+    const guide = shapeGuide ?? roundGuide;
+    if (guide) {
       ctx.fillStyle = "rgba(236, 72, 153, 0.8)";
-      for (const c of roundGuide.rimGaps) {
+      for (const c of "rimGaps" in guide ? guide.rimGaps : guide.edgeGaps) {
         ctx.fillRect(c.x * cellSize, c.y * cellSize, cellSize, cellSize);
       }
       ctx.fillStyle = "rgba(245, 158, 11, 0.9)";
-      for (const c of roundGuide.holes) {
+      for (const c of guide.holes) {
         ctx.fillRect(c.x * cellSize, c.y * cellSize, cellSize, cellSize);
       }
       ctx.strokeStyle = "rgba(2, 132, 199, 0.95)";
       ctx.lineWidth = Math.max(1.5, cellSize * 0.12);
       ctx.setLineDash([]);
       ctx.beginPath();
-      ctx.arc(
-        (gridWidth / 2) * cellSize,
-        (gridHeight / 2) * cellSize,
-        (roundGuide.diameter / 2) * cellSize,
-        0,
-        Math.PI * 2
-      );
+      if ("rimGaps" in guide) {
+        ctx.arc(
+          (gridWidth / 2) * cellSize,
+          (gridHeight / 2) * cellSize,
+          (guide.diameter / 2) * cellSize,
+          0,
+          Math.PI * 2
+        );
+      } else {
+        for (const p of guide.outline) ctx.lineTo(p.x * cellSize, p.y * cellSize);
+        ctx.closePath();
+      }
       ctx.stroke();
+    }
+
+    // Mirror lines: dark dashes on white, so they show on any color
+    if (mirror) {
+      const across = ((mirror.minX + mirror.maxX + 1) / 2) * cellSize;
+      const down = ((mirror.minY + mirror.maxY + 1) / 2) * cellSize;
+      ctx.beginPath();
+      if (mirror.mode !== "top-bottom") {
+        ctx.moveTo(across, mirror.minY * cellSize);
+        ctx.lineTo(across, (mirror.maxY + 1) * cellSize);
+      }
+      if (mirror.mode !== "left-right") {
+        ctx.moveTo(mirror.minX * cellSize, down);
+        ctx.lineTo((mirror.maxX + 1) * cellSize, down);
+      }
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.strokeStyle = "rgb(15, 23, 42)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     // White inside pink, so a ring shows on any color
@@ -506,7 +577,7 @@ export default function PixelCanvas({
       );
       ctx.setLineDash([]);
     }
-  }, [layers, activeLayer, gridWidth, gridHeight, cellSize, showGrid, showSymbols, colorSymbolMap, selection, underlay, marks, zoom, pendingText, textPlacementPos, moveOffset, roundGuide]);
+  }, [layers, activeLayer, gridWidth, gridHeight, cellSize, showGrid, showSymbols, colorSymbolMap, selection, underlay, marks, zoom, pendingText, textPlacementPos, moveOffset, roundGuide, shapeGuide, mirror, rectangle, currentColor]);
 
   useEffect(() => {
     draw();
@@ -520,6 +591,12 @@ export default function PixelCanvas({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Drop a rectangle that is still being dragged out
+        if (rectangleRef.current) {
+          rectangleRef.current = null;
+          setRectangle(null);
+          return;
+        }
         // Cancel move operation
         if (moveRef.current) {
           cancelMove();
@@ -624,6 +701,13 @@ export default function PixelCanvas({
         // Silently doing nothing on a button press reads as a broken tool.
         showToast("Pick a color before using the fill tool.", "error");
       }
+    } else if (currentTool === "rectangle") {
+      if (!resolveFillColor(currentColor?.dmcNumber).allowed) {
+        showToast("Pick a color before using the rectangle tool.", "error");
+      } else if (activeLayer && !activeLayer.locked) {
+        rectangleRef.current = { from: coords, to: coords };
+        setRectangle(rectangleRef.current);
+      }
     } else if (currentTool === "eyedropper") {
       // Sample from the composite of all visible layers
       let sampledColor: string | null = null;
@@ -658,7 +742,7 @@ export default function PixelCanvas({
     } else if (currentTool === "magicWand") {
       selectByColor(coords.x, coords.y);
     }
-  }, [currentTool, currentColor, eraserSize, layers, saveToHistory, setPixel, setBrushPixels, fillArea, setCurrentColor, startSelection, selectByColor, selection, startMove, clearSelection, panX, panY, showToast]);
+  }, [currentTool, currentColor, eraserSize, layers, activeLayer, saveToHistory, setPixel, setBrushPixels, fillArea, setCurrentColor, startSelection, selectByColor, selection, startMove, clearSelection, panX, panY, showToast]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const coords = getMouseCoords(e);
@@ -719,6 +803,8 @@ export default function PixelCanvas({
     if (e.touches.length >= 2) {
       // Cancel any pending touch draw
       touchDrawRef.current = null;
+      rectangleRef.current = null;
+      setRectangle(null);
       isDrawingRef.current = false;
       lastPosRef.current = null;
 
@@ -912,6 +998,12 @@ export default function PixelCanvas({
         }
       }
       lastPosRef.current = coords;
+    } else if (currentTool === "rectangle") {
+      const now = rectangleRef.current;
+      if (now && (now.to.x !== coords.x || now.to.y !== coords.y)) {
+        rectangleRef.current = { from: now.from, to: coords };
+        setRectangle(rectangleRef.current);
+      }
     } else if (currentTool === "select") {
       // If moving selection, update offset; otherwise update selection rectangle
       if (moveRef.current) {
@@ -1152,7 +1244,23 @@ export default function PixelCanvas({
   const handleDrawEnd = useCallback(() => {
     isDrawingRef.current = false;
     lastPosRef.current = null;
-  }, []);
+    const drawn = rectangleRef.current;
+    if (!drawn) return;
+    rectangleRef.current = null;
+    setRectangle(null);
+    // Not if the tool was changed by a shortcut while it was being dragged.
+    if (currentTool === "rectangle" && currentColor) {
+      drawRectangle(drawn.from.x, drawn.from.y, drawn.to.x, drawn.to.y, currentColor.dmcNumber, true);
+    }
+  }, [currentTool, currentColor, drawRectangle]);
+
+  // A rectangle is often dragged past the edge, or under the bar at the top,
+  // and let go there. The canvas never hears of that.
+  useEffect(() => {
+    if (!rectangle) return;
+    window.addEventListener("mouseup", handleDrawEnd);
+    return () => window.removeEventListener("mouseup", handleDrawEnd);
+  }, [rectangle, handleDrawEnd]);
 
   const handleMouseUp = useCallback((_e: React.MouseEvent<HTMLCanvasElement>) => {
     // Every path out of here clears the drag state. Returning early with
@@ -1231,13 +1339,14 @@ export default function PixelCanvas({
       return;
     }
 
-    isDrawingRef.current = false;
-    lastPosRef.current = null;
+    handleDrawEnd();
   }, [commitMove, handleDrawStart, handleDrawEnd]);
 
   const handleMouseLeave = useCallback(() => {
     dragRef.current = null;
     shapeDragRef.current = null;
+    // It goes on when the pointer comes back, and ends where it is let go.
+    if (rectangleRef.current) return;
     isDrawingRef.current = false;
     lastPosRef.current = null;
   }, []);
@@ -1253,6 +1362,8 @@ export default function PixelCanvas({
     moveRef.current = null;
     isDrawingRef.current = false;
     lastPosRef.current = null;
+    rectangleRef.current = null;
+    setRectangle(null);
   }, []);
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
@@ -1275,6 +1386,22 @@ export default function PixelCanvas({
       panY - (scale - 1) * cursorFromCenterY
     );
   }, [zoom, panX, panY, setZoom, setPan]);
+
+  // A piece too big for the view (a border always is) would be placed unseen, so
+  // step back to the whole canvas once, as it arrives. Smaller pieces and later
+  // zooming are left alone. The strip kept clear is the placing bar's.
+  const placing = !!pendingText;
+  useEffect(() => {
+    const view = containerRef.current;
+    if (!placing || !pendingText || !view) return;
+    const bar = 80;
+    const room = { width: view.clientWidth - 16, height: view.clientHeight - bar - 16 };
+    if (pendingText.width * cellSize <= room.width && pendingText.height * cellSize <= room.height) return;
+    setZoom(Math.min(zoom, room.width / (gridWidth * 20), room.height / (gridHeight * 20)));
+    setPan(0, -bar / 2);
+    // Only when a piece arrives, not as it is moved, resized or zoomed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placing]);
 
   // Scrollbar calculations
   const canvasPixelWidth = gridWidth * cellSize;
@@ -1356,6 +1483,12 @@ export default function PixelCanvas({
           {currentTool === "eraser" && (
             <span className="text-xs text-slate-400">size {eraserSize}</span>
           )}
+          {mirror && (
+            <span className="flex items-center gap-1 text-xs text-slate-200">
+              <FlipHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Mirror</span>
+            </span>
+          )}
 
           <div className="w-px h-4 bg-slate-600" />
 
@@ -1427,7 +1560,7 @@ export default function PixelCanvas({
                 <div className="flex items-center gap-1 rounded-lg">
                   <button
                     onClick={() => onResizePendingShape(-0.25)}
-                    className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-lg font-bold"
+                    className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-lg font-bold"
                     title="Make smaller"
                   >
                     −
@@ -1437,7 +1570,7 @@ export default function PixelCanvas({
                   </span>
                   <button
                     onClick={() => onResizePendingShape(0.25)}
-                    className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-lg font-bold"
+                    className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-lg font-bold"
                     title="Make larger"
                   >
                     +
@@ -1450,14 +1583,14 @@ export default function PixelCanvas({
                 <div className="flex items-center gap-1 rounded-lg">
                   <button
                     onClick={onFlipPendingHorizontal}
-                    className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-sm"
+                    className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-sm"
                     title="Flip Horizontal"
                   >
                     <FlipHorizontal2 className="w-4 h-4" aria-label="Flip horizontal" />
                   </button>
                   <button
                     onClick={onFlipPendingVertical}
-                    className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-sm"
+                    className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-sm"
                     title="Flip Vertical"
                   >
                     <FlipVertical2 className="w-4 h-4" aria-label="Flip vertical" />

@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { Brush, BrushCleaning, Circle, CircleHelp, Crosshair, Eraser, FlipHorizontal2, FlipVertical2, Grid3x3, Hand, Image as ImageIcon, Maximize, PaintBucket, Pencil, Pipette, Redo2, RotateCw, Square, SquareDashed, Undo2, Wand2, X, type LucideIcon } from "lucide-react";
+import { Brush, BrushCleaning, Circle, CircleHelp, Crosshair, Eraser, FlipHorizontal, FlipHorizontal2, FlipVertical2, Grid2x2, Grid3x3, Hand, Image as ImageIcon, Maximize, PaintBucket, Pencil, Pipette, Redo2, RotateCw, Shapes, Square, SquareDashed, SquareSplitHorizontal, SquareSplitVertical, Undo2, Wand2, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEditorStore, Tool } from "@/lib/store";
+import type { MirrorMode } from "@/lib/mirror-draw";
 import Tooltip from "@/components/Tooltip";
 import { Modal } from "@/components/Modal";
 
@@ -19,6 +20,9 @@ interface ToolbarProps {
   /** The round-ornament guide (true circle + bare stitches under it). */
   roundGuideOn?: boolean;
   onToggleRoundGuide?: () => void;
+  /** The outline of a finished piece (stocking, key fob...) to design inside. */
+  shapeOn?: boolean;
+  onChooseShape?: () => void;
 }
 
 const tools: { id: Tool; label: string; icon: LucideIcon; description: string }[] = [
@@ -27,13 +31,19 @@ const tools: { id: Tool; label: string; icon: LucideIcon; description: string }[
   { id: "brush", label: "Brush", icon: Brush, description: "Draw multiple pixels at once. Adjust size with +/- buttons." },
   { id: "eraser", label: "Eraser", icon: Eraser, description: "Remove color from pixels. Choose S/M/L size." },
   { id: "fill", label: "Fill", icon: PaintBucket, description: "Fill an area with the current color." },
-  { id: "rectangle", label: "Rectangle", icon: Square, description: "Draw rectangles on the canvas." },
+  { id: "rectangle", label: "Rectangle", icon: Square, description: "Drag from corner to corner to draw a filled rectangle." },
   { id: "select", label: "Select", icon: SquareDashed, description: "Select an area to copy, cut, or delete." },
   { id: "magicWand", label: "Magic Wand", icon: Wand2, description: "Select all pixels of the same color." },
   { id: "eyedropper", label: "Eyedropper", icon: Pipette, description: "Pick a color from the canvas." },
 ];
 
-export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowReplaceColor, onTidyStrays, tracing, onTracePhoto, roundGuideOn, onToggleRoundGuide }: ToolbarProps) {
+const mirrorModes: { mode: MirrorMode; label: string; icon: LucideIcon }[] = [
+  { mode: "left-right", label: "Mirror left and right", icon: SquareSplitHorizontal },
+  { mode: "top-bottom", label: "Mirror top and bottom", icon: SquareSplitVertical },
+  { mode: "both", label: "Mirror four ways", icon: Grid2x2 },
+];
+
+export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowReplaceColor, onTidyStrays, tracing, onTracePhoto, roundGuideOn, onToggleRoundGuide, shapeOn, onChooseShape }: ToolbarProps) {
   const {
     currentTool,
     setTool,
@@ -51,6 +61,8 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
     setBrushSize,
     eraserSize,
     setEraserSize,
+    mirrorMode,
+    setMirrorMode,
     mirrorHorizontal,
     mirrorVertical,
     rotate90,
@@ -92,6 +104,13 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
                 </div>
               </div>
             ))}
+            <div className="flex items-start gap-3 py-2">
+              <FlipHorizontal className="w-5 h-5 mt-0.5 flex-shrink-0 text-slate-700 dark:text-slate-300" aria-hidden="true" />
+              <div>
+                <p className="text-slate-900 dark:text-white font-medium">Mirror</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">What you draw on one side appears on the other. Works with Pencil, Brush, Eraser, Fill and Rectangle. Select an area first to mirror inside it.</p>
+              </div>
+            </div>
             <div className="border-t border-slate-200 dark:border-slate-600 pt-3 mt-3">
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 <strong className="text-slate-900 dark:text-white">Tip:</strong> On iPad, use two fingers to zoom and pan the canvas.
@@ -226,6 +245,42 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
 
         <div className="w-px h-8 bg-slate-300 dark:bg-slate-600 hidden md:block" />
 
+        {/* Mirror drawing: pressing it starts left to right, then asks which way */}
+        <div className="flex items-center gap-1" role="group" aria-label="Mirror drawing">
+          <button
+            onClick={() => setMirrorMode(mirrorMode === "off" ? "left-right" : "off")}
+            aria-pressed={mirrorMode !== "off"}
+            className={`px-2.5 py-3 md:px-2 md:py-1.5 rounded-lg transition-colors flex items-center gap-1 touch-manipulation ${
+              mirrorMode !== "off"
+                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+            }`}
+            title="Mirror: what you draw on one side appears on the other"
+          >
+            <FlipHorizontal className="w-4 h-4" aria-hidden="true" />
+            <span className="text-xs font-medium">Mirror</span>
+          </button>
+          {mirrorMode !== "off" &&
+            mirrorModes.map(({ mode, label, icon: Icon }) => (
+              <Tooltip key={mode} label={label} position="bottom">
+                <button
+                  onClick={() => setMirrorMode(mode)}
+                  aria-label={label}
+                  aria-pressed={mirrorMode === mode}
+                  className={`p-3 md:p-2 rounded-lg transition-colors touch-manipulation ${
+                    mirrorMode === mode
+                      ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </Tooltip>
+            ))}
+        </div>
+
+        <div className="w-px h-8 bg-slate-300 dark:bg-slate-600 hidden md:block" />
+
         {/* Undo/Redo - hidden on mobile (shown in bottom bar) */}
         <div className="hidden md:flex items-center gap-1">
           <Tooltip label="Undo" position="bottom" shortcut="⌘Z">
@@ -325,6 +380,24 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
               }`}
             >
               <Circle className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </Tooltip>
+        )}
+
+        {/* The outline of the finished piece */}
+        {onChooseShape && (
+          <Tooltip label="Finished shape" position="bottom">
+            <button
+              onClick={onChooseShape}
+              aria-label="Finished shape"
+              aria-pressed={!!shapeOn}
+              className={`p-3 md:p-2 rounded-lg transition-colors touch-manipulation ${
+                shapeOn
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+              }`}
+            >
+              <Shapes className="w-4 h-4" aria-hidden="true" />
             </button>
           </Tooltip>
         )}

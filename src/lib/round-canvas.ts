@@ -92,7 +92,22 @@ const NEIGHBOURS_8: readonly (readonly [number, number])[] = [
 export function checkRound(grid: PixelGrid, diameter: number): RoundCheck {
   const height = grid.length;
   const width = height ? grid[0].length : 0;
-  const footprint = circleFootprint(width, height, diameter);
+  return { diameter, ...checkFootprint(grid, circleFootprint(width, height, diameter)) };
+}
+
+/**
+ * The same check for any piece, given the cells it covers. `outsideOpen` counts
+ * everything past the edge as outside, stitched or not: background is often
+ * drawn a little over the outline of a stocking, and a bare stitch just inside
+ * it is still the edge falling short, not a hole.
+ */
+export function checkFootprint(
+  grid: PixelGrid,
+  footprint: readonly (readonly boolean[])[],
+  outsideOpen = false,
+): Omit<RoundCheck, "diameter"> {
+  const height = grid.length;
+  const width = height ? grid[0].length : 0;
   const blank = (x: number, y: number) => grid[y]?.[x] == null;
 
   // Flood the blank cells from the outside: every blank cell outside the
@@ -103,7 +118,7 @@ export function checkRound(grid: PixelGrid, diameter: number): RoundCheck {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const border = x === 0 || y === 0 || x === width - 1 || y === height - 1;
-      if (blank(x, y) && (!footprint[y][x] || border)) {
+      if (footprint[y][x] ? border && blank(x, y) : outsideOpen || blank(x, y)) {
         open[y][x] = true;
         queue.push(y * width + x);
       }
@@ -133,7 +148,7 @@ export function checkRound(grid: PixelGrid, diameter: number): RoundCheck {
       (open[y][x] ? rimGaps : holes).push({ x, y });
     }
   }
-  return { diameter, footprintCount, rimGaps, holes };
+  return { footprintCount, rimGaps, holes };
 }
 
 /**
@@ -150,8 +165,15 @@ export function checkRound(grid: PixelGrid, diameter: number): RoundCheck {
  * Deterministic: each ring is decided from the ring before it, never from
  * cells filled earlier in the same pass, and a tie between two neighbours
  * equally near the centre goes to the lower DMC number.
+ *
+ * `outward` says how far out a cell is, for a piece whose inside is not
+ * toward the centre of the canvas, like the foot of a stocking.
  */
-export function rimFill(grid: PixelGrid, gaps: readonly Cell[]): PixelGrid {
+export function rimFill(
+  grid: PixelGrid,
+  gaps: readonly Cell[],
+  outward?: (x: number, y: number) => number,
+): PixelGrid {
   const height = grid.length;
   const width = height ? grid[0].length : 0;
   const cx = width / 2;
@@ -165,7 +187,9 @@ export function rimFill(grid: PixelGrid, gaps: readonly Cell[]): PixelGrid {
     for (const [dx, dy] of offsets) {
       const colour = known[cell.y + dy]?.[cell.x + dx];
       if (colour == null) continue;
-      const dist = Math.hypot(cell.x + dx + 0.5 - cx, cell.y + dy + 0.5 - cy);
+      const dist = outward
+        ? outward(cell.x + dx, cell.y + dy)
+        : Math.hypot(cell.x + dx + 0.5 - cx, cell.y + dy + 0.5 - cy);
       if (dist < bestDist - 1e-9 || (Math.abs(dist - bestDist) <= 1e-9 && best !== null && colour < best)) {
         best = colour;
         bestDist = dist;
