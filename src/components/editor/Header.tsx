@@ -331,7 +331,7 @@ export default function Header({
               </button>
             )}
             <div className="flex items-center gap-2 flex-shrink-0">
-              <span className="font-mono text-slate-500 dark:text-slate-400 text-xs hidden sm:block">
+              <span className="font-mono text-slate-500 dark:text-slate-400 text-xs whitespace-nowrap hidden sm:block md:hidden lg:block">
                 {widthInches}&quot; × {heightInches}&quot; @ {meshCount} mesh
               </span>
               {/* Draft toggle */}
@@ -353,79 +353,79 @@ export default function Header({
 
         {/* Right side - Actions. On a phone they are a row of their own that
             scrolls sideways, with Save always in view. */}
-        <div className="flex items-center gap-1 md:gap-2 w-full md:w-auto flex-shrink-0 overflow-x-auto md:overflow-visible">
+        <div className="flex items-center gap-1 lg:gap-2 w-full md:w-auto flex-shrink-0 overflow-x-auto md:overflow-visible">
           {/* Show icons on mobile, text on desktop */}
           {designId && (
             <Tooltip label="Kit" position="bottom">
               <Link
                 href={`/design/${designId}/kit`}
-                className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation flex items-center"
+                className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 lg:px-2 lg:py-1.5 xl:px-3 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation flex items-center"
               >
-                <span className="md:hidden">
+                <span className="lg:hidden">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                   </svg>
                 </span>
-                <span className="hidden md:inline">Kit</span>
+                <span className="hidden lg:inline">Kit</span>
               </Link>
             </Tooltip>
           )}
           <Tooltip label="Text" position="bottom">
             <button
               onClick={onShowTextDialog}
-              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 lg:px-2 lg:py-1.5 xl:px-3 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
-              <span className="md:hidden">Aa</span>
-              <span className="hidden md:inline">Text</span>
+              <span className="lg:hidden">Aa</span>
+              <span className="hidden lg:inline">Text</span>
             </button>
           </Tooltip>
           <Tooltip label="Shapes" position="bottom">
             <button
               onClick={onShowShapeDialog}
-              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 lg:px-2 lg:py-1.5 xl:px-3 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
-              <span className="md:hidden">
+              <span className="lg:hidden">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
                 </svg>
               </span>
-              <span className="hidden md:inline">Shapes</span>
+              <span className="hidden lg:inline">Shapes</span>
             </button>
           </Tooltip>
           <Tooltip label="Import" position="bottom">
             <button
               onClick={onShowImageImport}
-              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 lg:px-2 lg:py-1.5 xl:px-3 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
-              <ImagePlus className="w-4 h-4 md:hidden" aria-hidden="true" />
-              <span className="hidden md:inline">Import</span>
+              <ImagePlus className="w-4 h-4 lg:hidden" aria-hidden="true" />
+              <span className="hidden lg:inline">Import</span>
             </button>
           </Tooltip>
           <Tooltip label="Resize" position="bottom">
             <button
               onClick={onShowCanvasResize}
-              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 lg:px-2 lg:py-1.5 xl:px-3 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
-              <Scaling className="w-4 h-4 md:hidden" aria-hidden="true" />
-              <span className="hidden md:inline">Resize</span>
+              <Scaling className="w-4 h-4 lg:hidden" aria-hidden="true" />
+              <span className="hidden lg:inline">Resize</span>
             </button>
           </Tooltip>
           <Tooltip label="Export" position="bottom">
             <button
               onClick={onShowExport}
-              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 lg:px-2 lg:py-1.5 xl:px-3 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
-              <Download className="w-4 h-4 md:hidden" aria-hidden="true" />
-              <span className="hidden md:inline">Export</span>
+              <Download className="w-4 h-4 lg:hidden" aria-hidden="true" />
+              <span className="hidden lg:inline">Export</span>
             </button>
           </Tooltip>
           <Tooltip label="Preview" position="bottom">
             <button
               onClick={onShowDesignPreview}
-              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 md:px-3 md:py-1.5 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
+              className="flex items-center justify-center min-w-10 min-h-10 md:min-w-0 md:min-h-0 p-2 lg:px-2 lg:py-1.5 xl:px-3 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-sm touch-manipulation"
             >
-              <Eye className="w-4 h-4 md:hidden" aria-hidden="true" />
-              <span className="hidden md:inline">Preview</span>
+              <Eye className="w-4 h-4 lg:hidden" aria-hidden="true" />
+              <span className="hidden lg:inline">Preview</span>
             </button>
           </Tooltip>
 
