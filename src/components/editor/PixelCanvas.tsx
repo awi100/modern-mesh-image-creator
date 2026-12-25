@@ -65,6 +65,19 @@ interface PixelCanvasProps {
     rimGaps: readonly { x: number; y: number }[];
     holes: readonly { x: number; y: number }[];
   } | null;
+  /** A picture drawn under the stitches, to trace. Sizes are in stitches. */
+  underlay?: {
+    image: CanvasImageSource;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    opacity: number;
+    /** Drawn over the stitches instead, while it is being positioned. */
+    onTop?: boolean;
+  } | null;
+  /** Stitches to ring, e.g. the ones a tool is about to change. */
+  marks?: readonly { x: number; y: number }[] | null;
   /** Floating UI drawn over the canvas area, hidden while placing. */
   overlay?: React.ReactNode;
 }
@@ -79,6 +92,8 @@ export default function PixelCanvas({
   onConfirmPlacement,
   onShowColors,
   roundGuide,
+  underlay,
+  marks,
   overlay,
 }: PixelCanvasProps) {
   const { showToast } = useToast();
@@ -149,8 +164,6 @@ export default function PixelCanvas({
     showSymbols,
     brushSize,
     eraserSize,
-    referenceImageUrl,
-    referenceImageOpacity,
     setPixel,
     setBrushPixels,
     fillArea,
@@ -218,16 +231,19 @@ export default function PixelCanvas({
     ctx.fillStyle = "#f8fafc";
     ctx.fillRect(0, 0, width, height);
 
-    // Draw reference image if exists
-    if (referenceImageUrl) {
-      const img = new Image();
-      img.src = referenceImageUrl;
-      if (img.complete) {
-        ctx.globalAlpha = referenceImageOpacity;
-        ctx.drawImage(img, 0, 0, width, height);
-        ctx.globalAlpha = 1;
-      }
-    }
+    const drawUnderlay = () => {
+      if (!underlay) return;
+      ctx.globalAlpha = underlay.opacity;
+      ctx.drawImage(
+        underlay.image,
+        underlay.x * cellSize,
+        underlay.y * cellSize,
+        underlay.width * cellSize,
+        underlay.height * cellSize
+      );
+      ctx.globalAlpha = 1;
+    };
+    if (!underlay?.onTop) drawUnderlay();
 
     // Draw all layers from bottom (index 0) to top
     for (let layerIndex = 0; layerIndex < layers.length; layerIndex++) {
@@ -252,6 +268,8 @@ export default function PixelCanvas({
 
       ctx.globalAlpha = 1;
     }
+
+    if (underlay?.onTop) drawUnderlay();
 
     // Draw symbols on colored cells (composite view)
     if (showSymbols && cellSize >= 10) {
@@ -356,6 +374,19 @@ export default function PixelCanvas({
         Math.PI * 2
       );
       ctx.stroke();
+    }
+
+    // White inside pink, so a ring shows on any color
+    if (marks) {
+      const line = Math.max(1, cellSize * 0.12);
+      const inset = Math.max(1.5, cellSize * 0.3);
+      for (const [color, by, thick] of [["#db2777", 0, line * 2], ["#ffffff", line, line]] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = thick;
+        for (const m of marks) {
+          ctx.strokeRect(m.x * cellSize - inset + by, m.y * cellSize - inset + by, cellSize + (inset - by) * 2, cellSize + (inset - by) * 2);
+        }
+      }
     }
 
     // Draw selection
@@ -475,7 +506,7 @@ export default function PixelCanvas({
       );
       ctx.setLineDash([]);
     }
-  }, [layers, activeLayer, gridWidth, gridHeight, cellSize, showGrid, showSymbols, colorSymbolMap, selection, referenceImageUrl, referenceImageOpacity, zoom, pendingText, textPlacementPos, moveOffset, roundGuide]);
+  }, [layers, activeLayer, gridWidth, gridHeight, cellSize, showGrid, showSymbols, colorSymbolMap, selection, underlay, marks, zoom, pendingText, textPlacementPos, moveOffset, roundGuide]);
 
   useEffect(() => {
     draw();

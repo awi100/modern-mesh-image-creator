@@ -25,6 +25,7 @@
 
 import { findNearestFromSubset, isNearWhite, type DmcColor } from "./dmc-pearl-cotton";
 import type { PixelGrid } from "./layer-import";
+import { cleanStrays, type StrayLevel } from "./stray-stitches";
 
 /** The parts of an ImageData this module reads. */
 export interface ImagePixels {
@@ -49,6 +50,8 @@ export interface ImageLayerSource {
   /** Swaps made in the dialog: detected thread -> chosen thread. */
   swaps: Map<string, string>;
   treatWhiteAsEmpty: boolean;
+  /** Fold stray stitches in at every size, as the preview did. */
+  tidy?: StrayLevel;
 }
 
 /** − / + move the image by this fraction of its fit-to-canvas size. */
@@ -152,6 +155,13 @@ export function renderImageAtSize(
 export function applyColorSwaps(grid: PixelGrid, swaps: ReadonlyMap<string, string>): PixelGrid {
   if (swaps.size === 0) return grid;
   return grid.map((row) => row.map((cell) => (cell && swaps.has(cell) ? swaps.get(cell)! : cell)));
+}
+
+/** The photo as stitches at one size, everything chosen in the dialog applied: what is placed. */
+export function imageLayerPixels(source: ImageLayerSource, width: number, height: number): PixelGrid {
+  const grid = renderImageAtSize(source.image, width, height, source.palette, source.treatWhiteAsEmpty);
+  // Before the swaps, as in the preview, so a swap can't change what is a stray.
+  return applyColorSwaps(cleanStrays(grid, source.tidy ?? "off").grid, source.swaps);
 }
 
 /** Keep a box of `size` inside the canvas: the top-left that is nearest `pos` and still fits. */

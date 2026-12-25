@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Brush, Circle, CircleHelp, Crosshair, Eraser, FlipHorizontal2, FlipVertical2, Grid3x3, Hand, Maximize, PaintBucket, Pencil, Pipette, Redo2, RotateCw, Square, SquareDashed, Undo2, Wand2, X, type LucideIcon } from "lucide-react";
+import { Brush, BrushCleaning, Circle, CircleHelp, Crosshair, Eraser, FlipHorizontal2, FlipVertical2, Grid3x3, Hand, Image as ImageIcon, Maximize, PaintBucket, Pencil, Pipette, Redo2, RotateCw, Square, SquareDashed, Undo2, Wand2, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEditorStore, Tool } from "@/lib/store";
 import Tooltip from "@/components/Tooltip";
@@ -11,6 +11,11 @@ interface ToolbarProps {
   onEnterPasteMode?: () => void;
   onShowPatternRepeat?: () => void;
   onShowReplaceColor?: () => void;
+  /** Finds stray stitches and folds them into the color around them. */
+  onTidyStrays?: () => void;
+  /** A photo behind the stitches, to draw over. */
+  tracing?: boolean;
+  onTracePhoto?: () => void;
   /** The round-ornament guide (true circle + bare stitches under it). */
   roundGuideOn?: boolean;
   onToggleRoundGuide?: () => void;
@@ -28,7 +33,7 @@ const tools: { id: Tool; label: string; icon: LucideIcon; description: string }[
   { id: "eyedropper", label: "Eyedropper", icon: Pipette, description: "Pick a color from the canvas." },
 ];
 
-export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowReplaceColor, roundGuideOn, onToggleRoundGuide }: ToolbarProps) {
+export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowReplaceColor, onTidyStrays, tracing, onTracePhoto, roundGuideOn, onToggleRoundGuide }: ToolbarProps) {
   const {
     currentTool,
     setTool,
@@ -137,6 +142,18 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                 </svg>
                 <span className="text-xs font-medium hidden lg:inline">Replace</span>
+              </button>
+            </Tooltip>
+          )}
+          {onTidyStrays && (
+            <Tooltip label="Tidy stray stitches">
+              <button
+                onClick={onTidyStrays}
+                className="p-3 md:px-2 md:py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 touch-manipulation flex items-center gap-1"
+                aria-label="Tidy stray stitches"
+              >
+                <BrushCleaning className="w-4 h-4" aria-hidden="true" />
+                <span className="text-xs font-medium hidden 2xl:inline">Tidy</span>
               </button>
             </Tooltip>
           )}
@@ -277,6 +294,23 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
             <span className="text-base">Aa</span>
           </button>
         </Tooltip>
+
+        {onTracePhoto && (
+          <Tooltip label="Trace over a photo" position="bottom">
+            <button
+              onClick={onTracePhoto}
+              aria-label="Trace over a photo"
+              aria-pressed={!!tracing}
+              className={`p-3 md:p-2 rounded-lg transition-colors touch-manipulation ${
+                tracing
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+              }`}
+            >
+              <ImageIcon className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </Tooltip>
+        )}
 
         {/* Round-ornament guide toggle */}
         {onToggleRoundGuide && (

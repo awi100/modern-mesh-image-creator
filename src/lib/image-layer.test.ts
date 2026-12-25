@@ -5,6 +5,7 @@ import {
   centredPosition,
   clampPosition,
   fitImageSize,
+  imageLayerPixels,
   MIN_IMAGE_SCALE,
   renderImageAtSize,
   resizeAboutCentre,
@@ -177,5 +178,23 @@ describe("stampOnCanvas", () => {
 describe("applyColorSwaps", () => {
   it("swaps the threads chosen in the dialog and leaves the rest", () => {
     expect(applyColorSwaps([["321", "796", null]], new Map([["321", "815"]]))).toEqual([["815", "796", null]]);
+  });
+});
+
+describe("imageLayerPixels", () => {
+  // A 9x9 white-on-blue picture with one slightly different blue in the middle.
+  const palette = ["310", "312", "322"].map((n) => getDmcColorByNumber(n)!);
+  const rgb = (n: number) => palette[n].rgb;
+  const data = new Uint8ClampedArray(9 * 9 * 4);
+  for (let i = 0; i < 81; i++) {
+    const { r, g, b } = rgb(i === 40 ? 2 : 1);
+    data.set([r, g, b, 255], i * 4);
+  }
+  const source = { image: { data, width: 9, height: 9 }, palette, swaps: new Map([["312", "310"]]), treatWhiteAsEmpty: false };
+
+  it("tidies strays before the swaps, as the preview does", () => {
+    expect(imageLayerPixels(source, 9, 9)[4][4]).toBe("322");
+    // After the swap 322 stands alone on black and would look deliberate.
+    expect(imageLayerPixels({ ...source, tidy: "strong" }, 9, 9)[4][4]).toBe("310");
   });
 });
