@@ -172,3 +172,13 @@ body {
     font-size: 16px;
   }
 }
+
+/* Chrome paints a saved email or password blue. Its colour can't be overridden,
+   but the change to it can be put off for good, so the field keeps its own. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  caret-color: var(--foreground);
+  transition: background-color 100000s 100000s;
+}
