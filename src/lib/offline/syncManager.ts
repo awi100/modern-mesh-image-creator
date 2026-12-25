@@ -1,9 +1,11 @@
 import {
+  addToSyncQueue,
   getNextPendingItem,
   markItemProcessing,
   markItemFailed,
   markItemConflict,
   removeFromSyncQueue,
+  retryFailedItem,
   getPendingCount,
   isSupersededItem,
   SyncQueueItem,
@@ -26,7 +28,7 @@ let isSyncing = false;
 let syncAbortController: AbortController | null = null;
 
 // Event listeners for sync status changes
-type SyncEventType = "start" | "complete" | "error" | "conflict" | "progress";
+type SyncEventType = "start" | "complete" | "error" | "conflict" | "progress" | "created";
 type SyncEventListener = (event: {
   type: SyncEventType;
   designId?: string;
@@ -94,6 +96,13 @@ async function processSyncItem(item: SyncQueueItem): Promise<boolean> {
         const result = await response.json();
         await markDesignSynced(design.id, result.id, result.version || 1);
         await removeFromSyncQueue(item.id);
+        if (result.alreadyExists && !isSupersededItem(item.id)) {
+          // An earlier send landed and its answer was lost. It may have had
+          // fewer stitches than this one, so send this as an edit of what it
+          // created: version 1. Edited since, it is a conflict like any other.
+          await addToSyncQueue("update", design.id, { ...item.payload, expectedVersion: 1 });
+        }
+        notifyListeners({ type: "created", designId: result.id });
         return true;
       }
 
@@ -225,7 +234,10 @@ async function processSyncItem(item: SyncQueueItem): Promise<boolean> {
     }
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      // Sync was cancelled
+      // Sync was cancelled. A create goes back to waiting: left as
+      // "processing" it was never sent. (An update may have landed, and sent
+      // again would come up as a conflict with itself.)
+      if (item.operation === "create") await retryFailedItem(item.id);
       return false;
     }
 

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEditorStore } from "@/lib/store";
+import { startNewDesign } from "@/lib/first-save";
 import type { MeshCount } from "@/lib/yarn-calculator";
 import { Modal } from "@/components/Modal";
 
@@ -164,6 +165,7 @@ export default function NewDesignDialog({ onClose, folderId }: NewDesignDialogPr
 
   const handleCreate = () => {
     reset();
+    startNewDesign();
     setDesignInfo({
       designId: null,
       designName,
