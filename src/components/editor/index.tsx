@@ -28,7 +28,7 @@ import type { MeshCount } from "@/lib/yarn-calculator";
 import Tooltip from "@/components/Tooltip";
 import { useToast } from "@/components/Toast";
 import { nextLayerName } from "@/lib/layer-import";
-import { moveChart, placeChart, stepChart, type ChartSource, type PlacedChart } from "@/lib/chart-placement";
+import { moveChart, placeChart, stepChart, stepsLeft, type ChartSource, type PlacedChart } from "@/lib/chart-placement";
 import {
   applyColorSwaps,
   centredPosition,
@@ -187,6 +187,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
     // Lettering, a monogram, a motif or a border: drawn from its chart at each
     // press of − or +, never scaled (see src/lib/chart-placement.ts).
     chart?: PlacedChart;
+    stepsLeft?: { smaller: boolean; larger: boolean };
   } | null>(null);
 
   // Enter paste placement mode - called from toolbar or keyboard shortcut
@@ -444,6 +445,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
 
   // It starts in the middle, so Done works straight away.
   const showChart = useCallback((chart: PlacedChart) => {
+    const { gridWidth, gridHeight } = useEditorStore.getState();
     setPendingText({
       pixels: chart.pixels,
       width: chart.width,
@@ -451,6 +453,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
       placedPosition: chart.placedPosition,
       isText: chart.source.kind === "text",
       isShape: chart.source.kind === "shape",
+      stepsLeft: stepsLeft(chart, { width: gridWidth, height: gridHeight }),
       chart,
     });
   }, []);
@@ -983,7 +986,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
               <h2 className="text-slate-900 dark:text-white font-semibold">Colors</h2>
               <button
                 onClick={() => setShowColorPicker(false)}
-                className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                className="flex h-10 w-10 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               >
                 <X className="w-5 h-5" aria-label="Close" />
               </button>
@@ -1007,7 +1010,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
               <h2 className="text-slate-900 dark:text-white font-semibold">Design Info</h2>
               <button
                 onClick={() => setShowMetrics(false)}
-                className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                className="flex h-10 w-10 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               >
                 <X className="w-5 h-5" aria-label="Close" />
               </button>
@@ -1031,7 +1034,7 @@ export default function Editor({ designId, initialData }: EditorProps) {
               <h2 className="text-slate-900 dark:text-white font-semibold">Layers</h2>
               <button
                 onClick={() => setShowLayers(false)}
-                className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                className="flex h-10 w-10 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               >
                 <X className="w-5 h-5" aria-label="Close" />
               </button>

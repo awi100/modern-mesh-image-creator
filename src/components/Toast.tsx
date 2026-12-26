@@ -131,7 +131,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
       )}
       <button
         onClick={() => onDismiss(toast.id)}
-        className="flex-shrink-0 p-1 hover:bg-white/20 rounded transition-colors"
+        className="-my-3 -mr-2 flex h-10 w-10 flex-shrink-0 items-center justify-center hover:bg-white/20 rounded transition-colors"
         aria-label="Dismiss"
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

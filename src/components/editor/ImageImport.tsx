@@ -429,7 +429,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                 <button
                   key={value}
                   onClick={() => setSource(value)}
-                  className={`flex-1 px-3 py-2 text-sm ${
+                  className={`flex-1 min-h-10 px-3 py-2 text-sm ${
                     source === value
                       ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                       : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"
@@ -742,7 +742,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
             <button
               onClick={() => setImportMode("layer")}
               disabled={atLayerLimit}
-              className={`flex-1 px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed ${
+              className={`flex-1 min-h-10 px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed ${
                 effectiveMode === "layer"
                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"
@@ -752,7 +752,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
             </button>
             <button
               onClick={() => setImportMode("replace")}
-              className={`flex-1 px-3 py-2 text-sm ${
+              className={`flex-1 min-h-10 px-3 py-2 text-sm ${
                 effectiveMode === "replace"
                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300"

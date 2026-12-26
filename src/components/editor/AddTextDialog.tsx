@@ -56,7 +56,7 @@ export function TextColorPicker({
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h3>
             <button
               onClick={onClose}
-              className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              className="-m-2.5 flex h-10 w-10 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             >
               <X className="w-5 h-5" aria-label="Close" />
             </button>
@@ -300,7 +300,7 @@ export default function AddTextDialog({ onClose, onAddText, tabs, showForm = tru
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Add Text</h2>
           <button
             onClick={onClose}
-            className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            className="-m-2.5 flex h-10 w-10 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           >
             <X className="w-5 h-5" aria-label="Close" />
           </button>

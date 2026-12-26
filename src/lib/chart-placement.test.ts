@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BORDERS } from "./borders";
 import { SIZES } from "./chart-art";
-import { borderSource, colorsForThread, maxInset, motifSource, moveChart, placeChart, stepChart } from "./chart-placement";
+import { borderSource, colorsForThread, maxInset, motifSource, moveChart, placeChart, stepChart, stepsLeft } from "./chart-placement";
 import { MOTIFS } from "./motifs";
 import { useEditorStore } from "./store";
 import { isSoldIn, THREAD_TYPES } from "./threads";
@@ -28,6 +28,16 @@ describe("placing a motif", () => {
     expect([...new Set(widths)]).toEqual([17, 34, 51]);
     for (let i = 0; i < 8; i++) placed = stepChart(placed, -0.25, canvas);
     expect(placed.width).toBe(17);
+  });
+
+  it("says when − and + have run out", () => {
+    let placed = placeChart(source, 0, canvas)!;
+    expect(stepsLeft(placed, canvas)).toEqual({ smaller: false, larger: true });
+    placed = stepChart(placed, 1, canvas);
+    expect(stepsLeft(placed, canvas)).toEqual({ smaller: true, larger: true });
+    placed = stepChart(placed, 1, canvas);
+    expect(stepsLeft(placed, canvas)).toEqual({ smaller: true, larger: false });
+    expect(stepsLeft(placeChart(source, 0, { width: 20, height: 20 })!, { width: 20, height: 20 })).toEqual({ smaller: false, larger: false });
   });
 
   it("stays whole on the canvas wherever it is put", () => {

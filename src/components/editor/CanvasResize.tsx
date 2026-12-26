@@ -508,7 +508,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
           <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Resize Canvas</h2>
           <button
             onClick={onClose}
-            className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            className="-m-2.5 flex h-10 w-10 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           aria-label="Close"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

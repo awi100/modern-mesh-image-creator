@@ -89,7 +89,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Tool Guide</h2>
             <button
               onClick={() => setShowHelp(false)}
-              className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              className="-m-2.5 flex h-10 w-10 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             >
               <X className="w-5 h-5" aria-label="Close" />
             </button>
@@ -313,7 +313,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
           <Tooltip label="Reset View" position="bottom">
             <button
               onClick={resetView}
-              className="p-2 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 touch-manipulation"
+              className="p-3 md:p-2 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 touch-manipulation"
             >
               <Maximize className="w-4 h-4" aria-hidden="true" />
             </button>

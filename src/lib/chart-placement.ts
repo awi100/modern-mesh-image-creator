@@ -59,6 +59,11 @@ export function stepChart(placed: PlacedChart, direction: number, canvas: Canvas
   };
 }
 
+/** Whether − and + have anywhere to go: another size there is, and that the canvas holds. */
+export function stepsLeft(placed: PlacedChart, canvas: Canvas) {
+  return { smaller: stepChart(placed, -1, canvas) !== placed, larger: stepChart(placed, 1, canvas) !== placed };
+}
+
 /** A click or a drag: it always stays whole on the canvas. */
 export function moveChart(placed: PlacedChart, to: { x: number; y: number }, canvas: Canvas): PlacedChart {
   return { ...placed, placedPosition: clampPosition(to, placed, canvas.width, canvas.height) };

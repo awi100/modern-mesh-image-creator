@@ -205,7 +205,7 @@ export function RoundGuideStatus({ guide }: { guide: RoundGuideState }) {
         )}
         <button
           onClick={guide.hide}
-          className="ml-auto text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white"
+          className="-my-2 -mr-2 ml-auto flex h-10 w-10 shrink-0 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white md:h-8 md:w-8"
           title="Hide the round guide"
         >
           <X className="w-3.5 h-3.5" aria-label="Hide the round guide" />

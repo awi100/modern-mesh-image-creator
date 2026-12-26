@@ -49,6 +49,8 @@ interface PixelCanvasProps {
     isImage?: boolean;
     // A saved design placed as a layer: placed exactly like an image.
     isDesign?: boolean;
+    // A chart comes in whole sizes, so − and + run out. Left out, they don't.
+    stepsLeft?: { smaller: boolean; larger: boolean };
   } | null;
   onTextPlaced?: (x: number, y: number) => void;
   onCancelTextPlacement?: () => void;
@@ -797,8 +799,6 @@ export default function PixelCanvas({
   }), []);
 
   const handleTouchStart = useCallback((e: React.TouchEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-
     // Two-finger gesture: pinch-to-zoom and pan
     if (e.touches.length >= 2) {
       // Cancel any pending touch draw
@@ -1075,8 +1075,6 @@ export default function PixelCanvas({
   }, [getMouseCoords, handleDrawMove, pendingText, setPan, updateMoveOffset, updateShapePosition, cellSize, gridWidth, gridHeight]);
 
   const handleTouchMove = useCallback((e: React.TouchEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-
     // Handle pinch-to-zoom and two-finger pan
     if (e.touches.length >= 2 && pinchRef.current) {
       const canvas = canvasRef.current;
@@ -1366,7 +1364,7 @@ export default function PixelCanvas({
     setRectangle(null);
   }, []);
 
-  const handleWheel = useCallback((e: React.WheelEvent) => {
+  const handleWheel = useCallback((e: WheelEvent) => {
     e.preventDefault();
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1386,6 +1384,14 @@ export default function PixelCanvas({
       panY - (scale - 1) * cursorFromCenterY
     );
   }, [zoom, panX, panY, setZoom, setPan]);
+
+  // Not onWheel: React listens for it passively, so a trackpad pinch would zoom
+  // the browser's page along with the canvas.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    canvas?.addEventListener("wheel", handleWheel, { passive: false });
+    return () => canvas?.removeEventListener("wheel", handleWheel);
+  }, [handleWheel]);
 
   // A piece too big for the view (a border always is) would be placed unseen, so
   // step back to the whole canvas once, as it arrives. Smaller pieces and later
@@ -1457,7 +1463,7 @@ export default function PixelCanvas({
           {/* Current color swatch (tappable on mobile to open color picker) */}
           <button
             onClick={onShowColors}
-            className="flex items-center gap-1.5 hover:bg-slate-700/50 rounded-full px-1.5 py-0.5 transition-colors"
+            className="-my-1.5 -ml-3 min-h-10 min-w-12 justify-center md:min-h-0 md:my-0 md:ml-0 flex items-center gap-1.5 hover:bg-slate-700/50 rounded-full px-1.5 py-0.5 transition-colors"
             title={currentColor ? `${currentColor.dmcNumber} ${currentColor.name} — tap to change` : "Pick a color"}
           >
             <div
@@ -1525,7 +1531,6 @@ export default function PixelCanvas({
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseLeave}
-          onWheel={handleWheel}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
@@ -1540,17 +1545,21 @@ export default function PixelCanvas({
           <div className="absolute bottom-0 left-0 right-0 bg-slate-900 dark:bg-slate-800 text-white border-t border-slate-700 z-30 px-3 py-3">
             <div className="flex items-center justify-between gap-3 max-w-5xl mx-auto flex-wrap">
               {/* Status text */}
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <div className="min-w-0">
+              <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                <div>
                   <p className="text-sm font-semibold leading-tight">
                     {pendingText.isPaste ? "Pasting" : pendingText.isDesign ? "Placing design" : pendingText.isImage ? "Placing image" : pendingText.isShape ? "Placing shape" : "Placing text"}
                   </p>
                   <p className="text-xs text-slate-300 leading-tight">
-                    {pendingText.isImage
+                    {pendingText.stepsLeft && !pendingText.stepsLeft.larger && pendingText.placedPosition
+                      ? pendingText.stepsLeft.smaller
+                        ? "This is the largest size that fits. Pick another spot to move it, or press Done"
+                        : "This is the only size that fits. Pick another spot to move it, or press Done"
+                      : pendingText.isImage
                       ? "Drag to move, − / + to resize, then press Done"
                       : pendingText.placedPosition
-                      ? "Click another spot to move, or press Done"
-                      : "Click on the canvas where you want it"}
+                      ? "Pick another spot to move it, or press Done"
+                      : "Pick a spot on the canvas"}
                   </p>
                 </div>
               </div>
@@ -1560,7 +1569,8 @@ export default function PixelCanvas({
                 <div className="flex items-center gap-1 rounded-lg">
                   <button
                     onClick={() => onResizePendingShape(-0.25)}
-                    className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-lg font-bold"
+                    disabled={pendingText.stepsLeft?.smaller === false}
+                    className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 disabled:opacity-40 disabled:hover:bg-slate-700 rounded text-lg font-bold"
                     title="Make smaller"
                   >
                     −
@@ -1570,7 +1580,8 @@ export default function PixelCanvas({
                   </span>
                   <button
                     onClick={() => onResizePendingShape(0.25)}
-                    className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-lg font-bold"
+                    disabled={pendingText.stepsLeft?.larger === false}
+                    className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 disabled:opacity-40 disabled:hover:bg-slate-700 rounded text-lg font-bold"
                     title="Make larger"
                   >
                     +
@@ -1605,7 +1616,7 @@ export default function PixelCanvas({
               <div className="flex items-center gap-2 flex-shrink-0">
                 <button
                   onClick={onCancelTextPlacement}
-                  className="px-3 py-2 border border-slate-600 hover:bg-slate-700 rounded text-sm font-medium"
+                  className="min-h-10 px-3 py-2 border border-slate-600 hover:bg-slate-700 rounded text-sm font-medium"
                   title="Cancel (Esc)"
                 >
                   Cancel
@@ -1613,7 +1624,7 @@ export default function PixelCanvas({
                 {isPlaceable(pendingText) && pendingText.placedPosition && (
                   <button
                     onClick={onConfirmPlacement}
-                    className="px-5 py-2 bg-rose-900 hover:bg-rose-800 rounded text-sm font-semibold"
+                    className="min-h-10 px-5 py-2 bg-rose-900 hover:bg-rose-800 rounded text-sm font-semibold"
                     title="Confirm (Enter)"
                   >
                     Done
