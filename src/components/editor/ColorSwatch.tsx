@@ -2,14 +2,7 @@
 
 import React, { memo } from "react";
 import { DmcColor } from "@/lib/dmc-pearl-cotton";
-
-function getContrastTextColor(hex: string): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.5 ? "#000000" : "#FFFFFF";
-}
+import { textOn } from "@/lib/text-on-color";
 
 interface ColorSwatchProps {
   color: DmcColor;
@@ -54,9 +47,22 @@ function ColorSwatchComponent({
   // "Not in stock" means we ran out; `unbuyable` means DMC never made it in
   // the thread we buy, so no amount of ordering will fix it. Different
   // problem, different mark — the stock dot would read as temporary.
+  const name = `DMC ${color.dmcNumber} - ${color.name}${
+    unbuyable
+      ? " — NOT sold as Pearl Cotton Size 5 (stranded cotton only), so a kit cannot be packed with it"
+      : restricted
+      ? " — asks for confirmation before use: slow to restock"
+      : isInStock
+      ? " (In Stock)"
+      : hasInventoryData
+      ? " (Not In Stock)"
+      : ""
+  }`;
   return (
     <button
       onClick={onClick}
+      aria-label={name}
+      aria-pressed={isSelecting ? isReplaceFrom || isReplaceTo || isRemoveTarget : isCurrentColor}
       className={`aspect-square rounded-md border-2 transition-all flex items-center justify-center relative ${
         isRemoveTarget
           ? "border-red-500 scale-110 z-10 ring-2 ring-red-500/50"
@@ -73,21 +79,11 @@ function ColorSwatchComponent({
           : "border-transparent hover:border-white/50"
       }${!isInStock && hasInventoryData ? " opacity-40" : ""}`}
       style={{ backgroundColor: color.hex }}
-      title={`DMC ${color.dmcNumber} - ${color.name}${
-        unbuyable
-          ? " — NOT sold as Pearl Cotton Size 5 (stranded cotton only), so a kit cannot be packed with it"
-          : restricted
-          ? " — asks for confirmation before use: slow to restock"
-          : isInStock
-          ? " (In Stock)"
-          : hasInventoryData
-          ? " (Not In Stock)"
-          : ""
-      }`}
+      title={name}
     >
       <span
         className="text-[8px] font-bold leading-none select-none"
-        style={{ color: getContrastTextColor(color.hex) }}
+        style={{ color: textOn(color.hex) }}
       >
         {color.dmcNumber}
       </span>

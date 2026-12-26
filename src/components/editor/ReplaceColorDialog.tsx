@@ -64,6 +64,7 @@ export default function ReplaceColorDialog({ onClose, mode = "replace" }: Replac
           <div className="flex items-center gap-2">
             <button
               onClick={() => setPicking("from")}
+              aria-pressed={picking === "from"}
               className={`flex-1 flex items-center gap-2 p-3 rounded-lg border-2 transition-colors ${
                 picking === "from"
                   ? "border-slate-900 dark:border-white bg-slate-100 dark:bg-slate-700"
@@ -92,6 +93,7 @@ export default function ReplaceColorDialog({ onClose, mode = "replace" }: Replac
                 <span className="text-slate-400">→</span>
                 <button
                   onClick={() => setPicking("to")}
+                  aria-pressed={picking === "to"}
                   className={`flex-1 flex items-center gap-2 p-3 rounded-lg border-2 transition-colors ${
                     picking === "to"
                       ? "border-slate-900 dark:border-white bg-slate-100 dark:bg-slate-700"

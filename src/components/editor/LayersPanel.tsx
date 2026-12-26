@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useRef } from "react";
+import { PencilLine } from "lucide-react";
 import { useEditorStore, Layer } from "@/lib/store";
 import Tooltip from "@/components/Tooltip";
 
@@ -119,8 +120,9 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
   return (
     <div className="w-64 bg-white dark:bg-slate-800 border-l border-slate-200 dark:border-slate-700 flex flex-col h-full">
       {/* Header */}
-      <div className="p-3 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-        <h3 className="text-slate-900 dark:text-white font-medium text-sm">Layers</h3>
+      {/* Room on the right for the button that collapses the panel on a wide screen. */}
+      <div className="p-3 lg:pr-11 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+        <h2 className="text-slate-900 dark:text-white font-medium text-sm">Layers</h2>
         <div className="flex items-center gap-1">
           <Tooltip label="Add layer" position="bottom">
             <button
@@ -137,6 +139,7 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
             <Tooltip label="More options" position="bottom">
               <button
                 onClick={() => setShowMenu(!showMenu)}
+                aria-expanded={showMenu}
                 className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 rounded"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -225,6 +228,7 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
                       e.stopPropagation();
                       toggleLayerVisibility(actualIndex);
                     }}
+                    aria-label={`${layer.visible ? "Hide" : "Show"} ${layer.name}`}
                     className={`p-1 rounded ${
                       layer.visible
                         ? "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
@@ -249,6 +253,7 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
                   {isEditing ? (
                     <input
                       type="text"
+                      aria-label="Layer name"
                       value={tempName}
                       onChange={(e) => setTempName(e.target.value)}
                       onBlur={handleFinishRename}
@@ -264,15 +269,17 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
                       onClick={(e) => e.stopPropagation()}
                     />
                   ) : (
-                    <span
-                      className="text-sm text-slate-700 dark:text-slate-200 truncate block"
+                    <button
+                      type="button"
+                      aria-pressed={isActive}
+                      className="text-sm text-left w-full min-h-6 text-slate-700 dark:text-slate-200 truncate block"
                       onDoubleClick={(e) => {
                         e.stopPropagation();
                         handleStartRename(actualIndex, layer.name);
                       }}
                     >
                       {layer.name}
-                    </span>
+                    </button>
                   )}
                 </div>
 
@@ -283,6 +290,7 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
                       e.stopPropagation();
                       toggleLayerLock(actualIndex);
                     }}
+                    aria-label={`${layer.locked ? "Unlock" : "Lock"} ${layer.name}`}
                     className={`p-1 rounded ${
                       layer.locked
                         ? "text-slate-900 dark:text-white"
@@ -345,6 +353,14 @@ export default function LayersPanel({ onAddDesign }: LayersPanelProps = {}) {
                       </button>
                     </Tooltip>
                     <div className="flex-1" />
+                    <Tooltip label="Rename">
+                      <button
+                        onClick={() => handleStartRename(actualIndex, layer.name)}
+                        className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-600 rounded"
+                      >
+                        <PencilLine className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </Tooltip>
                     <Tooltip label="Duplicate">
                       <button
                         onClick={() => duplicateLayer(actualIndex)}

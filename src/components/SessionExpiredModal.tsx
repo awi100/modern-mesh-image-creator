@@ -72,7 +72,7 @@ export default function SessionExpiredModal({
         {/* Form */}
         <form onSubmit={handleLogin} className="p-6 space-y-4">
           {error && (
-            <div className="p-3 bg-red-900/30 border border-red-800 rounded-lg text-red-300 text-sm">
+            <div role="alert" className="p-3 bg-red-900/30 border border-red-800 rounded-lg text-red-300 text-sm">
               {error}
             </div>
           )}

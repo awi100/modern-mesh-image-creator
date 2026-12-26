@@ -12,15 +12,7 @@ import {
   BorderOptions,
 } from "@/lib/text-renderer";
 import { Modal } from "@/components/Modal";
-
-// Helper to get contrasting text color
-function getContrastColor(hex: string): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.5 ? "#000000" : "#FFFFFF";
-}
+import { textOn } from "@/lib/text-on-color";
 
 // Color picker component for text
 export function TextColorPicker({
@@ -76,6 +68,7 @@ export function TextColorPicker({
               <button
                 key={color.dmcNumber}
                 onClick={() => onSelect(color)}
+                aria-pressed={currentColor?.dmcNumber === color.dmcNumber}
                 className={`p-2 rounded-lg border-2 transition-all text-center ${
                   currentColor?.dmcNumber === color.dmcNumber
                     ? "border-slate-900 ring-1 ring-slate-900 dark:border-white dark:ring-white"
@@ -84,7 +77,7 @@ export function TextColorPicker({
               >
                 <div
                   className="w-full aspect-square rounded-md mb-1 flex items-center justify-center text-xs font-bold"
-                  style={{ backgroundColor: color.hex, color: getContrastColor(color.hex) }}
+                  style={{ backgroundColor: color.hex, color: textOn(color.hex) }}
                 >
                   {color.dmcNumber}
                 </div>
@@ -354,6 +347,7 @@ export default function AddTextDialog({ onClose, onAddText, tabs, showForm = tru
         <div className="flex gap-2 mb-4">
           <button
             onClick={() => setBold(!bold)}
+            aria-pressed={bold}
             className={`px-4 py-2 rounded-lg font-bold transition-colors ${
               bold
                 ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
@@ -364,6 +358,7 @@ export default function AddTextDialog({ onClose, onAddText, tabs, showForm = tru
           </button>
           <button
             onClick={() => setItalic(!italic)}
+            aria-pressed={italic}
             className={`px-4 py-2 rounded-lg italic transition-colors ${
               italic
                 ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
@@ -455,6 +450,8 @@ export default function AddTextDialog({ onClose, onAddText, tabs, showForm = tru
           <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">Preview</label>
           <canvas
             ref={previewCanvasRef}
+            role="img"
+            aria-label="Preview of the text"
             width={400}
             height={150}
             className="w-full rounded-lg border border-slate-300 dark:border-slate-600"

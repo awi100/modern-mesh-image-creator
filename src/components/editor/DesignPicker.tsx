@@ -73,7 +73,7 @@ export default function DesignPicker({ excludeId, busyId, disabled, onPick }: De
       {designs === null ? (
         <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">Loading designs...</p>
       ) : loadError ? (
-        <p className="text-sm text-red-700 dark:text-red-400 py-6 text-center">{loadError}</p>
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400 py-6 text-center">{loadError}</p>
       ) : filtered.length === 0 ? (
         <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">
           {search.trim() ? "No designs match that search." : "No other designs yet."}

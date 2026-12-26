@@ -85,12 +85,14 @@ export default function MetricsPanel({ threadSettings, threadUnit = "skein" }: M
     <div className="bg-white dark:bg-slate-800 lg:border-l border-slate-200 dark:border-slate-700 w-full lg:w-72 flex flex-col overflow-auto flex-shrink-0">
       {/* Design Preview */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
           Preview
-        </h3>
+        </h2>
         <div className="flex justify-center bg-slate-100 dark:bg-slate-700 rounded-lg p-2">
           <canvas
             ref={previewCanvasRef}
+            role="img"
+            aria-label="Preview of the design"
             className="max-w-full h-auto rounded shadow-inner"
             style={{ imageRendering: "pixelated" }}
           />
@@ -102,9 +104,9 @@ export default function MetricsPanel({ threadSettings, threadUnit = "skein" }: M
 
       {/* Design Info */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
           Design Info
-        </h3>
+        </h2>
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-slate-500 dark:text-slate-400">Size</span>
@@ -131,9 +133,9 @@ export default function MetricsPanel({ threadSettings, threadUnit = "skein" }: M
 
       {/* Yarn Settings */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
           Yarn Calculation
-        </h3>
+        </h2>
 
         <div className="space-y-3">
           {threadSettings}
@@ -179,9 +181,9 @@ export default function MetricsPanel({ threadSettings, threadUnit = "skein" }: M
 
       {/* Yarn Usage by Color */}
       <div className="p-4 flex-1 overflow-auto">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
           Yarn by Color
-        </h3>
+        </h2>
 
         {yarnUsage.length === 0 ? (
           <p className="text-slate-500 dark:text-slate-400 text-sm">No stitches yet</p>

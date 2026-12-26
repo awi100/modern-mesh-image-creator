@@ -10,6 +10,7 @@ import { fitImageSize, type ImageLayerSource } from "@/lib/image-layer";
 import { designLayerSource, type DesignLayerSource } from "@/lib/placed-design";
 import DesignPicker, { type DesignSummary } from "./DesignPicker";
 import { Modal } from "@/components/Modal";
+import { textOn } from "@/lib/text-on-color";
 
 export type ImportSource = "photo" | "design";
 
@@ -296,15 +297,6 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
     return searchDmcColors(colorSearchQuery);
   }, [colorSearchQuery]);
 
-  // Get contrast color for text
-  const getContrastColor = (hex: string): string => {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    return luminance > 0.5 ? "#000000" : "#FFFFFF";
-  };
-
   // Get the final color (with mapping applied)
   const getFinalColor = (dmcNumber: string): string => {
     return colorMappings.get(dmcNumber) || dmcNumber;
@@ -429,6 +421,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                 <button
                   key={value}
                   onClick={() => setSource(value)}
+                  aria-pressed={source === value}
                   className={`flex-1 min-h-10 px-3 py-2 text-sm ${
                     source === value
                       ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
@@ -619,7 +612,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                           className="w-8 h-8 rounded border border-slate-500 flex-shrink-0 flex items-center justify-center text-[10px] font-bold"
                           style={{
                             backgroundColor: originalColor.hex,
-                            color: getContrastColor(originalColor.hex),
+                            color: textOn(originalColor.hex),
                           }}
                           title={`${originalColor.dmcNumber} - ${originalColor.name}`}
                         >
@@ -636,7 +629,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                               className="w-8 h-8 rounded border-2 border-emerald-500 flex-shrink-0 flex items-center justify-center text-[10px] font-bold"
                               style={{
                                 backgroundColor: finalColor?.hex || "#888",
-                                color: finalColor ? getContrastColor(finalColor.hex) : "#fff",
+                                color: finalColor ? textOn(finalColor.hex) : "#fff",
                               }}
                               title={`${finalColor?.dmcNumber} - ${finalColor?.name}`}
                             >
@@ -674,6 +667,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                               setEditingColor(isEditing ? null : detected.dmcNumber);
                               setColorSearchQuery("");
                             }}
+                            aria-label={isEditing ? `Cancel swapping ${detected.dmcNumber}` : `Swap ${detected.dmcNumber}`}
                             className={`px-2 py-1 text-xs rounded transition-colors ${
                               isEditing
                                 ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
@@ -709,7 +703,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
                                 }`}
                                 style={{
                                   backgroundColor: c.hex,
-                                  color: getContrastColor(c.hex),
+                                  color: textOn(c.hex),
                                 }}
                                 title={`${c.dmcNumber} - ${c.name}`}
                                 disabled={c.dmcNumber === detected.dmcNumber}
@@ -742,6 +736,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
             <button
               onClick={() => setImportMode("layer")}
               disabled={atLayerLimit}
+              aria-pressed={effectiveMode === "layer"}
               className={`flex-1 min-h-10 px-3 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed ${
                 effectiveMode === "layer"
                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
@@ -752,6 +747,7 @@ export default function ImageImport({ onClose, onPlaceImage, onPlaceDesign, init
             </button>
             <button
               onClick={() => setImportMode("replace")}
+              aria-pressed={effectiveMode === "replace"}
               className={`flex-1 min-h-10 px-3 py-2 text-sm ${
                 effectiveMode === "replace"
                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"

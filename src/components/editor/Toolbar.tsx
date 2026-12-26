@@ -326,6 +326,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
         <Tooltip label="Toggle Grid" position="bottom">
           <button
             onClick={() => setShowGrid(!showGrid)}
+            aria-pressed={showGrid}
             className={`p-3 md:p-2 rounded-lg transition-colors touch-manipulation ${
               showGrid
                 ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
@@ -340,6 +341,7 @@ export default function Toolbar({ onEnterPasteMode, onShowPatternRepeat, onShowR
         <Tooltip label="Toggle Symbols" position="bottom">
           <button
             onClick={() => setShowSymbols(!showSymbols)}
+            aria-pressed={showSymbols}
             className={`p-3 md:p-2 rounded-lg transition-colors touch-manipulation ${
               showSymbols
                 ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"

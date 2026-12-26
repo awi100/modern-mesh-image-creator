@@ -11,6 +11,7 @@ import { getDmcColorByNumber, searchDmcColors, DMC_PEARL_COTTON } from "@/lib/dm
 import { useToast } from "@/components/Toast";
 import type { MeshCount } from "@/lib/yarn-calculator";
 import { bytesToBase64 } from "@/lib/layer-persistence";
+import { textOn } from "@/lib/text-on-color";
 
 // File validation constants
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
@@ -402,14 +403,6 @@ export default function CustomDesignPage() {
     return searchDmcColors(colorSearchQuery);
   }, [colorSearchQuery]);
 
-  const getContrastColor = (hex: string): string => {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    return luminance > 0.5 ? "#000000" : "#FFFFFF";
-  };
-
   // Create design
   const handleCreate = useCallback(async () => {
     if (!previewGrid || !designName.trim()) return;
@@ -498,12 +491,13 @@ export default function CustomDesignPage() {
       </header>
 
       {/* Progress indicator */}
-      <div className="bg-slate-800/50 border-b border-slate-700">
+      <section aria-label="Progress" className="bg-slate-800/50 border-b border-slate-700">
         <div className="max-w-6xl mx-auto px-4 py-3">
           <div className="flex items-center gap-2">
             {steps.map((step, index) => (
               <React.Fragment key={step.key}>
                 <div
+                  aria-current={index === currentStepIndex ? "step" : undefined}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm ${
                     index === currentStepIndex
                       ? "bg-white text-slate-900"
@@ -515,7 +509,7 @@ export default function CustomDesignPage() {
                   <span className="w-5 h-5 flex items-center justify-center rounded-full bg-black/20 text-xs">
                     {index < currentStepIndex ? "✓" : index + 1}
                   </span>
-                  <span className="hidden sm:inline">{step.label}</span>
+                  <span className="sr-only sm:not-sr-only">{step.label}</span>
                 </div>
                 {index < steps.length - 1 && (
                   <div className={`flex-1 h-0.5 ${index < currentStepIndex ? "bg-emerald-800" : "bg-slate-700"}`} />
@@ -524,7 +518,7 @@ export default function CustomDesignPage() {
             ))}
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Content */}
       <main className="max-w-6xl mx-auto px-4 py-8">
@@ -585,7 +579,7 @@ export default function CustomDesignPage() {
                       }`}
                     >
                       <span className="block text-lg font-bold">{m} Mesh</span>
-                      <span className="text-xs opacity-75">{m === 13 ? "Intro kit · embroidery floss" : "Size 5 Pearl Cotton"}</span>
+                      <span className="text-xs">{m === 13 ? "Intro kit · embroidery floss" : "Size 5 Pearl Cotton"}</span>
                     </button>
                   ))}
                 </div>
@@ -602,6 +596,7 @@ export default function CustomDesignPage() {
                         setSelectedPreset(index);
                         setUseCustomSize(false);
                       }}
+                      aria-pressed={!useCustomSize && selectedPreset === index}
                       className={`px-4 py-3 rounded-lg border-2 transition-colors text-left ${
                         !useCustomSize && selectedPreset === index
                           ? "border-white bg-slate-700 text-white"
@@ -609,7 +604,7 @@ export default function CustomDesignPage() {
                       }`}
                     >
                       <span className="block text-sm font-medium">{preset.name}</span>
-                      <span className="text-xs opacity-75">{preset.width}×{preset.height} stitches</span>
+                      <span className="text-xs">{preset.width}×{preset.height} stitches</span>
                     </button>
                   ))}
                 </div>
@@ -696,7 +691,7 @@ export default function CustomDesignPage() {
             {/* Image editor */}
             <div className="lg:col-span-2">
               <div className="bg-slate-800 rounded-xl p-4">
-                <h3 className="text-lg font-medium text-white mb-4">Select Area to Use</h3>
+                <h2 className="text-lg font-medium text-white mb-4">Select Area to Use</h2>
 
                 <div className="rounded-lg bg-slate-50 p-5 dark:bg-slate-900">
                   <CropBox
@@ -712,6 +707,13 @@ export default function CustomDesignPage() {
                 {isPickingBgColor && (
                   <div className="mt-3 p-3 bg-slate-700 rounded-lg text-center">
                     <p className="text-white text-sm">Tap the background color you want to remove</p>
+                    <button
+                      type="button"
+                      onClick={() => handlePickPoint(0.01, 0.01)}
+                      className="mt-1 min-h-10 px-2 text-sm text-slate-200 underline decoration-slate-400 underline-offset-4 hover:decoration-current"
+                    >
+                      Use the color in the top left corner
+                    </button>
                   </div>
                 )}
               </div>
@@ -721,7 +723,7 @@ export default function CustomDesignPage() {
             <div className="space-y-4">
               {/* Crop controls */}
               <div className="bg-slate-800 rounded-xl p-4">
-                <h3 className="text-lg font-medium text-white mb-4">Crop Options</h3>
+                <h2 className="text-lg font-medium text-white mb-4">Crop Options</h2>
 
                 <label className="flex items-center gap-2 cursor-pointer mb-4">
                   <input
@@ -751,7 +753,7 @@ export default function CustomDesignPage() {
 
               {/* Background removal */}
               <div className="bg-slate-800 rounded-xl p-4">
-                <h3 className="text-lg font-medium text-white mb-4">Background Removal</h3>
+                <h2 className="text-lg font-medium text-white mb-4">Background Removal</h2>
 
                 <label className="flex items-center gap-2 cursor-pointer mb-4">
                   <input
@@ -768,6 +770,7 @@ export default function CustomDesignPage() {
                     <div className="mb-4">
                       <button
                         onClick={() => setIsPickingBgColor(true)}
+                        aria-pressed={isPickingBgColor}
                         className={`w-full px-4 py-2 rounded-lg text-sm flex items-center justify-center gap-2 ${
                           isPickingBgColor
                             ? "bg-white text-slate-900"
@@ -797,6 +800,7 @@ export default function CustomDesignPage() {
                           type="range"
                           min="5"
                           max="100"
+                          aria-label="Background color tolerance"
                           value={bgTolerance}
                           onChange={(e) => setBgTolerance(Number(e.target.value))}
                           className="w-full"
@@ -835,7 +839,7 @@ export default function CustomDesignPage() {
             {/* Preview canvas */}
             <div className="bg-slate-800 rounded-xl p-4">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-medium text-white">Design Preview</h3>
+                <h2 className="text-lg font-medium text-white">Design Preview</h2>
                 <span className="text-sm text-slate-400">
                   {isGeneratingPreview ? "Generating..." : `${previewColors.length} colors`}
                 </span>
@@ -858,6 +862,7 @@ export default function CustomDesignPage() {
                   type="range"
                   min="4"
                   max="48"
+                  aria-label="Maximum colors"
                   value={maxColors}
                   onChange={(e) => {
                     setMaxColors(Number(e.target.value));
@@ -915,6 +920,7 @@ export default function CustomDesignPage() {
                     <div>
                       <label className="block text-xs text-slate-500 mb-2">Dithering (smooths gradients)</label>
                       <select
+                        aria-label="Dithering"
                         value={dithering}
                         onChange={(e) => setDithering(e.target.value as 'none' | 'floydSteinberg')}
                         className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm"
@@ -932,6 +938,7 @@ export default function CustomDesignPage() {
                             type="range"
                             min="10"
                             max="100"
+                            aria-label="Dithering strength"
                             value={ditheringStrength}
                             onChange={(e) => setDitheringStrength(Number(e.target.value))}
                             className="w-full"
@@ -966,6 +973,7 @@ export default function CustomDesignPage() {
                         type="range"
                         min="0"
                         max="100"
+                        aria-label="Sharpening"
                         value={sharpen}
                         onChange={(e) => setSharpen(Number(e.target.value))}
                         className="w-full"
@@ -983,7 +991,7 @@ export default function CustomDesignPage() {
             {/* Color mapping */}
             <div className="bg-slate-800 rounded-xl p-4">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-medium text-white">Colors</h3>
+                <h2 className="text-lg font-medium text-white">Colors</h2>
                 {colorMappings.size > 0 && (
                   <button
                     onClick={() => setColorMappings(new Map())}
@@ -1010,7 +1018,7 @@ export default function CustomDesignPage() {
                           className="w-8 h-8 rounded border border-slate-500 flex-shrink-0 flex items-center justify-center text-[10px] font-bold"
                           style={{
                             backgroundColor: originalColor.hex,
-                            color: getContrastColor(originalColor.hex),
+                            color: textOn(originalColor.hex),
                           }}
                         >
                           {originalColor.dmcNumber}
@@ -1025,7 +1033,7 @@ export default function CustomDesignPage() {
                               className="w-8 h-8 rounded border-2 border-emerald-500 flex-shrink-0 flex items-center justify-center text-[10px] font-bold"
                               style={{
                                 backgroundColor: finalColor?.hex || "#888",
-                                color: finalColor ? getContrastColor(finalColor.hex) : "#fff",
+                                color: finalColor ? textOn(finalColor.hex) : "#fff",
                               }}
                             >
                               {mappedTo}
@@ -1045,6 +1053,7 @@ export default function CustomDesignPage() {
                             setEditingColor(isEditing ? null : detected.dmcNumber);
                             setColorSearchQuery("");
                           }}
+                          aria-label={isEditing ? `Cancel swapping ${detected.dmcNumber}` : `Swap ${detected.dmcNumber}`}
                           className={`min-h-10 px-3 md:min-h-0 md:px-2 md:py-1 text-xs rounded ${
                             isEditing
                               ? "bg-white text-slate-900"
@@ -1061,6 +1070,7 @@ export default function CustomDesignPage() {
                             type="text"
                             value={colorSearchQuery}
                             onChange={(e) => setColorSearchQuery(e.target.value)}
+                            aria-label="Search colors"
                             placeholder="Search colors..."
                             className="w-full px-2 py-1.5 bg-slate-800 border border-slate-600 rounded text-white text-xs mb-2"
                             autoFocus
@@ -1074,7 +1084,7 @@ export default function CustomDesignPage() {
                                 className="w-full h-10 md:h-7 rounded text-[10px] font-bold border border-slate-600 hover:border-white hover:scale-110"
                                 style={{
                                   backgroundColor: c.hex,
-                                  color: getContrastColor(c.hex),
+                                  color: textOn(c.hex),
                                 }}
                                 title={`${c.dmcNumber} - ${c.name}`}
                               >
@@ -1133,6 +1143,7 @@ export default function CustomDesignPage() {
               <div className="mb-6">
                 <label className="block text-sm font-medium text-slate-300 mb-2">Design Name</label>
                 <input
+                  aria-label="Design name"
                   type="text"
                   value={designName}
                   onChange={(e) => setDesignName(e.target.value)}
@@ -1168,7 +1179,7 @@ export default function CustomDesignPage() {
 
               {/* Error message */}
               {createError && (
-                <div className="p-3 bg-red-900/30 border border-red-800 rounded-lg text-red-400 text-sm mb-6">
+                <div role="alert" className="p-3 bg-red-900/30 border border-red-800 rounded-lg text-red-400 text-sm mb-6">
                   {createError}
                 </div>
               )}

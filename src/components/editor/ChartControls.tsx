@@ -215,7 +215,7 @@ export function PreviewBox({ grid, label, empty, size, notes = [], error }: {
       )}
       <div role="status" className="text-sm text-slate-600 dark:text-slate-300">
         {notes.map((note) => note && <p key={note} className="mt-1">{note}</p>)}
-        {error && <p className="mt-1 text-red-700 dark:text-red-400">{error}</p>}
+        {error && <p role="alert" className="mt-1 text-red-700 dark:text-red-400">{error}</p>}
       </div>
     </div>
   );

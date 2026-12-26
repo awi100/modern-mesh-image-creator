@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { getDmcColorByNumber, searchDmcColors, DMC_PEARL_COTTON, DmcColor } from "@/lib/dmc-pearl-cotton";
 import { Modal } from "@/components/Modal";
+import { textOn } from "@/lib/text-on-color";
 
 interface DesignColor {
   dmcNumber: string;
@@ -149,15 +150,6 @@ export default function ColorSwapDialog({
     }
   };
 
-  // Get text color for contrast
-  const getContrastColor = (hex: string): string => {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    return luminance > 0.5 ? "#000000" : "#FFFFFF";
-  };
-
   return (
     <Modal onClose={saving ? undefined : onClose} className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
       <div className="bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
@@ -214,7 +206,7 @@ export default function ColorSwapDialog({
                               className="w-10 h-10 rounded-lg border-2 border-slate-500 flex-shrink-0 flex items-center justify-center text-xs font-bold"
                               style={{
                                 backgroundColor: dmcColor?.hex || "#888",
-                                color: dmcColor ? getContrastColor(dmcColor.hex) : "#fff",
+                                color: dmcColor ? textOn(dmcColor.hex) : "#fff",
                               }}
                             >
                               {color.dmcNumber}
@@ -242,7 +234,7 @@ export default function ColorSwapDialog({
                                   className="w-10 h-10 rounded-lg border-2 border-emerald-500 flex-shrink-0 flex items-center justify-center text-xs font-bold"
                                   style={{
                                     backgroundColor: mappedColor.hex,
-                                    color: getContrastColor(mappedColor.hex),
+                                    color: textOn(mappedColor.hex),
                                   }}
                                 >
                                   {mappedTo}
@@ -303,7 +295,7 @@ export default function ColorSwapDialog({
                                 >
                                   <span
                                     className="text-[8px] font-bold"
-                                    style={{ color: getContrastColor(c.hex) }}
+                                    style={{ color: textOn(c.hex) }}
                                   >
                                     {c.dmcNumber}
                                   </span>
@@ -326,7 +318,7 @@ export default function ColorSwapDialog({
 
               {/* Error message */}
               {error && (
-                <div className="p-3 bg-red-900/30 border border-red-800 rounded-lg text-red-400 text-sm">
+                <div role="alert" className="p-3 bg-red-900/30 border border-red-800 rounded-lg text-red-400 text-sm">
                   {error}
                 </div>
               )}

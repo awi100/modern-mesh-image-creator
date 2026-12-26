@@ -539,6 +539,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
                     setNewWidthInches(preset.width);
                     setNewHeightInches(preset.height);
                   }}
+                  aria-pressed={newWidthInches === preset.width && newHeightInches === preset.height}
                   className={`px-3 py-2 text-sm rounded-lg border transition-colors text-left ${
                     newWidthInches === preset.width && newHeightInches === preset.height
                       ? "bg-slate-100 dark:bg-slate-700 border-slate-900 dark:border-white text-slate-900 dark:text-white"
@@ -552,6 +553,7 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
               {customPresets.map((preset) => (
                 <button
                   key={preset.id}
+                  aria-pressed={newWidthInches === preset.widthInches && newHeightInches === preset.heightInches}
                   onClick={() => {
                     setNewWidthInches(preset.widthInches);
                     setNewHeightInches(preset.heightInches);
@@ -691,11 +693,11 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
             <div>
               <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">Drag edges to crop</label>
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-                Drag the red handles to adjust what gets cropped from each side
+                Drag the red handles, or type how much to take off each side
               </p>
               <div ref={previewRef} className="relative flex justify-center items-center bg-slate-200 dark:bg-slate-900 rounded-lg p-4">
                 <div className="relative">
-                  <canvas ref={canvasRef} className="border border-slate-300 dark:border-slate-600 rounded" />
+                  <canvas ref={canvasRef} role="img" aria-label="The design, with the part to be cropped shaded" className="border border-slate-300 dark:border-slate-600 rounded" />
 
                   {/* Drag handles */}
                   {/* Top handle */}
@@ -776,11 +778,37 @@ export default function CanvasResize({ onClose }: CanvasResizeProps) {
                 </div>
               </div>
 
+              {/* The same crop by number, for a keyboard or an exact count. */}
+              <div className="mt-3 grid grid-cols-4 gap-2">
+                {(["top", "bottom", "left", "right"] as const).map((side) => {
+                  const rows = side === "top" || side === "bottom";
+                  const opposite = { top: "bottom", bottom: "top", left: "right", right: "left" } as const;
+                  const most = (rows ? gridHeight : gridWidth) - 1 - cropOffsets[opposite[side]];
+                  return (
+                    <label key={side} className="block text-xs text-slate-500 dark:text-slate-400">
+                      <span className="capitalize">{side}</span>
+                      <span className="sr-only">{rows ? " rows to crop" : " columns to crop"}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={most}
+                        value={cropOffsets[side]}
+                        onChange={(e) => {
+                          const value = Math.max(0, Math.min(most, Math.round(Number(e.target.value)) || 0));
+                          setCropOffsets((prev) => ({ ...prev, [side]: value }));
+                        }}
+                        className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-slate-100 px-2 font-mono text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+
               {/* Reset crop button */}
               {hasInteractiveCrop && (
                 <button
                   onClick={() => setCropOffsets({ top: 0, bottom: 0, left: 0, right: 0 })}
-                  className="mt-2 w-full py-1.5 text-sm text-slate-400 hover:text-white transition-colors"
+                  className="mt-2 w-full py-1.5 text-sm text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors"
                 >
                   Reset crop
                 </button>

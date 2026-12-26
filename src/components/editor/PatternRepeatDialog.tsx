@@ -163,6 +163,7 @@ export default function PatternRepeatDialog({ onClose }: PatternRepeatDialogProp
                 <button
                   key={dir}
                   onClick={() => setDirection(dir)}
+                  aria-pressed={direction === dir}
                   className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium capitalize ${
                     direction === dir
                       ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"

@@ -273,7 +273,7 @@ export default function ColorPicker() {
     <div className="bg-white dark:bg-slate-800 md:border-l border-slate-200 dark:border-slate-700 w-full md:w-64 flex flex-col h-full">
       {/* Current color */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-        <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">Current Color</h3>
+        <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">Current Color</h2>
         {currentColor ? (
           <div className="flex items-center gap-3">
             <div
@@ -333,6 +333,7 @@ export default function ColorPicker() {
       <div className="flex border-b border-slate-200 dark:border-slate-700">
         <button
           onClick={() => setShowAll(false)}
+          aria-pressed={!showAll}
           className={`flex-1 py-2 text-sm ${
             !showAll ? "bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           }`}
@@ -341,6 +342,7 @@ export default function ColorPicker() {
         </button>
         <button
           onClick={() => setShowAll(true)}
+          aria-pressed={showAll}
           className={`flex-1 py-2 text-sm ${
             showAll ? "bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           }`}
@@ -353,6 +355,7 @@ export default function ColorPicker() {
       <div className="p-2 border-b border-slate-200 dark:border-slate-700">
         <button
           onClick={() => setShowReplacePanel(!showReplacePanel)}
+          aria-expanded={showReplacePanel}
           className={`w-full py-2 px-3 rounded-lg text-sm flex items-center justify-center gap-2 ${
             showReplacePanel
               ? "bg-white text-slate-900"
@@ -386,6 +389,7 @@ export default function ColorPicker() {
             {/* From color slot */}
             <button
               onClick={() => setSelectingFor('from')}
+              aria-pressed={selectingFor === 'from'}
               className={`flex-1 p-2 rounded-lg border-2 transition-all ${
                 selectingFor === 'from'
                   ? 'border-white bg-slate-700'
@@ -421,6 +425,7 @@ export default function ColorPicker() {
             {/* To color slot */}
             <button
               onClick={() => setSelectingFor('to')}
+              aria-pressed={selectingFor === 'to'}
               className={`flex-1 p-2 rounded-lg border-2 transition-all ${
                 selectingFor === 'to'
                   ? 'border-white bg-slate-700'

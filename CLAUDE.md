@@ -1536,6 +1536,7 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/lib/round-canvas.ts`, `editor-tools.ts` | Round ornament guide; tool helpers |
 | `src/lib/canvas-shapes.ts`, `shape-memory.ts`, `src/components/editor/ShapePicker.tsx` | Finished-shape outlines; `store.ts` and `RoundGuide.tsx` import them, so copy all |
 | `src/lib/mirror-draw.ts` | Mirror drawing; `store.ts` and `PixelCanvas.tsx` import it |
+| `src/lib/canvas-cursor.ts`, `text-on-color.ts` | Drawing with the keyboard (`PixelCanvas.tsx` imports it); black or white text on a thread color |
 | `src/lib/chart-art.ts`, `alphabets.ts`, `alphabet-script.ts`, `monogram.ts`, `motifs.ts`, `borders.ts`, `chart-placement.ts`, `src/components/editor/TextDialog.tsx`, `ShapeDialog.tsx`, `ChartControls.tsx` | Stitch letters, monograms, motifs and borders. `chart-placement.test.ts` lacks one floss line here |
 | `src/lib/photo-crop.ts`, `src/components/CropBox.tsx` | The crop box on From Photo: mouse, touch and arrow keys |
 | `src/components/Tooltip.tsx`, `Toast.tsx`, `Modal.tsx` | Tooltips (with accessible names), toasts, dialogs |
@@ -1544,7 +1545,7 @@ working tree with someone's unfinished edits in it) and run both test suites.
 | `src/components/editor/Toolbar.tsx`, `LayersPanel.tsx`, `MetricsPanel.tsx`, `MobileBottomBar.tsx` | Editor chrome |
 | `src/components/editor/AddShapeDialog.tsx`, `AddTextDialog.tsx`, `PatternRepeatDialog.tsx` | Dialogs |
 | `src/components/editor/DesignPicker.tsx`, `ReplaceColorDialog.tsx`, `RoundGuide.tsx` | Dialogs and the round guide |
-| the tests of all of the above | `store-history`, `stitch-shading`, `round-canvas`, `canvas-shapes`, `shape-memory`, `mirror-draw`, `alphabets`, `monogram`, `motifs`, `borders`, `ChartDialogs`, `shapes`, `text-renderer`, `editor-tools`, `layer-import`, `image-layer`, `placed-design`, `layer-persistence`, `restore-layers`, `history-restore`, `leave-save`, `Tooltip` |
+| the tests of all of the above | `store-history`, `stitch-shading`, `round-canvas`, `canvas-shapes`, `shape-memory`, `mirror-draw`, `canvas-cursor`, `text-on-color`, `alphabets`, `monogram`, `motifs`, `borders`, `ChartDialogs`, `shapes`, `text-renderer`, `editor-tools`, `layer-import`, `image-layer`, `placed-design`, `layer-persistence`, `restore-layers`, `history-restore`, `leave-save`, `Tooltip` |
 
 **Shared, but deliberately different.** Port a fix by hand; never copy the
 file over, or one app loses what only it has:

@@ -72,19 +72,22 @@ function ToastContainer({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id
 }
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
+  // Stays for as long as it is pointed at or has the keyboard, so nobody has to
+  // race it to the Undo button.
+  const [held, setHeld] = useState(false);
   useEffect(() => {
-    if (toast.duration && toast.duration > 0) {
+    if (!held && toast.duration && toast.duration > 0) {
       const timer = setTimeout(() => {
         onDismiss(toast.id);
       }, toast.duration);
       return () => clearTimeout(timer);
     }
-  }, [toast.id, toast.duration, onDismiss]);
+  }, [held, toast.id, toast.duration, onDismiss]);
 
   const bgColor = {
-    success: "bg-emerald-600",
-    error: "bg-red-600",
-    warning: "bg-amber-600",
+    success: "bg-emerald-700",
+    error: "bg-red-700",
+    warning: "bg-amber-700",
     info: "bg-slate-700",
   }[toast.type];
 
@@ -115,6 +118,10 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
     <div
       className={`${bgColor} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-slide-up`}
       role="alert"
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
     >
       <span className="flex-shrink-0">{icon}</span>
       <span className="flex-1 text-sm">{toast.message}</span>
@@ -124,7 +131,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
             toast.action?.onClick();
             onDismiss(toast.id);
           }}
-          className="px-2 py-1 text-sm font-medium bg-white/20 rounded hover:bg-white/30 transition-colors"
+          className="min-h-8 rounded border border-white/60 px-2 text-sm font-medium hover:border-white"
         >
           {toast.action.label}
         </button>

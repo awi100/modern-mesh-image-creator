@@ -226,6 +226,7 @@ export default function AddShapeDialog({ onClose, onAddShape, tabs, showForm = t
                 <button
                   key={shape.id}
                   onClick={() => setSelectedShape(shape)}
+                  aria-pressed={selectedShape.id === shape.id}
                   className={`p-2 rounded-lg border transition-colors flex flex-col items-center ${
                     selectedShape.id === shape.id
                       ? "bg-slate-100 dark:bg-slate-700 border-slate-900 dark:border-white"
@@ -263,6 +264,7 @@ export default function AddShapeDialog({ onClose, onAddShape, tabs, showForm = t
                 <button
                   key={mode}
                   onClick={() => setFilled(mode === "filled")}
+                  aria-pressed={shapeFill === mode}
                   className={`px-3 py-1 text-xs capitalize ${
                     shapeFill === mode
                       ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
@@ -391,6 +393,8 @@ export default function AddShapeDialog({ onClose, onAddShape, tabs, showForm = t
           <label className="block text-sm text-slate-500 dark:text-slate-400 mb-2">Preview</label>
           <canvas
             ref={previewCanvasRef}
+            role="img"
+            aria-label="Preview of the shape"
             width={300}
             height={200}
             className="w-full rounded-lg border border-slate-300 dark:border-slate-600"
@@ -477,5 +481,5 @@ function ShapeMiniPreview({ shape }: { shape: Shape }) {
     }
   }, [shape]);
 
-  return <canvas ref={canvasRef} width={24} height={24} />;
+  return <canvas ref={canvasRef} width={24} height={24} aria-hidden="true" />;
 }

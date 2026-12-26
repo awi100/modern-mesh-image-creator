@@ -102,6 +102,39 @@ body {
     outline-color: var(--color-rose-400);
   }
 
+  /* Anyone who has asked their computer for less movement. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Windows contrast themes repaint every background. A thread's color is
+     information, so it stays; what is chosen is shown in the theme's own
+     highlight, because the ink that showed it is gone. */
+  @media (forced-colors: active) {
+    [style*="background-color"] {
+      forced-color-adjust: none;
+    }
+
+    [aria-pressed="true"],
+    [aria-current]:not([aria-current="false"]),
+    [aria-selected="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: 1px;
+    }
+
+    :focus-visible {
+      outline: 3px solid CanvasText !important;
+      outline-offset: 2px;
+    }
+  }
+
   ::selection {
     background: var(--color-rose-200);
     color: #111111;

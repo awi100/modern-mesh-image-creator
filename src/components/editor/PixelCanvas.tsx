@@ -4,6 +4,7 @@ import React, { useRef, useEffect, useCallback, useState, useMemo } from "react"
 import { FlipHorizontal, FlipHorizontal2, FlipVertical2 } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import { getDmcColorByNumber } from "@/lib/dmc-pearl-cotton";
+import { describeSquare, moveSquare, panToShow, stepFor, type Square } from "@/lib/canvas-cursor";
 import { SYMBOLS, hexLuminance } from "@/lib/symbols";
 import { isPointInSelection, getSelectionBounds } from "@/lib/color-utils";
 import { mirroredCells, mirrorFrame, rectangleCells } from "@/lib/mirror-draw";
@@ -160,6 +161,12 @@ export default function PixelCanvas({
   // whole rectangle is one undo step.
   const rectangleRef = useRef<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
   const [rectangle, setRectangle] = useState<typeof rectangleRef.current>(null);
+
+  // The square the keyboard is on, while it is the keyboard being used. A
+  // click also focuses the canvas, and must not leave a cursor behind.
+  const [cursor, setCursor] = useState<Square | null>(null);
+  const lastCursor = useRef<Square | null>(null);
+  const pointerFocus = useRef(false);
 
   // Shape drag ref for dragging placed shapes
   const shapeDragRef = useRef<{
@@ -329,7 +336,8 @@ export default function PixelCanvas({
             if (symbol) {
               const color = getDmcColorByNumber(dmcNumber);
               const lum = color ? hexLuminance(color.hex) : 0.5;
-              ctx.fillStyle = lum > 0.4 ? "rgba(0,0,0,0.7)" : "rgba(255,255,255,0.85)";
+              // 0.2 keeps every thread in the palette at 3:1 or better
+              ctx.fillStyle = lum > 0.2 ? "rgba(0,0,0,0.7)" : "rgba(255,255,255,0.85)";
               ctx.fillText(
                 symbol,
                 x * cellSize + cellSize / 2,
@@ -1289,6 +1297,146 @@ export default function PixelCanvas({
     handleDrawEnd();
   }, [handleDrawEnd, commitMove]);
 
+  // ---- Keyboard ----------------------------------------------------------------
+  // Arrows move the cursor, Space or Enter uses the tool there, and Shift with
+  // an arrow draws as it goes. A tool that is dragged starts with one press and
+  // ends with the next.
+
+  const showCursor = (at: Square) => {
+    lastCursor.current = at;
+    setCursor(at);
+    const pane = containerRef.current;
+    if (!pane) return;
+    const { clientWidth: w, clientHeight: h } = pane;
+    // Clear of the bar at the top, and of the one along the bottom.
+    const margin = Math.min(24, w / 4);
+    const next = panToShow(at, { x: panX, y: panY }, { width: gridWidth, height: gridHeight }, cellSize, {
+      left: margin - w / 2,
+      right: w / 2 - margin,
+      top: Math.min(64, h / 4) - h / 2,
+      bottom: h / 2 - Math.min(pendingText ? 88 : 64, h / 4),
+    });
+    if (next.x !== panX || next.y !== panY) setPan(next.x, next.y);
+  };
+
+  /** Let go of whatever the keyboard is holding, without finishing it. */
+  const dropKeyboardDrag = () => {
+    rectangleRef.current = null;
+    setRectangle(null);
+    if (moveRef.current) {
+      cancelMove();
+      moveRef.current = null;
+    }
+    handleDrawEnd();
+  };
+
+  const applyToolAt = (at: Square) => {
+    if (pendingText) {
+      if (!onTextPlaced) return;
+      onTextPlaced(at.x, at.y);
+      setTextPlacementPos(isPlaceable(pendingText) ? at : null);
+    } else if (moveRef.current) {
+      commitMove();
+      moveRef.current = null;
+      handleDrawEnd();
+    } else if (isDrawingRef.current) {
+      handleDrawEnd();
+    } else {
+      const hadSelection = currentTool === "select" && !!selection;
+      handleDrawStart(at);
+      const holds = rectangleRef.current || moveRef.current || (currentTool === "select" && !hadSelection);
+      if (!holds) handleDrawEnd();
+    }
+  };
+
+  const handleCanvasKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // Clicked, so there is no cursor yet: the arrows still slide the canvas.
+    if (!cursor) return;
+    const next = moveSquare(cursor, e.key, gridWidth, gridHeight);
+    if (next) {
+      e.preventDefault();
+      e.stopPropagation();
+      const placed = isPlaceable(pendingText) ? pendingText?.placedPosition : null;
+      const step = stepFor(e.key);
+      if (pendingText && placed && step) {
+        const to = {
+          x: Math.max(0, Math.min(gridWidth - pendingText.width, placed.x + step[0])),
+          y: Math.max(0, Math.min(gridHeight - pendingText.height, placed.y + step[1])),
+        };
+        updateShapePosition(to.x, to.y);
+        showCursor(to);
+        return;
+      }
+      if (pendingText) {
+        if (!placed) setTextPlacementPos(next);
+      } else if (rectangleRef.current || moveRef.current || currentTool === "select") {
+        handleDrawMove(next);
+      } else if (e.shiftKey && (currentTool === "pencil" || currentTool === "brush" || currentTool === "eraser")) {
+        if (!isDrawingRef.current) handleDrawStart(cursor);
+        handleDrawMove(next);
+      } else if (isDrawingRef.current) {
+        handleDrawEnd();
+      }
+      showCursor(next);
+    } else if (e.key === " " || (e.key === "Enter" && !pendingText?.placedPosition)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) applyToolAt(cursor);
+    } else if (e.key === "Escape" && (rectangleRef.current || moveRef.current)) {
+      e.stopPropagation();
+      dropKeyboardDrag();
+    }
+  };
+
+  const handleCanvasKeyUp = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    // Letting go of Shift ends the line, so it is one step to undo.
+    if (e.key === "Shift" && cursor && isDrawingRef.current && currentTool !== "select" && !rectangleRef.current) handleDrawEnd();
+  };
+
+  const handleCanvasFocus = () => {
+    if (pointerFocus.current) return;
+    const at = pendingText?.placedPosition ?? lastCursor.current;
+    showCursor({
+      x: Math.min(gridWidth - 1, at?.x ?? Math.floor(gridWidth / 2)),
+      y: Math.min(gridHeight - 1, at?.y ?? Math.floor(gridHeight / 2)),
+    });
+  };
+
+  const handleCanvasBlur = () => {
+    pointerFocus.current = false;
+    if (!cursor) return;
+    dropKeyboardDrag();
+    setCursor(null);
+  };
+
+  /** The pointer took over: leave nothing the keyboard was holding. */
+  const handleCanvasPointerDown = () => {
+    pointerFocus.current = true;
+    if (!cursor) return;
+    dropKeyboardDrag();
+    setCursor(null);
+  };
+
+  // Something from a dialog is waiting for a spot: someone who got here by
+  // keyboard is taken to the canvas to choose it.
+  const hasPending = !!pendingText;
+  useEffect(() => {
+    if (!hasPending) return;
+    const timer = setTimeout(() => {
+      if (document.activeElement?.matches(":focus-visible")) canvasRef.current?.focus({ preventScroll: true });
+    });
+    return () => clearTimeout(timer);
+  }, [hasPending]);
+
+  const cursorText = !cursor
+    ? ""
+    : pendingText?.placedPosition
+    ? `At row ${pendingText.placedPosition.y + 1}, column ${pendingText.placedPosition.x + 1}. Enter finishes.`
+    : rectangle
+    ? `Rectangle ${Math.abs(rectangle.to.x - rectangle.from.x) + 1} by ${Math.abs(rectangle.to.y - rectangle.from.y) + 1}. ${describeSquare(layers, cursor)}`
+    : describeSquare(layers, cursor);
+
   const handleTouchEnd = useCallback((e: React.TouchEvent<HTMLCanvasElement>) => {
     e.preventDefault();
 
@@ -1407,7 +1555,7 @@ export default function PixelCanvas({
     setPan(0, -bar / 2);
     // Only when a piece arrives, not as it is moved, resized or zoomed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placing]);
+  }, [hasPending]);
 
   // Scrollbar calculations
   const canvasPixelWidth = gridWidth * cellSize;
@@ -1524,19 +1672,52 @@ export default function PixelCanvas({
         className="w-full h-full flex items-center justify-center p-2 md:p-4"
         style={{ transform: `translate(${panX}px, ${panY}px)` }}
       >
-        <canvas
-          ref={canvasRef}
-          className={`shadow-lg touch-none ${pendingText ? "cursor-cell" : currentTool === "pan" ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair"}`}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseLeave}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchCancel}
-        />
+        {/* The wrapper is the canvas's own size, for the cursor to sit in. */}
+        <div className="relative shrink-0">
+          <canvas
+            ref={canvasRef}
+            // An application, so a screen reader hands over the arrow keys.
+            role="application"
+            aria-label={`Design canvas, ${gridWidth} stitches wide and ${gridHeight} high`}
+            aria-describedby="canvas-keys"
+            tabIndex={0}
+            data-skip-to
+            onKeyDown={handleCanvasKeyDown}
+            onKeyUp={handleCanvasKeyUp}
+            onFocus={handleCanvasFocus}
+            onBlur={handleCanvasBlur}
+            onPointerDown={handleCanvasPointerDown}
+            className={`block shadow-lg touch-none ${pendingText ? "cursor-cell" : currentTool === "pan" ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair"}`}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseLeave}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchCancel}
+          />
+          {cursor && (
+            <div
+              aria-hidden="true"
+              data-canvas-cursor
+              className="pointer-events-none absolute z-10 border-2 border-white outline-2 outline-black"
+              style={{ left: cursor.x * cellSize, top: cursor.y * cellSize, width: cellSize, height: cellSize, minWidth: 6, minHeight: 6 }}
+            />
+          )}
+        </div>
       </div>
+      <p id="canvas-keys" className="sr-only">
+        Arrow keys move one square. Space or Enter uses the tool there. Shift with an arrow draws a line. For Rectangle and Select, press Space to start and again to finish.
+      </p>
+      <p role="status" className="sr-only">{cursorText}</p>
+      {cursor && !pendingText && (
+        <p aria-hidden="true" className="pointer-events-none absolute bottom-4 left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-slate-900 px-3 py-1.5 text-center text-xs text-white dark:bg-white dark:text-slate-900">
+          <span className="font-mono">{`Row ${cursor.y + 1}, column ${cursor.x + 1}`}</span>
+          {" · "}
+          {rectangle || moveRef.current ? "Arrows, then Space to finish. Esc to cancel" : "Arrows move, Space uses the tool, Shift + arrow draws"}
+        </p>
+      )}
 
       {/* Text/Shape/Paste placement mode indicator */}
       {pendingText && (
